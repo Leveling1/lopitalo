@@ -10,6 +10,6 @@
 - Envoie ensuite vers le bon écran :
   - aucun compte activé sur ce téléphone → activation (`auth`) ;
   - compte activé mais appli verrouillée → code PIN (`auth`) ;
-  - session valide → plan des lits (`ward`), ou file du labo (`lab`) pour un laborantin.
+  - session valide → accueil (`home`).
 
-**Dépend de** : `auth` (état de la session).
+**Dépend de** : `auth` (état de la session). **Mène vers** : `auth`, `home`.

@@ -2,7 +2,7 @@
 
 *Code : `lib/features/ward/` · Index : [README.md](README.md) · Règles de code : [AGENTS.md](../../AGENTS.md)*
 
-**Rôle** : décrire la structure de l'hôpital (services, salles, lits) et afficher le **plan des lits**, l'écran d'accueil du personnel soignant.
+**Rôle** : décrire la structure de l'hôpital (services, salles, lits) et afficher le **plan des lits**, l'écran principal du personnel soignant (accessible depuis `home`).
 
 **Ce qu'elle fait**
 - **Gérer la structure** :

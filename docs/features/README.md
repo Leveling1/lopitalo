@@ -13,6 +13,7 @@ Les règles de code (architecture, UI, performance) sont dans [AGENTS.md](../../
 | [`splash`](splash.md) | Afficher le logo au démarrage et décider où aller ensuite |
 | [`sync`](sync.md) | Faire fonctionner l'appli sans internet et partager les données entre téléphones et avec le serveur |
 | [`auth`](auth.md) | Se connecter, même hors ligne, et déverrouiller l'appli |
+| [`home`](home.md) | Accueil après connexion : ce qui demande de l'attention maintenant, et navigation vers les autres features |
 | [`users`](users.md) | Gérer les comptes du personnel et leurs rôles |
 | [`ward`](ward.md) | Gérer les services, salles et lits, et afficher le plan des lits |
 | [`patients`](patients.md) | Admettre, suivre et faire sortir les patients hospitalisés |
