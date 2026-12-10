@@ -299,4 +299,6 @@ Peu de mouvement. Transitions de 200 ms en `ease-out` pour les changements d'ét
 
 Correspondance des styles de texte : `display-sm` → `displaySmall`, `headline-md` → `headlineMedium`, `title-lg` → `titleLarge`, `body-lg` → `bodyLarge`, `label-lg` → `labelLarge`, etc.
 
-Les polices passent par le package `google_fonts`. Pour un fonctionnement **entièrement hors ligne**, les fichiers `.ttf` d'Atkinson Hyperlegible Next et Mono doivent être inclus dans `assets/google_fonts/` et déclarés dans `pubspec.yaml` ; sinon, au premier lancement sans réseau, la police par défaut du système s'affiche.
+Les polices passent par le package `google_fonts`, mais leurs fichiers sont **inclus dans l'app** (`assets/google_fonts/`, déclaré dans `pubspec.yaml`) et le téléchargement est coupé dans `main.dart` (`GoogleFonts.config.allowRuntimeFetching = false`) : l'app n'a jamais besoin du réseau pour afficher son texte. Les licences OFL des deux familles sont dans le même dossier et apparaissent dans l'écran des licences de l'app.
+
+Graisses incluses : Atkinson Hyperlegible Next **400, 700, 800** ; Atkinson Hyperlegible Mono **400, 700**. N'utiliser que celles-là : une autre graisse (500, 600…) n'est pas dans l'app et provoque une erreur de chargement. Pour en ajouter une, déposer son fichier `.ttf` dans `assets/google_fonts/` en le nommant comme le package l'attend (`AtkinsonHyperlegibleNext-SemiBold.ttf`, par exemple).
