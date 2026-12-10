@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
@@ -10,10 +9,16 @@ import 'app_colors.dart';
 /// 0, O). Les constantes vitales et les doses utilisent sa version Mono, dont
 /// les chiffres ont tous la même largeur.
 ///
-/// Graisses utilisées : 400 (texte), 700 (libellés, boutons), 800 (titres).
+/// Graisses incluses : 400 (texte), 700 (libellés, boutons), 800 (titres) ;
+/// Mono : 400 et 700. Une autre graisse serait simulée par le moteur (rendu
+/// dégradé) : ajouter son fichier dans pubspec.yaml avant de l'utiliser.
 /// Pas de graisse fine, pas d'italique ni de majuscules pour le texte courant.
 class AppFonts {
   AppFonts._();
+
+  /// Familles déclarées dans pubspec.yaml (fichiers dans assets/fonts/).
+  static const String family = 'Atkinson Hyperlegible Next';
+  static const String monoFamily = 'Atkinson Hyperlegible Mono';
 
   static const FontWeight regular = FontWeight.w400;
   static const FontWeight bold = FontWeight.w700;
@@ -22,7 +27,8 @@ class AppFonts {
   /// Échelle typographique (tailles en px logiques / hauteur de ligne).
   static TextTheme textTheme() {
     TextStyle s(double size, double height, FontWeight weight) =>
-        GoogleFonts.atkinsonHyperlegibleNext(
+        TextStyle(
+          fontFamily: family,
           fontSize: size,
           height: height,
           fontWeight: weight,
@@ -47,7 +53,8 @@ class AppFonts {
 
   /// Constantes vitales, doses, numéros : chiffres à chasse fixe.
   static TextStyle vitals({double fontSize = 17, FontWeight weight = bold}) =>
-      GoogleFonts.atkinsonHyperlegibleMono(
+      TextStyle(
+        fontFamily: monoFamily,
         fontSize: fontSize,
         fontWeight: weight,
         height: 1.3,

@@ -187,7 +187,17 @@ Le design poursuit un seul objectif : **qu'on ne lise jamais mal une information
 
 Ton : rassurant, moderne, sobre. Ni « startup » ni administration.
 
-**Logo** : le monogramme « Lo ». Un L blanc et un rond orange sur un carré bleu ciel aux coins arrondis (rayon 26/120). Lu autrement : un patient allongé dans son lit. Sur fond sombre, le L devient bleu ciel. Le mot « lopitalo » s'écrit en minuscules, Atkinson Hyperlegible Next 800. Les fichiers du logo (SVG, icônes d'app) restent à produire à partir de la toile.
+**Logo** : le monogramme « Lo ». Un L blanc et un rond orange sur un carré bleu ciel aux coins arrondis (rayon 26/120). Lu autrement : un patient allongé dans son lit. Sur fond sombre, le L devient bleu ciel. Le mot « lopitalo » s'écrit en minuscules, Atkinson Hyperlegible Next 800. Géométrie (carré de 120) : L = `M30 24 H52 V68 H96 V90 H48 A18 18 0 0 1 30 72 Z`, rond orange centré en (76, 44), rayon 16.
+
+| Fichier | Usage |
+|---|---|
+| `assets/logo/lopitalo-icon.svg` | icône complète, sur fond clair |
+| `assets/logo/lopitalo-mark-on-sky.svg` | glyphe seul, L blanc, sur bleu ciel |
+| `assets/logo/lopitalo-mark-on-dark.svg` | glyphe seul, L bleu ciel, sur bleu marine |
+| `assets/logo/app_icon.png` | source 1024 px des icônes d'app (fond bord à bord, la plateforme arrondit) |
+| `assets/logo/app_icon_foreground.png` | premier plan de l'icône adaptative Android (glyphe dans la zone sûre) |
+
+Les icônes Android, iOS, web, Windows et macOS sont générées depuis ces sources par `dart run flutter_launcher_icons` (réglages dans `flutter_launcher_icons.yaml`). Dans l'app, le logo est dessiné en vectoriel par `LopitaloLogo` et `LopitaloWordmark` (`lib/core/widgets/lopitalo_logo.dart`). Zone de protection autour du logo : au moins un quart de sa taille. Ne pas déformer, recolorer, ni changer la place du rond.
 
 ## Colors
 
@@ -296,9 +306,10 @@ Peu de mouvement. Transitions de 200 ms en `ease-out` pour les changements d'ét
 | `colors.*` | `AppColors` (`lib/core/themes/app_colors.dart`) |
 | `typography.*` | `AppFonts.textTheme()` et `AppFonts.vitals()` (`lib/core/themes/app_fonts.dart`) |
 | `rounded.*`, composants | `AppTheme.light` (`lib/core/themes/app_theme.dart`) |
+| Logo | `LopitaloLogo`, `LopitaloWordmark` (`lib/core/widgets/lopitalo_logo.dart`) |
 
 Correspondance des styles de texte : `display-sm` → `displaySmall`, `headline-md` → `headlineMedium`, `title-lg` → `titleLarge`, `body-lg` → `bodyLarge`, `label-lg` → `labelLarge`, etc.
 
-Les polices passent par le package `google_fonts`, mais leurs fichiers sont **inclus dans l'app** (`assets/google_fonts/`, déclaré dans `pubspec.yaml`) et le téléchargement est coupé dans `main.dart` (`GoogleFonts.config.allowRuntimeFetching = false`) : l'app n'a jamais besoin du réseau pour afficher son texte. Les licences OFL des deux familles sont dans le même dossier et apparaissent dans l'écran des licences de l'app.
+Les polices sont **incluses dans l'app** et déclarées dans `pubspec.yaml` (section `fonts:`), sans package : l'app n'a jamais besoin du réseau pour afficher son texte. Fichiers dans `assets/fonts/`, avec les licences OFL des deux familles, qui apparaissent dans l'écran des licences de l'app (`main.dart`). Noms de famille : `AppFonts.family` et `AppFonts.monoFamily`.
 
-Graisses incluses : Atkinson Hyperlegible Next **400, 700, 800** ; Atkinson Hyperlegible Mono **400, 700**. N'utiliser que celles-là : une autre graisse (500, 600…) n'est pas dans l'app et provoque une erreur de chargement. Pour en ajouter une, déposer son fichier `.ttf` dans `assets/google_fonts/` en le nommant comme le package l'attend (`AtkinsonHyperlegibleNext-SemiBold.ttf`, par exemple).
+Graisses incluses : Atkinson Hyperlegible Next **400, 700, 800** ; Atkinson Hyperlegible Mono **400, 700**. N'utiliser que celles-là : pour une autre graisse, Flutter simulerait un gras ou prendrait la plus proche, avec un rendu dégradé. Pour en ajouter une, déposer son fichier `.ttf` dans `assets/fonts/` et le déclarer dans `pubspec.yaml`. Le test `test/theme_fonts_test.dart` vérifie que le thème n'utilise que des graisses incluses.

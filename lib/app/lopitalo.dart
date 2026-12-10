@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/themes/app_colors.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
+import 'package:lopitalo/core/widgets/lopitalo_logo.dart';
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -8,9 +10,32 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Lopitalo',
       theme: AppTheme.light,
-      home: const SizedBox.expand(
-        child: Center(
-          child: Text('Hello World'),
+      home: const _HomePlaceholder(),
+    );
+  }
+}
+
+/// Écran d'accueil provisoire, en attendant le routeur et l'écran de connexion.
+class _HomePlaceholder extends StatelessWidget {
+  const _HomePlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const LopitaloLogo(size: 112),
+            const SizedBox(height: 24),
+            Text('lopitalo', style: text.displaySmall),
+            const SizedBox(height: 8),
+            Text(
+              'Suivi des patients hospitalisés',
+              style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
         ),
       ),
     );

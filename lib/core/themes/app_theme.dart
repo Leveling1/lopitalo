@@ -56,6 +56,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.white,
+      fontFamily: AppFonts.family,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.sky,
