@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../themes/app_colors.dart';
+import 'lopitalo_name.dart';
+
+export 'lopitalo_name.dart';
 
 /// Variantes du monogramme Lo (voir DESIGN.md et assets/logo/).
 enum LopitaloLogoVariant {
@@ -13,6 +16,28 @@ enum LopitaloLogoVariant {
 
   /// Glyphe seul, L blanc : sur fond bleu ciel (barre d'app).
   onSky,
+}
+
+/// Géométrie du monogramme Lo dans un carré de 120 unités, identique à
+/// assets/logo/lopitalo-icon.svg. Partagée par le logo et l'écran de démarrage.
+abstract final class LopitaloLogoGeometry {
+  /// Le L, coin inférieur gauche arrondi.
+  static final Path l = Path()
+    ..moveTo(30, 24)
+    ..lineTo(52, 24)
+    ..lineTo(52, 68)
+    ..lineTo(96, 68)
+    ..lineTo(96, 90)
+    ..lineTo(48, 90)
+    ..arcToPoint(const Offset(30, 72), radius: const Radius.circular(18))
+    ..close();
+
+  /// Le rond orange.
+  static const Offset dotCenter = Offset(76, 44);
+  static const double dotRadius = 16;
+
+  /// Boîte du glyphe (L + rond), sans le carré de fond.
+  static const Rect glyphBounds = Rect.fromLTRB(30, 24, 96, 90);
 }
 
 /// Monogramme Lo, dessiné en vectoriel (net à toutes les tailles, sans asset).
@@ -41,7 +66,7 @@ class LopitaloLogo extends StatelessWidget {
   }
 }
 
-/// Logo + nom « lopitalo » côte à côte.
+/// Logo + nom « Lopitalo » côte à côte.
 class LopitaloWordmark extends StatelessWidget {
   const LopitaloWordmark({
     super.key,
@@ -69,7 +94,7 @@ class LopitaloWordmark extends StatelessWidget {
           semanticLabel: '',
         ),
         SizedBox(width: logoSize * 0.25),
-        Text('lopitalo', style: style),
+        LopitaloName(style: style),
       ],
     );
   }
@@ -79,17 +104,6 @@ class _LopitaloLogoPainter extends CustomPainter {
   _LopitaloLogoPainter(this.variant);
 
   final LopitaloLogoVariant variant;
-
-  // Géométrie dans un carré de 120 unités, identique à assets/logo/lopitalo-icon.svg.
-  static final Path _l = Path()
-    ..moveTo(30, 24)
-    ..lineTo(52, 24)
-    ..lineTo(52, 68)
-    ..lineTo(96, 68)
-    ..lineTo(96, 90)
-    ..lineTo(48, 90)
-    ..arcToPoint(const Offset(30, 72), radius: const Radius.circular(18))
-    ..close();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -111,8 +125,12 @@ class _LopitaloLogoPainter extends CustomPainter {
       canvas.translate(-26, -20);
       lColor = variant == LopitaloLogoVariant.onDark ? AppColors.sky : AppColors.white;
     }
-    canvas.drawPath(_l, Paint()..color = lColor);
-    canvas.drawCircle(const Offset(76, 44), 16, Paint()..color = AppColors.orange);
+    canvas.drawPath(LopitaloLogoGeometry.l, Paint()..color = lColor);
+    canvas.drawCircle(
+      LopitaloLogoGeometry.dotCenter,
+      LopitaloLogoGeometry.dotRadius,
+      Paint()..color = AppColors.orange,
+    );
     canvas.restore();
   }
 

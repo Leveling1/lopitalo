@@ -18,16 +18,16 @@ void main() {
       ),
     );
     expect(find.byType(LopitaloLogo), findsNWidgets(4));
-    expect(find.bySemanticsLabel('Lopitalo'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Lopitalo'), findsNWidgets(4));
     expect(tester.getSize(find.byType(LopitaloLogo).first), const Size(64, 64));
-    expect(find.text('lopitalo'), findsOneWidget);
+    expect(find.byType(LopitaloName), findsOneWidget);
   });
 
   testWidgets('l\'écran d\'accueil montre le logo et le nom', (tester) async {
     await tester.pumpWidget(const MyApp());
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(); // passe l'écran de démarrage (le pas est limité à 50 ms)
     expect(find.byType(LopitaloLogo), findsOneWidget);
-    expect(find.text('lopitalo'), findsOneWidget);
+    expect(find.byType(LopitaloName), findsOneWidget);
     expect(find.text('Suivi des patients hospitalisés'), findsOneWidget);
   });
 }

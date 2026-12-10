@@ -187,7 +187,7 @@ Le design poursuit un seul objectif : **qu'on ne lise jamais mal une information
 
 Ton : rassurant, moderne, sobre. Ni « startup » ni administration.
 
-**Logo** : le monogramme « Lo ». Un L blanc et un rond orange sur un carré bleu ciel aux coins arrondis (rayon 26/120). Lu autrement : un patient allongé dans son lit. Sur fond sombre, le L devient bleu ciel. Le nom s'écrit **« Lopitalo »**, majuscule initiale, en Atkinson Hyperlegible Next 800, avec le premier « o » en orange (le rond du logo) : widget `LopitaloName`. Sur bleu ciel, le nom est blanc : c'est un logotype, exempté des règles de contraste du texte (ne jamais écrire de texte courant en blanc sur bleu ciel). Géométrie (carré de 120) : L = `M30 24 H52 V68 H96 V90 H48 A18 18 0 0 1 30 72 Z`, rond orange centré en (76, 44), rayon 16.
+**Logo** : le monogramme « Lo ». Un L blanc et un rond orange sur un carré bleu ciel aux coins arrondis (rayon 26/120). Lu autrement : un patient allongé dans son lit. Sur fond sombre, le L devient bleu ciel. Le nom s'écrit **« Lopitalo »** et reprend le logo : le « L » est exactement le L du logo (aussi haut que le « l » de la police), « opital » est en Atkinson Hyperlegible Next 800, et le « o » final est le rond orange du logo, à la taille d'un « o » (rayon 0,267 de la taille de police). Ne jamais l'écrire en simple texte : utiliser le widget `LopitaloName` (`lib/core/widgets/lopitalo_name.dart`), qui partage sa mise en page avec l'écran de démarrage. Sur bleu ciel, le nom est blanc : c'est un logotype, exempté des règles de contraste du texte (ne jamais écrire de texte courant en blanc sur bleu ciel). Géométrie (carré de 120) : L = `M30 24 H52 V68 H96 V90 H48 A18 18 0 0 1 30 72 Z`, rond orange centré en (76, 44), rayon 16.
 
 | Fichier | Usage |
 |---|---|
@@ -269,12 +269,15 @@ Peu de mouvement. Transitions de 200 ms en `ease-out` pour les changements d'ét
 | Temps | Ce qui se passe |
 |---|---|
 | 0–300 ms | le monogramme Lo reste seul au centre |
-| 300–900 ms | le L et le rond glissent et rétrécissent jusqu'aux lettres « L » et « o » du nom (`easeInOutCubic`), puis s'y fondent (650–900 ms) |
-| 750–1 350 ms | « pitalo » apparaît lettre par lettre (300 ms chacune, décalage 60 ms, légère montée) |
-| 1 350–1 500 ms | le nom reste affiché |
+| 300–750 ms | le L rétrécit et glisse à sa place de première lettre, sans changer de forme (`easeInOutCubic`) |
+| 450–1 150 ms | le rond part de sa place dans le logo, décrit un arc et grossit jusqu'à devenir le « o » final (`easeInOutCubic`) |
+| 600–1 225 ms | « opital » apparaît lettre par lettre derrière le rond (250 ms chacune, décalage 75 ms, légère montée) |
+| 1 225–1 500 ms | le nom reste affiché |
 | + 400 ms | fondu vers l'écran suivant, fond blanc |
 
 Si l'initialisation de l'app est plus longue, le nom reste affiché jusqu'à ce qu'elle soit finie (`SplashScreen.ready`). Avec « réduire les animations », le nom s'affiche directement, 600 ms, sans mouvement.
+
+L'animation avance image par image, de 50 ms au plus entre deux images (`SplashScreen.maxFrameStepMs`), et ne démarre qu'après la première image affichée. Au démarrage, surtout en debug, Android bloque parfois l'affichage plusieurs secondes et garde son propre écran de démarrage par-dessus l'app : une animation réglée sur l'horloge se jouerait alors en cachette, et on n'en verrait que la fin.
 
 Autre exception : l'alarme d'un patient prioritaire non vu peut pulser (`alarm-pulse`, 1 200 ms) tant qu'elle n'est pas prise en compte. Respecter le réglage « réduire les animations » du système : dans ce cas, pas de pulsation, la couleur et le texte suffisent.
 
@@ -320,7 +323,7 @@ Autre exception : l'alarme d'un patient prioritaire non vu peut pulser (`alarm-p
 | `colors.*` | `AppColors` (`lib/core/themes/app_colors.dart`) |
 | `typography.*` | `AppFonts.textTheme()` et `AppFonts.vitals()` (`lib/core/themes/app_fonts.dart`) |
 | `rounded.*`, composants | `AppTheme.light` (`lib/core/themes/app_theme.dart`) |
-| Logo | `LopitaloLogo`, `LopitaloWordmark` (`lib/core/widgets/lopitalo_logo.dart`) |
+| Logo | `LopitaloLogo`, `LopitaloWordmark` (`lib/core/widgets/lopitalo_logo.dart`), `LopitaloName` (`lib/core/widgets/lopitalo_name.dart`) |
 
 Correspondance des styles de texte : `display-sm` → `displaySmall`, `headline-md` → `headlineMedium`, `title-lg` → `titleLarge`, `body-lg` → `bodyLarge`, `label-lg` → `labelLarge`, etc.
 

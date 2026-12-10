@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lopitalo/core/themes/app_colors.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/lopitalo_logo.dart';
+import 'package:lopitalo/features/splash/presentation/screens/splash_screen.dart';
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -9,8 +10,9 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Lopitalo',
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const _HomePlaceholder(),
+      home: SplashScreen(next: (_) => const _HomePlaceholder()),
     );
   }
 }
@@ -29,7 +31,7 @@ class _HomePlaceholder extends StatelessWidget {
           children: [
             const LopitaloLogo(size: 112),
             const SizedBox(height: 24),
-            Text('lopitalo', style: text.displaySmall),
+            LopitaloName(style: text.displaySmall),
             const SizedBox(height: 8),
             Text(
               'Suivi des patients hospitalisés',
