@@ -10,9 +10,7 @@ class PatientsScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<PatientsBloc, PatientsState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Patients Screen'),
-          );
+          return const Center(child: Text('Patients Screen'));
         },
       ),
     );

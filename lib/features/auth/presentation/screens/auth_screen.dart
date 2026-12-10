@@ -10,9 +10,7 @@ class AuthScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<AuthBloc, AuthState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Auth Screen'),
-          );
+          return const Center(child: Text('Auth Screen'));
         },
       ),
     );

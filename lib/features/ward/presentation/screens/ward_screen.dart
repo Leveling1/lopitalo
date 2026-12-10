@@ -10,9 +10,7 @@ class WardScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<WardBloc, WardState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Ward Screen'),
-          );
+          return const Center(child: Text('Ward Screen'));
         },
       ),
     );

@@ -73,7 +73,9 @@ class AppTheme {
           foregroundColor: AppColors.navy,
           minimumSize: buttonSize,
           shape: buttonShape,
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: AppFonts.extraBold),
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontWeight: AppFonts.extraBold,
+          ),
         ),
       ),
       // Action secondaire : contour marine.
@@ -117,9 +119,16 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.white,
-        labelStyle: textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-        hintStyle: textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        labelStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.textSecondary,
+        ),
+        hintStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.textSecondary,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: _inputBorder(AppColors.border, 1.5),
         enabledBorder: _inputBorder(AppColors.border, 1.5),
         focusedBorder: _inputBorder(AppColors.link, 2),
@@ -141,7 +150,9 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.navy,
-        contentTextStyle: textTheme.bodyMedium?.copyWith(color: AppColors.white),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.white,
+        ),
         behavior: SnackBarBehavior.floating,
       ),
     );

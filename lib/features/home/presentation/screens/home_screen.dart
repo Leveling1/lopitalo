@@ -10,9 +10,7 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<HomeBloc, HomeState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Home Screen'),
-          );
+          return const Center(child: Text('Home Screen'));
         },
       ),
     );

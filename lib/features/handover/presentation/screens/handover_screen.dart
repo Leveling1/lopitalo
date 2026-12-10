@@ -10,9 +10,7 @@ class HandoverScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<HandoverBloc, HandoverState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Handover Screen'),
-          );
+          return const Center(child: Text('Handover Screen'));
         },
       ),
     );

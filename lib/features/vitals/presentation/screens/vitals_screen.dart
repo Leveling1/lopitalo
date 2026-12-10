@@ -10,9 +10,7 @@ class VitalsScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<VitalsBloc, VitalsState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Vitals Screen'),
-          );
+          return const Center(child: Text('Vitals Screen'));
         },
       ),
     );

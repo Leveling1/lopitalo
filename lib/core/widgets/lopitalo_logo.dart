@@ -68,11 +68,7 @@ class LopitaloLogo extends StatelessWidget {
 
 /// Logo + nom « Lopitalo » côte à côte.
 class LopitaloWordmark extends StatelessWidget {
-  const LopitaloWordmark({
-    super.key,
-    this.logoSize = 48,
-    this.onDark = false,
-  });
+  const LopitaloWordmark({super.key, this.logoSize = 48, this.onDark = false});
 
   final double logoSize;
 
@@ -82,15 +78,17 @@ class LopitaloWordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.headlineMedium?.copyWith(
-          fontSize: logoSize * 0.6,
-          color: onDark ? AppColors.white : AppColors.navy,
-        );
+      fontSize: logoSize * 0.6,
+      color: onDark ? AppColors.white : AppColors.navy,
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         LopitaloLogo(
           size: logoSize,
-          variant: onDark ? LopitaloLogoVariant.onDark : LopitaloLogoVariant.icon,
+          variant: onDark
+              ? LopitaloLogoVariant.onDark
+              : LopitaloLogoVariant.icon,
           semanticLabel: '',
         ),
         SizedBox(width: logoSize * 0.25),
@@ -123,7 +121,9 @@ class _LopitaloLogoPainter extends CustomPainter {
       // Cadre serré autour du glyphe (x 26–100, y 20–94).
       canvas.scale(size.width / 74);
       canvas.translate(-26, -20);
-      lColor = variant == LopitaloLogoVariant.onDark ? AppColors.sky : AppColors.white;
+      lColor = variant == LopitaloLogoVariant.onDark
+          ? AppColors.sky
+          : AppColors.white;
     }
     canvas.drawPath(LopitaloLogoGeometry.l, Paint()..color = lColor);
     canvas.drawCircle(
@@ -135,5 +135,6 @@ class _LopitaloLogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LopitaloLogoPainter oldDelegate) => oldDelegate.variant != variant;
+  bool shouldRepaint(_LopitaloLogoPainter oldDelegate) =>
+      oldDelegate.variant != variant;
 }

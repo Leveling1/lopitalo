@@ -10,9 +10,7 @@ class AlertsScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<AlertsBloc, AlertsState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Alerts Screen'),
-          );
+          return const Center(child: Text('Alerts Screen'));
         },
       ),
     );

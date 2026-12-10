@@ -5,18 +5,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/features/splash/presentation/screens/splash_screen.dart';
 import 'package:lopitalo/features/splash/presentation/widgets/splash_animation_painter.dart';
 
-const _nextKey = Key('next');
+/// Nombre d'appels à `onFinished` depuis le dernier `_app()`.
+int _finished = 0;
 
-Widget _app({Future<void>? ready}) => MaterialApp(
-      home: SplashScreen(
-        ready: ready,
-        next: (_) => const Scaffold(key: _nextKey),
-      ),
-    );
+Widget _app({Future<void>? ready}) {
+  _finished = 0;
+  return MaterialApp(
+    home: SplashScreen(ready: ready, onFinished: () => _finished++),
+  );
+}
 
 double _animationTime(WidgetTester tester) {
   final paint = tester.widget<CustomPaint>(
-    find.descendant(of: find.byType(SplashScreen), matching: find.byType(CustomPaint)),
+    find.descendant(
+      of: find.byType(SplashScreen),
+      matching: find.byType(CustomPaint),
+    ),
   );
   return (paint.painter! as SplashAnimationPainter).time.value;
 }
@@ -30,45 +34,73 @@ Future<void> _play(WidgetTester tester, Duration duration) async {
 }
 
 void main() {
-  testWidgets('joue l\'animation puis passe à l\'écran suivant en fondu', (tester) async {
+  testWidgets('joue l\'animation puis signale la fin, une seule fois', (
+    tester,
+  ) async {
     await tester.pumpWidget(_app());
     expect(_animationTime(tester), 0);
 
     await _play(tester, const Duration(milliseconds: 1400));
-    expect(find.byKey(_nextKey), findsNothing, reason: 'animation encore en cours');
+    expect(_finished, 0, reason: 'animation encore en cours');
 
-    await _play(tester, const Duration(milliseconds: 200)); // fin de l'animation
-    await _play(tester, SplashScreen.fadeOut);
+    await _play(
+      tester,
+      const Duration(milliseconds: 200),
+    ); // fin de l'animation
     await tester.pumpAndSettle();
-    expect(find.byKey(_nextKey), findsOneWidget);
-    expect(find.byType(SplashScreen), findsNothing);
+    expect(_finished, 1);
   });
 
-  testWidgets('se met en pause quand l\'affichage bloque, au lieu de sauter à la fin', (tester) async {
-    await tester.pumpWidget(_app());
-    await _play(tester, const Duration(milliseconds: 100));
-    final before = _animationTime(tester);
+  testWidgets(
+    'se met en pause quand l\'affichage bloque, au lieu de sauter à la fin',
+    (tester) async {
+      await tester.pumpWidget(_app());
+      await _play(tester, const Duration(milliseconds: 100));
+      final before = _animationTime(tester);
 
-    // Le téléphone ne produit aucune image pendant 2 s (démarrage à froid,
-    // écran de démarrage d'Android encore affiché…).
-    await tester.pump(const Duration(seconds: 2));
-    expect(_animationTime(tester) - before, lessThanOrEqualTo(SplashScreen.maxFrameStepMs));
-    expect(find.byKey(_nextKey), findsNothing);
-  });
+      // Le téléphone ne produit aucune image pendant 2 s (démarrage à froid,
+      // écran de démarrage d'Android encore affiché…).
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        _animationTime(tester) - before,
+        lessThanOrEqualTo(SplashScreen.maxFrameStepMs),
+      );
+      expect(_finished, 0);
+    },
+  );
 
-  testWidgets('attend la fin de l\'initialisation si elle est plus longue', (tester) async {
+  testWidgets('attend la fin de l\'initialisation si elle est plus longue', (
+    tester,
+  ) async {
     final ready = Completer<void>();
     await tester.pumpWidget(_app(ready: ready.future));
     await _play(tester, const Duration(seconds: 3));
     expect(_animationTime(tester), SplashTimeline.end);
-    expect(find.byKey(_nextKey), findsNothing);
+    expect(_finished, 0);
 
     ready.complete();
     await tester.pumpAndSettle();
-    expect(find.byKey(_nextKey), findsOneWidget);
+    expect(_finished, 1);
   });
 
-  testWidgets('avec « réduire les animations », montre le nom sans mouvement', (tester) async {
+  testWidgets(
+    'ne plante pas si la fenêtre a une taille nulle (premier affichage Android)',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox.shrink(child: SplashScreen(onFinished: () {})),
+          ),
+        ),
+      );
+      await _play(tester, const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('avec « réduire les animations », montre le nom sans mouvement', (
+    tester,
+  ) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -78,6 +110,6 @@ void main() {
 
     await tester.pump(SplashScreen.reducedMotionHold);
     await tester.pumpAndSettle();
-    expect(find.byKey(_nextKey), findsOneWidget);
+    expect(_finished, 1);
   });
 }

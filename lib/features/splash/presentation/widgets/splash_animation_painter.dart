@@ -45,6 +45,9 @@ class SplashAnimationPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Au tout premier affichage, Android peut donner une fenêtre de taille
+    // nulle : la police vaudrait 0 et le nom ne pourrait pas être mis en page.
+    if (size.isEmpty) return;
     final ms = time.value;
     final center = size.center(Offset.zero);
     final fontSize = math.min(size.width * 0.15, 64.0);
@@ -80,7 +83,8 @@ class SplashAnimationPainter extends CustomPainter {
 
     // 2. « opital », lettre par lettre, avec une légère montée.
     for (var i = 0; i < name.letterCount; i++) {
-      final start = SplashTimeline.lettersStart + i * SplashTimeline.letterStagger;
+      final start =
+          SplashTimeline.lettersStart + i * SplashTimeline.letterStagger;
       final a = Curves.easeOutCubic.transform(
         _progress(ms, start, start + SplashTimeline.letterDuration),
       );
@@ -96,18 +100,25 @@ class SplashAnimationPainter extends CustomPainter {
     final dotMove = Curves.easeInOutCubic.transform(
       _progress(ms, SplashTimeline.dotMoveStart, SplashTimeline.dotMoveEnd),
     );
-    final dotStart = glyph.topLeft + (LopitaloLogoGeometry.dotCenter - g.topLeft) * scale;
-    final dot = Offset.lerp(dotStart, origin + name.dotCenter, dotMove)! -
+    final dotStart =
+        glyph.topLeft + (LopitaloLogoGeometry.dotCenter - g.topLeft) * scale;
+    final dot =
+        Offset.lerp(dotStart, origin + name.dotCenter, dotMove)! -
         Offset(0, math.sin(math.pi * dotMove) * 0.35 * fontSize);
     canvas.drawCircle(
       dot,
-      lerpDouble(LopitaloLogoGeometry.dotRadius * scale, name.dotRadius, dotMove)!,
+      lerpDouble(
+        LopitaloLogoGeometry.dotRadius * scale,
+        name.dotRadius,
+        dotMove,
+      )!,
       Paint()..color = AppColors.orange,
     );
   }
 
   @override
-  bool shouldRepaint(SplashAnimationPainter oldDelegate) => oldDelegate.time != time;
+  bool shouldRepaint(SplashAnimationPainter oldDelegate) =>
+      oldDelegate.time != time;
 
   void dispose() {
     _name?.dispose();

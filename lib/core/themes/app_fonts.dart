@@ -26,14 +26,13 @@ class AppFonts {
 
   /// Échelle typographique (tailles en px logiques / hauteur de ligne).
   static TextTheme textTheme() {
-    TextStyle s(double size, double height, FontWeight weight) =>
-        TextStyle(
-          fontFamily: family,
-          fontSize: size,
-          height: height,
-          fontWeight: weight,
-          color: AppColors.navy,
-        );
+    TextStyle s(double size, double height, FontWeight weight) => TextStyle(
+      fontFamily: family,
+      fontSize: size,
+      height: height,
+      fontWeight: weight,
+      color: AppColors.navy,
+    );
 
     return TextTheme(
       displaySmall: s(42, 1.1, extraBold),

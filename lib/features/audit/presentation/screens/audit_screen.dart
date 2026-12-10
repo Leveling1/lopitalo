@@ -10,9 +10,7 @@ class AuditScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<AuditBloc, AuditState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Audit Screen'),
-          );
+          return const Center(child: Text('Audit Screen'));
         },
       ),
     );

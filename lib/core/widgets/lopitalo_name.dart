@@ -31,11 +31,17 @@ class LopitaloNameLayout {
       text: TextSpan(text: middle, style: style),
       textDirection: TextDirection.ltr,
     )..layout();
-    final textBaseline = word.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    final textBaseline = word.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
     final lSide = lHeightEm * fontSize;
     final r = dotRadiusEm * fontSize;
     // Si le L ou le rond dépassent la ligne de texte, on agrandit la boîte vers le haut.
-    final top = [0.0, textBaseline - lSide, textBaseline - 2 * r].reduce((a, b) => a < b ? a : b);
+    final top = [
+      0.0,
+      textBaseline - lSide,
+      textBaseline - 2 * r,
+    ].reduce((a, b) => a < b ? a : b);
     baseline = textBaseline - top;
     lRect = Rect.fromLTWH(0, baseline - lSide, lSide, lSide);
     final textLeft = lSide + gapAfterLEm * fontSize;
@@ -44,7 +50,9 @@ class LopitaloNameLayout {
         Offset(
           textLeft +
               word
-                  .getBoxesForSelection(TextSelection(baseOffset: i, extentOffset: i + 1))
+                  .getBoxesForSelection(
+                    TextSelection(baseOffset: i, extentOffset: i + 1),
+                  )
                   .first
                   .left,
           baseline - textBaseline,
@@ -106,7 +114,12 @@ class LopitaloNameLayout {
   }
 
   /// Dessine la lettre [index] de [middle], décalée de [offset].
-  void paintLetter(Canvas canvas, int index, Offset offset, {double opacity = 1}) {
+  void paintLetter(
+    Canvas canvas,
+    int index,
+    Offset offset, {
+    double opacity = 1,
+  }) {
     if (opacity <= 0) return;
     final origin = offset + _letterOrigins[index];
     if (opacity >= 1) {
@@ -128,7 +141,11 @@ class LopitaloNameLayout {
     for (var i = 0; i < letterCount; i++) {
       paintLetter(canvas, i, offset);
     }
-    canvas.drawCircle(dotCenter + offset, dotRadius, Paint()..color = AppColors.orange);
+    canvas.drawCircle(
+      dotCenter + offset,
+      dotRadius,
+      Paint()..color = AppColors.orange,
+    );
   }
 
   void dispose() {
@@ -148,7 +165,8 @@ class LopitaloName extends LeafRenderObjectWidget {
 
   final TextStyle? style;
 
-  TextStyle _resolve(BuildContext context) => DefaultTextStyle.of(context).style.merge(style);
+  TextStyle _resolve(BuildContext context) =>
+      DefaultTextStyle.of(context).style.merge(style);
 
   @override
   RenderObject createRenderObject(BuildContext context) {
@@ -160,7 +178,10 @@ class LopitaloName extends LeafRenderObjectWidget {
   }
 
   @override
-  void updateRenderObject(BuildContext context, RenderLopitaloName renderObject) {
+  void updateRenderObject(
+    BuildContext context,
+    RenderLopitaloName renderObject,
+  ) {
     final s = _resolve(context);
     renderObject
       ..fontSize = MediaQuery.textScalerOf(context).scale(s.fontSize ?? 14)
@@ -198,7 +219,8 @@ class RenderLopitaloName extends RenderBox {
   }
 
   @override
-  Size computeDryLayout(BoxConstraints constraints) => constraints.constrain(_name.size);
+  Size computeDryLayout(BoxConstraints constraints) =>
+      constraints.constrain(_name.size);
 
   @override
   void performLayout() => size = computeDryLayout(constraints);
@@ -216,7 +238,8 @@ class RenderLopitaloName extends RenderBox {
   double computeMaxIntrinsicHeight(double width) => _name.size.height;
 
   @override
-  double computeDistanceToActualBaseline(TextBaseline baseline) => _name.baseline;
+  double computeDistanceToActualBaseline(TextBaseline baseline) =>
+      _name.baseline;
 
   @override
   void paint(PaintingContext context, Offset offset) =>

@@ -10,9 +10,7 @@ class UsersScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<UsersBloc, UsersState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Users Screen'),
-          );
+          return const Center(child: Text('Users Screen'));
         },
       ),
     );

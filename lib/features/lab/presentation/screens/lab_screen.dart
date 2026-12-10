@@ -10,9 +10,7 @@ class LabScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<LabBloc, LabState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Lab Screen'),
-          );
+          return const Center(child: Text('Lab Screen'));
         },
       ),
     );

@@ -10,9 +10,7 @@ class SyncScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<SyncBloc, SyncState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Sync Screen'),
-          );
+          return const Center(child: Text('Sync Screen'));
         },
       ),
     );

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-
 class AppDimens {
   static const double BORDER_RADIUS_0 = 0.0;
   static const double BORDER_RADIUS_4 = 4.0;
@@ -89,7 +88,10 @@ class AppDimens {
   static const paddingAll32 = EdgeInsets.all(32);
 
   //** SYMMETRIC **//
-  static const paddingV20H32 = EdgeInsets.symmetric(vertical: 20, horizontal: 32);
+  static const paddingV20H32 = EdgeInsets.symmetric(
+    vertical: 20,
+    horizontal: 32,
+  );
   static const paddingH16 = EdgeInsets.symmetric(horizontal: 16);
 
   //** ONLY **//

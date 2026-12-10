@@ -13,17 +13,21 @@ import '../widgets/splash_animation_painter.dart';
 ///
 /// Il prend le relais de l'écran natif (même fond, même glyphe, même taille),
 /// donc sans coupure visible.
+///
+/// L'écran ne navigue pas lui-même : il appelle [onFinished], et c'est le
+/// routeur (`AppRouter`) qui choisit l'écran suivant et l'affiche en fondu.
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key, required this.next, this.ready});
+  const SplashScreen({super.key, required this.onFinished, this.ready});
 
-  /// Écran affiché après l'animation.
-  final WidgetBuilder next;
+  /// Appelé une seule fois, quand l'animation et [ready] sont terminées.
+  final VoidCallback onFinished;
 
   /// Initialisation à attendre avant de quitter l'écran (base locale…).
   /// L'animation n'est jamais coupée ; si l'initialisation est plus longue,
   /// le nom reste affiché jusqu'à la fin.
   final Future<void>? ready;
 
+  /// Durée du fondu vers l'écran suivant (utilisée par le routeur).
   static const Duration fadeOut = Duration(milliseconds: 400);
 
   /// Avec « réduire les animations » : temps d'affichage du nom, sans mouvement.
@@ -41,9 +45,12 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   final ValueNotifier<double> _time = ValueNotifier(0);
-  late final SplashAnimationPainter _painter = SplashAnimationPainter(time: _time);
+  late final SplashAnimationPainter _painter = SplashAnimationPainter(
+    time: _time,
+  );
   late final Ticker _ticker;
   final Completer<void> _played = Completer();
   Duration _lastTick = Duration.zero;
@@ -72,7 +79,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         if (mounted) _ticker.start();
       });
     }
-    _leaveWhenDone(reduceMotion: reduceMotion);
+    _leaveWhenDone();
   }
 
   void _onTick(Duration elapsed) {
@@ -88,17 +95,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     }
   }
 
-  Future<void> _leaveWhenDone({required bool reduceMotion}) async {
+  Future<void> _leaveWhenDone() async {
     await Future.wait([_played.future, widget.ready ?? Future<void>.value()]);
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder<void>(
-        transitionDuration: reduceMotion ? Duration.zero : SplashScreen.fadeOut,
-        pageBuilder: (context, _, _) => widget.next(context),
-        transitionsBuilder: (context, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
-    );
+    widget.onFinished();
   }
 
   @override
@@ -113,7 +113,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Icônes de la barre d'état en blanc sur le bleu.
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
       child: ColoredBox(
         color: AppColors.sky,
         child: Semantics(
