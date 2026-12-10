@@ -1,0 +1,10 @@
+# Écran de démarrage natif : fond bleu ciel + monogramme Lo, identique à la
+# première image de l'animation Flutter (lib/features/splash/).
+# Régénérer après modification : dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#2BA3E3"
+  image: assets/logo/splash_mark.png
+  android_12:
+    color: "#2BA3E3"
+    image: assets/logo/splash_mark_android12.png
+  web: false

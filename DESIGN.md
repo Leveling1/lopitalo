@@ -187,7 +187,7 @@ Le design poursuit un seul objectif : **qu'on ne lise jamais mal une information
 
 Ton : rassurant, moderne, sobre. Ni « startup » ni administration.
 
-**Logo** : le monogramme « Lo ». Un L blanc et un rond orange sur un carré bleu ciel aux coins arrondis (rayon 26/120). Lu autrement : un patient allongé dans son lit. Sur fond sombre, le L devient bleu ciel. Le mot « lopitalo » s'écrit en minuscules, Atkinson Hyperlegible Next 800. Géométrie (carré de 120) : L = `M30 24 H52 V68 H96 V90 H48 A18 18 0 0 1 30 72 Z`, rond orange centré en (76, 44), rayon 16.
+**Logo** : le monogramme « Lo ». Un L blanc et un rond orange sur un carré bleu ciel aux coins arrondis (rayon 26/120). Lu autrement : un patient allongé dans son lit. Sur fond sombre, le L devient bleu ciel. Le nom s'écrit **« Lopitalo »**, majuscule initiale, en Atkinson Hyperlegible Next 800, avec le premier « o » en orange (le rond du logo) : widget `LopitaloName`. Sur bleu ciel, le nom est blanc : c'est un logotype, exempté des règles de contraste du texte (ne jamais écrire de texte courant en blanc sur bleu ciel). Géométrie (carré de 120) : L = `M30 24 H52 V68 H96 V90 H48 A18 18 0 0 1 30 72 Z`, rond orange centré en (76, 44), rayon 16.
 
 | Fichier | Usage |
 |---|---|
@@ -262,7 +262,21 @@ Coins arrondis, jamais d'angles vifs : `sm` 8 px (pastilles, champs secondaires)
 
 ## Motion
 
-Peu de mouvement. Transitions de 200 ms en `ease-out` pour les changements d'état. Seule exception : l'alarme d'un patient prioritaire non vu peut pulser (`alarm-pulse`, 1 200 ms) tant qu'elle n'est pas prise en compte. Respecter le réglage « réduire les animations » du système : dans ce cas, pas de pulsation, la couleur et le texte suffisent.
+Peu de mouvement. Transitions de 200 ms en `ease-out` pour les changements d'état.
+
+**Écran de démarrage** (`lib/features/splash/`) : l'écran natif (fond bleu ciel, monogramme de 112 dp au centre, généré par `dart run flutter_native_splash:create` depuis `flutter_native_splash.yaml`) laisse la place, sans coupure, à une animation Flutter de 1,5 s :
+
+| Temps | Ce qui se passe |
+|---|---|
+| 0–300 ms | le monogramme Lo reste seul au centre |
+| 300–900 ms | le L et le rond glissent et rétrécissent jusqu'aux lettres « L » et « o » du nom (`easeInOutCubic`), puis s'y fondent (650–900 ms) |
+| 750–1 350 ms | « pitalo » apparaît lettre par lettre (300 ms chacune, décalage 60 ms, légère montée) |
+| 1 350–1 500 ms | le nom reste affiché |
+| + 400 ms | fondu vers l'écran suivant, fond blanc |
+
+Si l'initialisation de l'app est plus longue, le nom reste affiché jusqu'à ce qu'elle soit finie (`SplashScreen.ready`). Avec « réduire les animations », le nom s'affiche directement, 600 ms, sans mouvement.
+
+Autre exception : l'alarme d'un patient prioritaire non vu peut pulser (`alarm-pulse`, 1 200 ms) tant qu'elle n'est pas prise en compte. Respecter le réglage « réduire les animations » du système : dans ce cas, pas de pulsation, la couleur et le texte suffisent.
 
 ## Voice & Content Strategy
 
