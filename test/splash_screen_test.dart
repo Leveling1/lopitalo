@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lopitalo/features/splash/presentation/screens/splash_screen.dart';
-import 'package:lopitalo/features/splash/presentation/widgets/splash_animation_painter.dart';
+import 'package:lopitalo/app/splash/presentation/screens/splash_screen.dart';
+import 'package:lopitalo/app/splash/presentation/widgets/splash_animation_painter.dart';
 
 /// Nombre d'appels à `onFinished` depuis le dernier `_app()`.
 int _finished = 0;

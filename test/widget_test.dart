@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/app/lopitalo.dart';
 import 'package:lopitalo/core/di/service_locator.dart';
 import 'package:lopitalo/features/auth/presentation/screens/auth_screen.dart';
-import 'package:lopitalo/features/splash/presentation/screens/splash_screen.dart';
+import 'package:lopitalo/app/splash/presentation/screens/splash_screen.dart';
 
 void main() {
   setUp(() async {

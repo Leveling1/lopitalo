@@ -8,7 +8,7 @@ import 'package:lopitalo/features/handover/presentation/screens/handover_screen.
 import 'package:lopitalo/features/home/presentation/screens/home_screen.dart';
 import 'package:lopitalo/features/lab/presentation/screens/lab_screen.dart';
 import 'package:lopitalo/features/patients/presentation/screens/patients_screen.dart';
-import 'package:lopitalo/features/splash/presentation/screens/splash_screen.dart';
+import 'package:lopitalo/app/splash/presentation/screens/splash_screen.dart';
 import 'package:lopitalo/features/sync/presentation/screens/sync_screen.dart';
 import 'package:lopitalo/features/users/presentation/screens/users_screen.dart';
 import 'package:lopitalo/features/vitals/presentation/screens/vitals_screen.dart';
