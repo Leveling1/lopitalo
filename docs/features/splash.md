@@ -9,7 +9,7 @@
 - Pendant l'animation, prépare l'appli : ouverture de la base locale, lecture de la session.
 - Envoie ensuite vers le bon écran :
   - aucun compte activé sur ce téléphone → activation (`auth`) ;
-  - compte activé mais appli verrouillée → code PIN (`auth`) ;
+  - compte activé mais appli verrouillée → déverrouillage par le verrou du téléphone (`auth`) ;
   - session valide → accueil (`home`).
 
 **Dépend de** : `auth` (état de la session). **Mène vers** : `auth`, `home`.

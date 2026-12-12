@@ -80,8 +80,8 @@ Toutes les alertes sont **programmées sur le téléphone** (`flutter_local_noti
 
 ### Connexion et sécurité hors ligne (minimum même en V1)
 - **Création d'un compte hors ligne** : le MD ou le MCS crée le compte sur son téléphone. La création circule comme n'importe quelle donnée. Le nouvel utilisateur se synchronise une première fois (réseau local, QR ou internet), puis se connecte et **change son mot de passe**.
-- **Connexion hors ligne** : le mot de passe est vérifié contre une empreinte stockée en local (Argon2/bcrypt). Ensuite, l'appli se déverrouille par **code PIN ou biométrie**.
-- **Base de données chiffrée** sur le téléphone (SQLCipher, clé rangée dans `flutter_secure_storage`). Un téléphone perdu ne doit pas exposer de données de patients.
+- **Connexion hors ligne** : le mot de passe est vérifié contre une empreinte stockée en local (Argon2/bcrypt). Ensuite, l'appli se déverrouille avec le **verrou du téléphone** (code, schéma, empreinte ou visage) : pas de PIN propre à l'appli. Voir [securite.md](securite.md) §4.4.
+- **Base de données chiffrée** sur le téléphone (SQLite3MultipleCiphers via `sqlite3` version 3, clé rangée dans `flutter_secure_storage`). Un téléphone perdu ne doit pas exposer de données de patients.
 - **Échanges entre téléphones authentifiés** avec une **clé propre à l'établissement**, remise à l'activation du compte. Un téléphone étranger branché sur le point d'accès ne peut rien lire.
 - **Permissions vérifiées à la réception** : un téléphone refuse une modification qui ne respecte pas les rôles (par exemple un résultat d'examen saisi par quelqu'un qui n'est pas laborantin). Le serveur refait la même vérification.
 
@@ -121,13 +121,13 @@ Règles :
 | Identifiant de l'appli | ✅ | `com.youngsolver.lopitalo` sur Android et iOS |
 | `dartz` | ℹ️ | N'est plus maintenu depuis 2022. Il marche, mais `fpdart` est l'équivalent maintenu. |
 
-**Packages à ajouter quand on commencera à coder** : `drift` + `sqlcipher_flutter_libs`, `flutter_secure_storage`, `local_auth`, `supabase_flutter` (dans le gateway seulement), `flutter_local_notifications`, `flutter_foreground_task`, `connectivity_plus`, `bonsoir`, `shelf`, `fl_chart`, `uuid`, `mobile_scanner` + `qr_flutter`.
+**Packages à ajouter quand on commencera à coder** : `drift` + `sqlite3` (version 3, chiffrement SQLite3MultipleCiphers ; `sqlcipher_flutter_libs` est abandonné), `flutter_secure_storage`, `local_auth`, `supabase_flutter` (dans le gateway seulement), `flutter_local_notifications`, `flutter_foreground_task`, `connectivity_plus`, `bonsoir`, `shelf`, `fl_chart`, `uuid`, `mobile_scanner` + `qr_flutter`.
 
 ## 6. Features prévues (`lib/features/`)
 
 | Feature | Rôle |
 |---|---|
-| `auth` | Activation, connexion en ligne et hors ligne, PIN/biométrie, session |
+| `auth` | Activation, connexion en ligne et hors ligne, déverrouillage par le verrou du téléphone, session |
 | `users` | Comptes, rôles, rattachement aux services (MD/MCS) |
 | `ward` | Services, salles, lits, plan des lits, indicateurs |
 | `patients` | Admission, fiche, transmissions, priorité, sortie prévue, archives |

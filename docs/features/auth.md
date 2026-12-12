@@ -7,14 +7,14 @@
 **Ce qu'elle fait**
 - **Activation d'un compte sur un téléphone.** Le compte a été créé par le MD ou le MCS (`users`). Le téléphone récupère le compte (par le Wi-Fi local, un QR code ou internet), puis la personne **choisit son propre mot de passe**.
 - **Connexion hors ligne** : le mot de passe est vérifié sur le téléphone, sans serveur.
-- **Code PIN ou empreinte** pour rouvrir l'appli rapidement. **Verrouillage automatique** après quelques minutes sans activité.
+- **Déverrouillage par le verrou du téléphone** (code, schéma, empreinte ou visage) pour rouvrir l'appli. Pas de PIN propre à l'appli. Un téléphone sans verrou d'écran ne peut pas ouvrir les données. **Verrouillage automatique** après quelques minutes sans activité et dès que l'appli passe en arrière-plan. Détail : [securite.md](../securite.md) §4.4.
 - **Déconnexion.**
 - Fournit à toute l'appli **qui est connecté** : son rôle et son ou ses services.
 
-**Écrans** : activation, connexion, création et saisie du code PIN.
+**Écrans** : activation, connexion, déverrouillage (fenêtre du système du téléphone).
 
 **Données** : `Session` (utilisateur connecté, rôle, services, téléphone), identifiants stockés en local de façon sécurisée (jamais le mot de passe en clair).
 
-**Use cases** : `ActivateAccount`, `Login`, `SetPin`, `UnlockWithPin`, `UnlockWithBiometrics`, `Logout`, `GetCurrentSession`.
+**Use cases** : `ActivateAccount`, `Login`, `UnlockWithDeviceLock`, `Logout`, `GetCurrentSession`.
 
 **Dépend de** : `users` (les comptes), `sync` (récupérer le compte sur un nouveau téléphone).

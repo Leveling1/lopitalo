@@ -1,0 +1,255 @@
+# Lopitalo — Sécurité
+
+*12 décembre 2026. Ce document rassemble **tout l'aspect sécurité** de Lopitalo : comptes, rôles, appareils, données sur le téléphone, échanges, serveur, traçabilité et règles de développement. Il complète [modele-de-donnees.md](modele-de-donnees.md) (les tables) et [analyse-technique.md](analyse-technique.md) (la synchronisation). En cas de contradiction sur la sécurité, c'est ce document qui compte.*
+
+> **Statut** : à valider. Rien n'est encore implémenté.
+
+---
+
+## 1. Ce qu'on protège, et contre quoi
+
+Lopitalo contient des **données de santé** : identité des patients, diagnostics, résultats d'examens, notes. Ce sont les données les plus sensibles qui soient. Elles sont copiées sur **chaque téléphone** du personnel, qui travaille souvent sans internet.
+
+Rien n'est impossible à 100 % : un téléphone piraté (rooté ou jailbreaké) par une personne compétente reste un risque. Le but est de rendre l'attaque **inutile dans tous les cas courants**.
+
+| Menace | Exemple | Réponse |
+|---|---|---|
+| Téléphone perdu ou volé | Un téléphone oublié dans un taxi | Base chiffrée, clé dans la puce de sécurité, verrou du téléphone, révocation (§7) |
+| Copie de la base | Quelqu'un branche le téléphone sur un ordinateur | Base chiffrée, clé impossible à extraire (§7.1, §7.2) |
+| Fuite hors de l'application | Capture d'écran envoyée sur WhatsApp, sauvegarde dans le cloud | Captures bloquées, sauvegardes désactivées, notifications sans nom (§7.4, §7.5) |
+| Mélange entre établissements | Un hôpital voit les patients d'un autre | `establishment_id` partout, clés composées, RLS (§3) |
+| Personnel hors de son périmètre | Un infirmier de pédiatrie lit les dossiers de chirurgie | Rôles et périmètres vérifiés à trois endroits (§5) |
+| Curiosité | Quelqu'un lit le dossier d'un voisin, d'un parent ou d'une personnalité | Chaque ouverture de dossier est tracée (§11.2) |
+| Ancien employé | Un compte reste actif après un départ | Désactivation du compte, révocation de ses appareils (§6) |
+| Téléphone étranger sur le réseau local | Un intrus se connecte au point d'accès | Échanges authentifiés et chiffrés avec la clé de l'établissement (§9) |
+| Modification frauduleuse | Un résultat d'examen saisi par quelqu'un qui n'est pas laborantin | Chaque modification est signée et ses droits sont vérifiés à la réception (§5, §9) |
+| Fuite par l'équipe de développement | Une clé Supabase poussée sur Git | Règles de développement (§13) |
+
+## 2. Principes
+
+1. **Plusieurs couches.** Si une protection tombe, la suivante tient : chiffrement, puis clé dans la puce, puis verrou du téléphone, puis verrou de l'application.
+2. **Le moins de droits possible.** Chacun ne voit et ne fait que ce que son rôle permet, dans son périmètre.
+3. **Vérifier partout.** Une règle de sécurité est vérifiée dans l'application, **à la réception** de chaque modification par un autre appareil, et sur le serveur. Aucun appareil ne fait confiance aveuglément à un autre.
+4. **Rien ne sort en clair.** Les données ne quittent l'application que chiffrées.
+5. **Tout est tracé.** Chaque modification garde qui, quoi, quand et depuis quel appareil. Le journal ne se modifie pas.
+6. **La sécurité ne casse pas le hors ligne.** Chaque protection doit marcher sans internet.
+
+## 3. Séparation des établissements
+
+Un même serveur héberge plusieurs établissements. Leurs données ne doivent **jamais** se mélanger.
+
+- **`establishment_id` sur chaque ligne** de chaque table, en local comme sur le serveur.
+- **Clés étrangères composées** `(establishment_id, xxx_id)` : un patient de l'hôpital A ne peut pas être lié à un lit de l'hôpital B, même par erreur de code.
+- **Contraintes d'unicité avec `establishment_id`** (n° de dossier, etc.).
+- **Serveur** : règles RLS par établissement sur toutes les tables. L'établissement vient du **jeton de l'appareil**, jamais d'un paramètre de la requête.
+- **Un appareil, un établissement** : un téléphone ou un navigateur enrôlé n'a que les données de son établissement.
+- **Entre téléphones** : un téléphone d'un autre établissement ne peut ni lire ni envoyer de données (clé propre à l'établissement, §9).
+- **Comptes** : un compte appartient à un seul établissement. Une personne qui travaille dans deux établissements a deux comptes séparés.
+
+## 4. Comptes et connexion
+
+### 4.1 Le propriétaire
+- C'est la personne qui **enregistre l'établissement**. C'est le seul compte avec une **adresse e-mail et un mot de passe** classiques, gérés par le fournisseur d'authentification (Supabase Auth aujourd'hui, derrière l'interface `AuthGateway`).
+- Il peut retrouver son mot de passe par e-mail.
+- Son rôle est protégé : il ne peut pas être supprimé ni perdre la gestion des comptes.
+
+### 4.2 Le personnel
+- Les comptes sont **créés par l'établissement** : le propriétaire, ou un rôle qui a la permission `users.manage` (MD, MCS). Personne ne crée lui-même son compte dans un établissement.
+- Un compte n'est lié **ni à un e-mail ni à un numéro de téléphone**. Le numéro de contact est facultatif et ne sert jamais à se connecter.
+- **Identifiant** unique sur toute la plateforme, préfixé par le code de l'établissement (ex. `HGR-kmbala`).
+- **Activation** : à la création, l'application donne un **code d'activation** (valable 7 jours, à usage unique). La personne saisit son identifiant et ce code, puis **choisit son propre mot de passe**. Le code n'est stocké que sous forme d'empreinte. Le nombre d'essais est limité.
+- **Mot de passe oublié** : pas d'e-mail. Le MD ou le MCS génère un **nouveau code d'activation**.
+- **Règles du mot de passe** : au moins 8 caractères, au moins un chiffre, différent de l'identifiant.
+- **Départ d'un employé** : le compte est **désactivé**, jamais supprimé (l'historique doit rester lisible). Ses appareils détruisent leur clé (§7.3).
+
+### 4.3 Stockage des mots de passe
+- Jamais en clair, nulle part : ni dans la base, ni dans le journal, ni dans les journaux techniques.
+- Empreinte **Argon2id** avec un sel propre à chaque compte. Les réglages d'Argon2id doivent rester supportables sur un téléphone d'entrée de gamme : **à mesurer**.
+- L'empreinte est synchronisée dans l'établissement : c'est ce qui permet la première connexion **hors ligne** sur un nouvel appareil. Elle n'est lisible que dans une base chiffrée (§7.1).
+
+### 4.4 Déverrouillage : le verrou du téléphone
+- **Première connexion sur un appareil** : identifiant et mot de passe.
+- **Ensuite** : l'application se déverrouille avec le **verrou du téléphone** (code, schéma, empreinte ou visage), avec `local_auth`. L'application **n'a pas de PIN à elle** : rien à retenir de plus, rien à stocker.
+- **Téléphone sans verrou d'écran** : l'application refuse d'ouvrir les données et demande d'en régler un.
+- Les erreurs de code du téléphone sont gérées par le téléphone. L'application compte les **erreurs de mot de passe** : au-delà de la limite, la clé de la base est détruite (§7.2).
+
+### 4.5 Session
+- L'application se **verrouille** après quelques minutes sans activité, et dès qu'elle passe en arrière-plan.
+- **Trop longtemps sans synchronisation** : le mot de passe complet est redemandé.
+- **Déconnexion** : la session locale est fermée. Les données restent chiffrées sur l'appareil pour la prochaine connexion.
+
+## 5. Rôles et permissions
+
+- Les rôles et leurs permissions sont des **données**, propres à chaque établissement (`roles`, `role_permissions`). Le **catalogue des permissions** est fixé par le code (`permissions`).
+- Chaque rôle a un **périmètre** : ses unités, certaines unités, ou tout l'établissement.
+- **Qui voit un patient** : le personnel des unités où le patient a eu une visite ou un séjour, plus les rôles dont le périmètre est tout l'établissement. Le laboratoire ne voit que les examens.
+- Une permission est vérifiée à **trois endroits** :
+  1. dans l'application, par le use case, avant d'écrire ;
+  2. **à la réception** d'une modification venue d'un autre appareil : si l'auteur n'avait pas le droit (par exemple un résultat d'examen saisi par quelqu'un qui n'est pas laborantin), la modification est **refusée** ;
+  3. sur le serveur, avec la même règle.
+- **Garde-fou** : un établissement garde toujours au moins un compte actif avec `users.manage`. Le rôle du propriétaire ne peut pas être retiré.
+- Un changement de rôle est une modification comme une autre : il est tracé dans le journal.
+
+## 6. Appareils
+
+- **Enrôlement** : un nouvel appareil scanne un **QR code** affiché par un appareil déjà enrôlé. Le QR contient l'identifiant de l'établissement, sa clé de synchronisation et un code d'enrôlement à usage unique, valable quelques minutes.
+- À l'enrôlement, l'appareil **génère sa propre paire de clés**. Sa clé publique est enregistrée dans `devices`. Il reçoit un **jeton d'appareil** pour parler au serveur.
+- Le MD voit la **liste des appareils** de l'établissement : à qui, quel type (Android, iOS, web), dernière synchronisation.
+- **Révocation** (`devices.revoked_at`) : un appareil révoqué ne peut plus échanger avec personne. Ses modifications signées après la révocation sont refusées partout. Il détruit sa clé dès qu'il apprend sa révocation (§7.3).
+
+## 7. Données sur l'appareil (au repos)
+
+**But** : un téléphone volé ou une base copiée ne donne **aucune donnée lisible**, et l'application elle-même ne laisse rien fuir.
+
+### 7.1 Toute la base est chiffrée
+- La base locale est chiffrée en entier (AES-256) avec **SQLite3MultipleCiphers**, fourni par `sqlite3` (version 3) et utilisé par `drift`. Copier le fichier ne donne que du bruit.
+- `sqlcipher_flutter_libs`, prévu au départ, est **abandonné** par son auteur : `sqlite3` version 3 le remplace.
+- La clé est **tirée au hasard (256 bits) à l'enrôlement**. Elle n'est jamais calculée à partir d'un mot de passe ou d'un identifiant.
+
+### 7.2 La clé reste dans la puce de sécurité
+- Rangée dans le **Keystore d'Android** (puce StrongBox quand elle existe) ou le **Keychain d'iOS**, avec `flutter_secure_storage`. Elle ne peut pas être extraite du téléphone.
+- Réglage « **cet appareil seulement** » : la clé ne part dans aucune sauvegarde et ne passe pas sur un autre téléphone.
+- Elle est utilisable **dès que le téléphone a été déverrouillé une fois** après son démarrage. Sans ça, la synchronisation en arrière-plan et les rappels du labo toutes les 10 min ne pourraient pas lire la base.
+- **Effacement immédiat** : détruire la clé rend la base illisible sur-le-champ, sans avoir à effacer les fichiers.
+
+### 7.3 Perte, vol, départ
+| Situation | Ce qui se passe |
+|---|---|
+| Appareil révoqué par le MD | Le téléphone détruit sa clé dès qu'il croise un autre appareil ou le serveur |
+| Compte désactivé | Même chose sur tous les appareils de ce compte |
+| Trop d'erreurs de mot de passe | La clé est détruite. Il faut se reconnecter et resynchroniser |
+| Trop longtemps sans synchronisation | Le mot de passe complet est redemandé. Ça limite le temps pendant lequel un téléphone révoqué mais isolé reste utilisable |
+
+### 7.4 Rien ne sort de l'application
+| Fuite possible | Parade |
+|---|---|
+| Sauvegarde Android ou iCloud | Sauvegardes **désactivées** pour l'application |
+| Captures d'écran, enregistrement de l'écran, aperçu dans les applis récentes | **Empêchés dans toute l'application** (§7.5) |
+| Notifications sur l'écran verrouillé | **Aucun nom ni diagnostic** : « Un patient prioritaire n'a pas été vu ». Le détail s'affiche dans l'application, après déverrouillage |
+| Exports et PDF | Dans le dossier privé de l'application, partagés par le menu de partage, puis effacés. Jamais dans « Téléchargements » |
+| Presse-papiers | Pas de copie des données de santé |
+| Clavier qui apprend les mots | Apprentissage désactivé sur les champs médicaux |
+| Journaux techniques et rapports de plantage | Aucune donnée de patient dedans |
+
+### 7.5 Pas de capture d'écran
+Les captures et les enregistrements de l'écran sont empêchés **sur tous les écrans de l'application**. Le réglage se fait une seule fois, dans le code natif : aucun écran n'a à s'en occuper.
+
+| Plateforme | Ce qui est fait | Résultat |
+|---|---|---|
+| **Android** | `FLAG_SECURE` sur la fenêtre de l'application | Capture refusée par le système, enregistrement et partage d'écran en noir, aperçu noir dans les applis récentes. Fiable sur tous les téléphones. |
+| **iOS** | iOS ne permet pas d'interdire une capture. On affiche l'application dans une **couche protégée** du système (celle des champs de mot de passe) : la capture et l'enregistrement montrent un écran vide. En plus : contenu masqué dès qu'un enregistrement ou une recopie de l'écran démarre, et écran masqué dans le sélecteur d'applis. | Capture vide dans les cas courants. La couche protégée est une astuce connue mais non officielle : **à vérifier à chaque nouvelle version d'iOS**. |
+| **Web** | Aucun navigateur ne permet de bloquer une capture | **Impossible à empêcher** (§8) |
+
+Limite : personne ne peut empêcher de **photographier l'écran avec un autre téléphone**.
+
+Ce blocage se code dans `android/` (`MainActivity`) et `ios/` (`AppDelegate`), **sans package**.
+
+### 7.6 Le téléphone ne garde que le nécessaire
+- Uniquement les données de **son établissement**.
+- **Durée de conservation locale** : un dossier sans activité depuis un certain temps est retiré du téléphone. Il reste sur le serveur et revient à la demande.
+
+## 8. Le web, point faible
+
+Un navigateur n'a ni puce de sécurité, ni verrou de téléphone, ni blocage des captures. Sa base locale est moins bien protégée.
+- Le web sert d'abord à la **direction, sur des ordinateurs de confiance**.
+- **Mot de passe à chaque ouverture**, et déconnexion automatique.
+- **Mode « poste partagé »** : rien n'est gardé dans le navigateur après la déconnexion.
+- Chiffrement de la base dans le navigateur : `sqlite3` propose une version web chiffrée (`sqlite3mc.wasm`), mais sa documentation ne la montre qu'avec une base **en mémoire**. **À vérifier par un essai** avant de garder des données dans le navigateur.
+- Un navigateur ne peut pas échanger avec les téléphones du réseau local : il ne se synchronise qu'avec le serveur.
+
+## 9. Données en transit
+
+### 9.1 Entre téléphones
+- Deux appareils qui se rencontrent **prouvent chacun** qu'ils appartiennent au même établissement (clé de l'établissement) et qui ils sont (clé de l'appareil). Ensuite seulement, ils échangent, sur un canal **chiffré**.
+- Chaque modification du journal est **signée par l'appareil** qui l'a faite. Un téléphone qui ne fait que **relayer** des modifications ne peut pas les falsifier.
+- À la réception, chaque appareil vérifie la signature, que l'appareil n'est pas révoqué, et que l'auteur avait le droit (§5).
+
+### 9.2 Par QR code (secours)
+- Le contenu est **chiffré et signé** de la même façon. Une photo du QR code ne donne rien de lisible.
+
+### 9.3 Avec le serveur
+- **HTTPS** uniquement.
+- L'appareil s'identifie avec son **jeton d'appareil**. Le serveur en déduit l'établissement.
+
+## 10. Serveur
+
+Supabase aujourd'hui, notre backend demain : les mêmes règles.
+- **RLS par établissement** sur toutes les tables. Les règles servent de filet de sécurité, pas à porter la logique métier.
+- L'application n'utilise que la **clé publique** de Supabase et le jeton de l'appareil. La clé `service_role` n'est **jamais** dans l'application ni dans le dépôt.
+- Le journal `ops` est en **ajout seul** : aucune règle ne permet de le modifier ou de l'effacer.
+- Seule règle appliquée par le serveur lui-même : l'attribution du **n° de dossier définitif** (voir [modele-de-donnees.md](modele-de-donnees.md)).
+- **Sauvegardes** régulières du serveur, chiffrées.
+- **Accès de Young Solver** (assistance, plateforme) : séparé des comptes des établissements, tracé, et sans accès aux données de patients sans l'accord de l'établissement.
+
+## 11. Traçabilité
+
+### 11.1 Qui a modifié quoi
+- Le journal `ops` garde **chaque modification** : qui, quoi, quand, depuis quel appareil, avec l'ancienne et la nouvelle valeur.
+- Il est en **ajout seul** et signé (§9.1) : personne, même le MD, ne peut le modifier.
+- Il sert d'**historique** dans l'application, visible selon les permissions.
+- Les événements de sécurité y sont aussi : création et désactivation de comptes, changement de rôle, enrôlement et révocation d'appareils.
+
+### 11.2 Qui a ouvert quel dossier
+Lire un dossier sans rien modifier laisse aussi une trace. C'est ce qui décourage la curiosité : chacun sait que ses ouvertures sont enregistrées.
+
+- **Table `record_access_logs`**, en ajout seul et signée comme le journal. Elle est séparée de `ops`, qui ne garde que les modifications.
+- **Ce qui compte comme une ouverture** :
+
+| Action | Tracée ? |
+|---|---|
+| Ouvrir le dossier d'un patient | Oui |
+| Ouvrir un de ses onglets : signes vitaux et courbes, résultats d'examens, transmissions, historique | Oui, avec l'onglet ouvert |
+| Exporter ou imprimer un dossier | **Toujours**, une ligne à chaque fois |
+| Voir le nom d'un patient dans une liste, le plan des lits ou un résultat de recherche | Non |
+
+- **Pas de doublons inutiles** : une même personne qui rouvre le même dossier pendant 30 min ne crée **pas** de nouvelle ligne (réglage `security.access_log_merge_min`). Les exports et impressions sont toujours enregistrés.
+- **Hors ligne** : l'ouverture est enregistrée en local, puis synchronisée comme les autres données.
+- **Qui peut lire ces traces** : les rôles qui ont la permission `audit.access.read`. Par défaut : **MD et MCS**.
+- **Personne ne peut les effacer**, même le MD. Elles sont gardées aussi longtemps que le dossier.
+- Dans l'application : un onglet « **Consultations du dossier** » dans l'historique de la fiche, et une recherche par personne (« quels dossiers a ouverts tel compte ? »).
+
+## 12. Réglages de sécurité
+
+Dans `establishment_settings`, avec une valeur de départ :
+
+| Clé | Rôle | Valeur de départ |
+|---|---|---|
+| `security.lock_after_min` | Verrouillage après inactivité | 5 min |
+| `security.max_password_errors` | Erreurs de mot de passe avant destruction de la clé | 5 |
+| `security.max_days_without_sync` | Jours sans synchronisation avant de redemander le mot de passe | 30 |
+| `security.local_retention_days` | Jours sans activité avant de retirer un dossier du téléphone | 180 |
+| `security.activation_code_days` | Durée de validité d'un code d'activation | 7 |
+| `security.access_log_merge_min` | Délai pendant lequel une même personne qui rouvre le même dossier ne crée pas de nouvelle trace | 30 min |
+
+## 13. Règles pour le développement
+
+- **Jamais de données de patients réelles** : ni dans le code, ni dans les tests, ni dans les exemples, ni dans les captures.
+- **Jamais de secret dans le dépôt** : clés Supabase, mots de passe, fichiers `.env`. Ils vivent dans un gestionnaire de secrets ou dans les secrets de l'intégration continue.
+- ⚠️ Le `.gitignore` actuel ne contient **aucune règle** pour `.env` ni pour les fichiers de clés : à ajouter avant la première clé.
+- **Supabase n'est importé que** dans `data/data_sources/remote_datasource/` (règle d'AGENTS.md).
+- **Aucune donnée de patient dans les journaux techniques** (`print`, `debugPrint`, rapports de plantage).
+- **Nouveau package** : seulement avec accord, et en regardant s'il est maintenu.
+- Avant de fusionner un changement qui touche à la sécurité (comptes, synchronisation, chiffrement, permissions) : **revue de sécurité**.
+
+## 14. Packages et accords
+
+Accord donné le 12 décembre 2026 pour les ajouter au moment de coder la base locale :
+
+| Package | Rôle |
+|---|---|
+| `drift` + `sqlite3` (version 3, avec SQLite3MultipleCiphers) | Base locale chiffrée |
+| `flutter_secure_storage` | Clé de la base dans le Keystore ou le Keychain |
+| `local_auth` | Déverrouillage par le verrou du téléphone |
+
+**Accord à demander** : les réglages de `android/` et `ios/` (sauvegardes désactivées, blocage des captures du §7.5).
+
+## 15. À vérifier ou à décider
+
+| Sujet | Question |
+|---|---|
+| Web | Le chiffrement de la base dans le navigateur marche-t-il avec un stockage durable ? Essai à faire. |
+| iOS | La couche protégée contre les captures marche-t-elle sur la version d'iOS du moment ? |
+| Argon2id | Quels réglages restent rapides sur les téléphones de l'hôpital ? À mesurer. |
+| Propriétaire | Faut-il une double authentification (code par e-mail ou application) pour le compte du propriétaire ? |
+| Téléphones rootés | Refuser l'application, ou seulement avertir ? Il faudrait un package. |
+| Légal et hébergement | Loi congolaise sur les données de santé, pays d'hébergement, durée de conservation. Hors V1, mais à prévoir. |
