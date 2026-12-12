@@ -38,7 +38,6 @@ class AppTabs extends StatelessWidget {
               if (i > 0) const SizedBox(width: AppDimens.space4),
               Pressable(
                 onTap: () => onChanged(i),
-                scale: 1,
                 selected: i == selected,
                 semanticLabel: labels[i],
                 builder: (context, _) => Container(

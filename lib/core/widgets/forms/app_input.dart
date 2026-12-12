@@ -5,6 +5,7 @@ import '../../animations/app_motion.dart';
 import '../../themes/app_diemens.dart';
 import '../../themes/app_theme.dart';
 import '../icons/app_icon.dart';
+import '../../animations/press/pressable.dart';
 
 /// Apparence d'un champ de saisie.
 enum AppInputLook {
@@ -186,9 +187,9 @@ class _AppInputState extends State<AppInput> {
             Text(widget.unit!, style: t.subtitle),
           ],
           if (widget.obscure && widget.showObscureToggle)
-            GestureDetector(
+            Pressable(
               onTap: () => setState(() => _hidden = !_hidden),
-              child: Padding(
+              builder: (context, _) => Padding(
                 padding: const EdgeInsets.only(left: AppDimens.space8),
                 child: AppIcon(
                   AppIcons.eye,

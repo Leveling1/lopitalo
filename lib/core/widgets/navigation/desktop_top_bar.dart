@@ -73,7 +73,6 @@ class DesktopTopBar extends StatelessWidget implements PreferredSizeWidget {
             const SizedBox(width: AppDimens.space12),
             Pressable(
               onTap: onSync,
-              scale: 1,
               semanticLabel: 'Synchronisation : ${syncStatus!}',
               builder: (context, _) => Padding(
                 padding: const EdgeInsets.symmetric(
@@ -97,7 +96,6 @@ class DesktopTopBar extends StatelessWidget implements PreferredSizeWidget {
             const SizedBox(width: AppDimens.space12),
             Pressable(
               onTap: onSearch ?? () {},
-              scale: 1,
               semanticLabel: searchHint,
               builder: (context, _) => Container(
                 width: AppDimens.searchFieldWidth,

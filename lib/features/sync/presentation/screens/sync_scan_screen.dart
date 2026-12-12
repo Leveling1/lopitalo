@@ -8,6 +8,7 @@ import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/buttons/app_icon_button.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/features/sync/presentation/widgets/viewfinder.dart';
+import 'package:lopitalo/core/animations/press/pressable.dart';
 
 /// Scanner le code d'un collègue : plein écran caméra, une seule consigne.
 class SyncScanScreen extends StatelessWidget {
@@ -31,9 +32,9 @@ class SyncScanScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppDimens.space24),
               // Démo : toucher le cadre simule la lecture du code.
-              GestureDetector(
+              Pressable(
                 onTap: () => context.pushReplacement(AppRoutes.syncExchange),
-                child: const Viewfinder(),
+                builder: (context, _) => const Viewfinder(),
               ),
               const SizedBox(height: AppDimens.space24),
               Padding(

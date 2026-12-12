@@ -72,7 +72,13 @@ Architecture **par feature**, Clean Architecture, state management **Bloc**.
   - S'il n'existe pas et peut servir à **plusieurs features**, le créer dans `lib/core/widgets/`.
   - S'il est propre à **une seule feature**, le créer dans `features/<feature>/presentation/widgets/`.
 - **Un composant qui apparaît deux fois va dans `lib/core/widgets/`** (sous-dossiers par famille : `buttons/`, `forms/`, `data/`, `overlays/`, `navigation/`, `layout/`, `charts/`…). Il est **interdit** de recoder dans un écran un composant qui existe déjà : feuille du bas (`AppSheet`), carte (`AppCard`), bouton (`AppButton`), barre du haut, ligne de liste (`ListRow`), etc.
-- **Animations réutilisables dans `lib/core/animations/`** : appui (`press/`, `Pressable` pour boutons, cartes et lignes), défilement, transitions de page (`AppPageTransitions`, utilisées par le routeur), entrée des feuilles, durées et courbes (`AppMotion`). Un écran n'écrit pas sa propre animation si l'une d'elles convient.
+- **Animations réutilisables dans `lib/core/animations/`** : appui (`press/`, `Pressable`), défilement, transitions de page (`AppPageTransitions`, utilisées par le routeur), entrée des feuilles, durées et courbes (`AppMotion`). Un écran n'écrit pas sa propre animation si l'une d'elles convient.
+- **Effet d'appui sur tout ce qui est cliquable** : boutons, cartes, lignes, puces, interrupteurs, cases, onglets, entrées de navigation passent par `Pressable` (léger enfoncement). Pas de `GestureDetector` ni d'`InkWell` nu pour un appui ; une ligne de tableau (`AppTable`) prend un fond bleu clair pendant l'appui.
+- **Chaque page est un `Scaffold`, créé par `AppPage`** (`lib/core/widgets/layout/app_shell.dart`). On utilise ses emplacements, jamais une structure faite à la main :
+  - `appBar` : une vraie `AppBar` — `AppTopBar` (téléphone, tablette), `MainTopBar` (écran principal, choisit la barre selon la taille), `DesktopTopBar` (ordinateur), `AppSearchBar` (recherche) ; sans barre de titre, `AppStatusBar` ;
+  - `bottomNavigationBar` : le pied de la page (`FormFooter`…) ou, pour un écran principal (`AppPage(navigation: true)`), la barre du bas de l'application ;
+  - `floatingActionButton` : le bouton flottant.
+- **Barres du système (heure, batterie, navigation d'Android) réglées par l'`AppBar`** (`systemOverlayStyle`, styles dans `AppSystemBars`) : la couleur de l'`AppBar` passe sous l'heure, le bas de la page sous la navigation d'Android. Pas d'`AnnotatedRegion` ni de `SystemChrome` dans un écran.
 - **Couleurs : toujours par le thème.**
   - La palette complète est dans `lib/core/themes/app_colors.dart`.
   - Les écrans et widgets n'utilisent **jamais** `AppColors` ni une couleur écrite en dur (`Color(0x…)`, `Colors.…`) : ils passent par le thème, `context.palette` (rôles : `ink`, `action`, `surface`, `urgent`…) et `context.text` pour les styles de texte.

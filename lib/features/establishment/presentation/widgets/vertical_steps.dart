@@ -60,7 +60,6 @@ class _Step extends StatelessWidget {
     final t = context.text;
     return Pressable(
       onTap: onTap,
-      scale: 1,
       selected: active,
       semanticLabel: 'Étape ${index + 1} : $label',
       builder: (context, pressed) => Container(

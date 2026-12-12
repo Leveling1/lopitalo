@@ -8,8 +8,11 @@ import '../app_motion.dart';
 /// - [fade] : écran racine (après le démarrage, entre onglets) : la
 ///   nouvelle page apparaît en fondu par-dessus l'ancienne, qui reste
 ///   opaque dessous jusqu'à la fin (jamais deux pages transparentes) ;
-/// - [push] : écran secondaire qui arrive de la droite (fiche, détail) ;
+/// - [push] : écran secondaire qui glisse depuis la droite (fiche, détail) ;
 /// - [modal] : écran de saisie qui monte du bas (admission, relevé).
+///
+/// Les pages restent opaques pendant le glissement : on ne voit jamais deux
+/// pages l'une à travers l'autre.
 ///
 /// Sans animation si le téléphone demande de réduire les animations.
 abstract final class AppPageTransitions {
@@ -29,15 +32,12 @@ abstract final class AppPageTransitions {
           parent: animation,
           curve: AppMotion.emphasized,
         );
-        return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0.08, 0),
-              end: Offset.zero,
-            ).animate(curved),
-            child: child,
-          ),
+        return SlideTransition(
+          position: Tween(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
         );
       });
 
@@ -47,15 +47,12 @@ abstract final class AppPageTransitions {
           parent: animation,
           curve: AppMotion.emphasized,
         );
-        return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, 0.06),
-              end: Offset.zero,
-            ).animate(curved),
-            child: child,
-          ),
+        return SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
         );
       });
 

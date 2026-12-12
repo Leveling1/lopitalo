@@ -22,7 +22,7 @@ class AppSearchBar extends StatelessWidget implements PreferredSizeWidget {
     final bg = context.palette.surface;
     return AppBar(
       backgroundColor: bg,
-      systemOverlayStyle: AppSystemBars.forBackground(bg),
+      systemOverlayStyle: AppSystemBars.of(top: bg, bottom: bg),
       automaticallyImplyLeading: false,
       leadingWidth: AppDimens.space4 + AppDimens.minTouchTarget,
       leading: const Padding(

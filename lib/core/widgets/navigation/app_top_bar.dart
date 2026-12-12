@@ -66,7 +66,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     final bg = background ?? p.surface;
     return AppBar(
       backgroundColor: bg,
-      systemOverlayStyle: AppSystemBars.forBackground(bg),
+      systemOverlayStyle: AppSystemBars.of(top: bg, bottom: p.background),
       automaticallyImplyLeading: false,
       leadingWidth: hasLeading
           ? AppDimens.space4 + AppDimens.minTouchTarget
@@ -160,7 +160,7 @@ class AppStatusBar extends StatelessWidget implements PreferredSizeWidget {
     final bg = background ?? context.palette.background;
     return AppBar(
       backgroundColor: bg,
-      systemOverlayStyle: AppSystemBars.forBackground(bg),
+      systemOverlayStyle: AppSystemBars.of(top: bg, bottom: bg),
       automaticallyImplyLeading: false,
       toolbarHeight: AppDimens.space0,
     );

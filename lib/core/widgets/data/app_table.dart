@@ -34,7 +34,8 @@ class AppTableRow {
 /// Tableau de données : en-têtes gris, lignes séparées par un trait fin.
 ///
 /// Les cellules sont des widgets ; [AppTableText] donne le style par défaut.
-class AppTable extends StatelessWidget {
+/// Une ligne appuyable prend un fond bleu clair pendant l'appui.
+class AppTable extends StatefulWidget {
   const AppTable({
     super.key,
     required this.columns,
@@ -47,7 +48,22 @@ class AppTable extends StatelessWidget {
   final EdgeInsets cellPadding;
 
   @override
+  State<AppTable> createState() => _AppTableState();
+}
+
+class _AppTableState extends State<AppTable> {
+  /// Ligne en cours d'appui (état visuel).
+  int? _pressed;
+
+  void _press(int? row) {
+    if (_pressed != row && mounted) setState(() => _pressed = row);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final columns = widget.columns;
+    final rows = widget.rows;
+    final cellPadding = widget.cellPadding;
     final p = context.palette;
     final t = context.text;
     Alignment align(AppTableColumn c) => c.alignEnd
@@ -82,10 +98,10 @@ class AppTable extends StatelessWidget {
               ),
           ],
         ),
-        for (final r in rows)
+        for (final (k, r) in rows.indexed)
           TableRow(
             decoration: BoxDecoration(
-              color: r.highlighted ? p.surfaceTint : null,
+              color: r.highlighted || _pressed == k ? p.surfaceTint : null,
               border: Border(
                 bottom: BorderSide(color: p.line, width: AppDimens.borderThin),
               ),
@@ -95,6 +111,9 @@ class AppTable extends StatelessWidget {
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: r.onTap,
+                  onTapDown: r.onTap == null ? null : (_) => _press(k),
+                  onTapUp: (_) => _press(null),
+                  onTapCancel: () => _press(null),
                   child: Container(
                     alignment: align(columns[i]),
                     padding: cellPadding,

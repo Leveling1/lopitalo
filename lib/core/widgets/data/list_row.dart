@@ -54,7 +54,6 @@ class ListRow extends StatelessWidget {
     final t = context.text;
     return Pressable(
       onTap: onTap,
-      scale: 1,
       selected: highlighted,
       builder: (context, pressed) => Container(
         constraints: BoxConstraints(minHeight: minHeight),

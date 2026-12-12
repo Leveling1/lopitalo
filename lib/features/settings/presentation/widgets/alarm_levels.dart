@@ -6,6 +6,7 @@ import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/data/tone_swatch.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/features/settings/domain/entities/settings_data.dart';
+import 'package:lopitalo/core/animations/press/pressable.dart';
 
 /// Délai choisi dans une liste (« 2 h ▾ »).
 class DelayBox extends StatelessWidget {
@@ -21,9 +22,9 @@ class DelayBox extends StatelessWidget {
       button: true,
       label: 'Délai : $value',
       excludeSemantics: true,
-      child: GestureDetector(
+      child: Pressable(
         onTap: onTap,
-        child: Container(
+        builder: (context, _) => Container(
           height: AppDimens.delayBoxHeight,
           padding: const EdgeInsets.symmetric(horizontal: AppDimens.space12),
           decoration: AppShapes.box(

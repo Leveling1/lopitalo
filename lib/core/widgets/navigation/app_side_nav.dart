@@ -138,7 +138,6 @@ class SideNavItem extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       selected: active,
-      scale: 1,
       semanticLabel: item.label,
       builder: (context, pressed) => Container(
         height: AppDimens.sideNavItemHeight,

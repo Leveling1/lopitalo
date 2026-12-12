@@ -317,38 +317,39 @@ abstract final class AppShapes {
 /// Barres du système (heure et batterie en haut, navigation d'Android en
 /// bas), réglées par l'`AppBar` de chaque page.
 ///
-/// La barre d'état est transparente : la couleur de l'`AppBar` passe
-/// dessous. La barre de navigation prend la couleur du bas de la page
-/// (avant Android 15 ; ensuite, l'application dessine elle-même sous la
-/// barre, et elle reste transparente).
+/// L'application s'affiche jusqu'aux bords de l'écran (`main.dart`) : les
+/// deux barres sont transparentes et la page passe dessous (la couleur de
+/// l'`AppBar` en haut, la barre du bas ou le fond de la page en bas, le
+/// voile d'une feuille ouverte partout). On ne règle que la couleur des
+/// icônes, sombres ou claires selon le fond.
 abstract final class AppSystemBars {
-  /// Page claire : barres blanches, icônes sombres.
+  /// Page claire : barres transparentes, icônes sombres.
   static const SystemUiOverlayStyle light = SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
     statusBarBrightness: Brightness.light,
-    systemNavigationBarColor: AppColors.white,
+    systemNavigationBarColor: Colors.transparent,
     systemNavigationBarDividerColor: Colors.transparent,
     systemNavigationBarIconBrightness: Brightness.dark,
     systemNavigationBarContrastEnforced: false,
   );
 
-  /// Page sur un fond foncé ou coloré ([color]) : icônes claires.
-  static SystemUiOverlayStyle onColor(Color color) => SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    statusBarBrightness: Brightness.dark,
-    systemNavigationBarColor: color,
-    systemNavigationBarDividerColor: Colors.transparent,
-    systemNavigationBarIconBrightness: Brightness.light,
-    systemNavigationBarContrastEnforced: false,
-  );
-
-  /// Style adapté à une couleur de fond : icônes claires sur un fond foncé.
-  static SystemUiOverlayStyle forBackground(Color color) =>
-      ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-      ? onColor(color)
-      : light.copyWith(systemNavigationBarColor: color);
+  /// Icônes adaptées aux couleurs de la page : [top] sous l'heure et la
+  /// batterie (couleur de l'`AppBar`), [bottom] sous la navigation
+  /// d'Android (fond du bas de la page). Icônes claires sur un fond foncé.
+  static SystemUiOverlayStyle of({required Color top, required Color bottom}) {
+    final topDark =
+        ThemeData.estimateBrightnessForColor(top) == Brightness.dark;
+    final bottomDark =
+        ThemeData.estimateBrightnessForColor(bottom) == Brightness.dark;
+    return light.copyWith(
+      statusBarIconBrightness: topDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: topDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarIconBrightness: bottomDark
+          ? Brightness.light
+          : Brightness.dark,
+    );
+  }
 }
 
 /// Accès au thème depuis un widget.

@@ -24,7 +24,6 @@ class ActionRow extends StatelessWidget {
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
     semanticLabel: label,
-    scale: 1,
     builder: (context, pressed) => Container(
       constraints: const BoxConstraints(minHeight: AppDimens.actionRowHeight),
       padding: const EdgeInsets.symmetric(horizontal: AppDimens.space4),

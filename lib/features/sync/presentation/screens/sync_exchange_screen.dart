@@ -12,6 +12,7 @@ import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/features/sync/presentation/widgets/sync_builder.dart';
+import 'package:lopitalo/core/animations/press/pressable.dart';
 
 /// Échange en cours : la seule barre de progression de l'application.
 class SyncExchangeScreen extends StatelessWidget {
@@ -53,9 +54,9 @@ class SyncExchangeScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppDimens.space8),
               // Démo : ouvre le choix entre deux versions reçues.
-              GestureDetector(
+              Pressable(
                 onTap: () => context.push(AppRoutes.syncConflict),
-                child: Row(
+                builder: (context, _) => Row(
                   children: [
                     AppIcon(
                       AppIcons.checkCircle,

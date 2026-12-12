@@ -18,9 +18,9 @@ class AppSwitch extends StatelessWidget {
     final p = context.palette;
     return Semantics(
       toggled: value,
-      child: GestureDetector(
+      child: Pressable(
         onTap: () => onChanged?.call(!value),
-        child: AnimatedContainer(
+        builder: (context, _) => AnimatedContainer(
           duration: AppMotion.standard,
           width: AppDimens.switchWidth,
           height: AppDimens.switchHeight,
@@ -73,9 +73,9 @@ class AppCheckbox extends StatelessWidget {
     final side = large ? AppDimens.checkboxSizeLarge : AppDimens.checkboxSize;
     return Semantics(
       checked: value,
-      child: GestureDetector(
+      child: Pressable(
         onTap: onChanged == null ? null : () => onChanged!(!value),
-        child: AnimatedContainer(
+        builder: (context, _) => AnimatedContainer(
           duration: AppMotion.standard,
           width: side,
           height: side,
@@ -145,7 +145,6 @@ class RadioRow extends StatelessWidget {
     final t = context.text;
     return Pressable(
       onTap: onTap ?? () {},
-      scale: 1,
       selected: selected,
       semanticLabel: label,
       builder: (context, _) => ConstrainedBox(
@@ -181,7 +180,6 @@ class CheckRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       onTap: () => onChanged?.call(!value),
-      scale: 1,
       semanticLabel: label,
       builder: (context, pressed) => Container(
         constraints: const BoxConstraints(

@@ -8,6 +8,9 @@ import 'package:lopitalo/core/di/service_locator.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Jusqu'aux bords sur tous les Android (imposé à partir d'Android 15) :
+  // la page passe sous l'heure et sous la navigation d'Android.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   LicenseRegistry.addLicense(_fontLicenses);
   await initDi();
   Bloc.observer = MyBlocObserver();

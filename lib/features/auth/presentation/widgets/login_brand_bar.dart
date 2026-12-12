@@ -17,7 +17,7 @@ class LoginBrandBar extends StatelessWidget implements PreferredSizeWidget {
     final p = context.palette;
     return AppBar(
       backgroundColor: p.brand,
-      systemOverlayStyle: AppSystemBars.forBackground(p.brand),
+      systemOverlayStyle: AppSystemBars.of(top: p.brand, bottom: p.background),
       automaticallyImplyLeading: false,
       toolbarHeight: AppDimens.loginBarHeight,
       titleSpacing: AppDimens.space16,
