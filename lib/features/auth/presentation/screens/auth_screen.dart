@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
-import 'package:lopitalo/core/widgets/brand/app_wordmark.dart';
 import 'package:lopitalo/core/widgets/data/app_tag.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/access_builder.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/login_desktop_view.dart';
+import 'package:lopitalo/features/auth/presentation/widgets/login_brand_bar.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/login_form.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/sign_in_listener.dart';
 
@@ -21,25 +21,21 @@ class AuthScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     final desktop = AppLayout.of(context).isDesktop;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: desktop ? p.background : p.brand,
-        body: SignInListener(
-          child: AccessBuilder(
-            builder: (context, data) => desktop
-                ? LoginDesktopView(
-                    establishmentName: data.establishment.name,
-                    identifier: data.desktopIdentifier,
-                    onSubmit: (id) => _signIn(context, id),
-                  )
-                : _PhoneLogin(
-                    establishmentName: data.establishment.name,
-                    identifier: data.phoneIdentifier,
-                  ),
-          ),
+    return AppPage(
+      topBar: desktop ? null : const LoginBrandBar(),
+      body: SignInListener(
+        child: AccessBuilder(
+          builder: (context, data) => desktop
+              ? LoginDesktopView(
+                  establishmentName: data.establishment.name,
+                  identifier: data.desktopIdentifier,
+                  onSubmit: (id) => _signIn(context, id),
+                )
+              : _PhoneLogin(
+                  establishmentName: data.establishment.name,
+                  identifier: data.phoneIdentifier,
+                ),
         ),
       ),
     );
@@ -60,84 +56,52 @@ class _PhoneLogin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     final t = context.text;
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            color: p.brand,
-            padding: const EdgeInsets.fromLTRB(
-              AppDimens.space16,
-              AppDimens.space32,
-              AppDimens.space16,
-              AppDimens.space28,
-            ),
-            alignment: Alignment.centerLeft,
-            child: const AppWordmark(
-              size: AppDimens.wordmarkLogin,
-              onDark: true,
+    return CustomScrollView(
+      // Le formulaire défile si la hauteur manque ; l'étiquette
+      // « Hors ligne » reste en bas quand il y a de la place.
+      slivers: [
+        SliverToBoxAdapter(
+          child: _Readable(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimens.space16,
+                AppDimens.space20,
+                AppDimens.space16,
+                AppDimens.space16,
+              ),
+              child: LoginForm(
+                title: Text('Connexion', style: t.headlineSmall),
+                establishmentName: establishmentName,
+                initialIdentifier: identifier,
+                onSubmit: (id) => _signIn(context, id),
+                onChangeEstablishment: () => context.push(AppRoutes.join),
+              ),
             ),
           ),
-          Expanded(
-            child: ColoredBox(
-              color: p.background,
-              child: SafeArea(
-                top: false,
-                // Le formulaire défile si la hauteur manque ; l'étiquette
-                // « Hors ligne » reste en bas quand il y a de la place.
-                child: CustomScrollView(
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: _Readable(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppDimens.space16,
-                            AppDimens.space20,
-                            AppDimens.space16,
-                            AppDimens.space16,
-                          ),
-                          child: LoginForm(
-                            title: Text('Connexion', style: t.headlineSmall),
-                            establishmentName: establishmentName,
-                            initialIdentifier: identifier,
-                            onSubmit: (id) => _signIn(context, id),
-                            onChangeEstablishment: () =>
-                                context.push(AppRoutes.join),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: _Readable(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              AppDimens.space16,
-                              AppDimens.space0,
-                              AppDimens.space16,
-                              AppDimens.space12,
-                            ),
-                            child: AppTag(
-                              label: 'Hors ligne · connexion possible',
-                              icon: AppIcons.wifiOff,
-                              style: AppTagStyle.tinted,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+        ),
+        const SliverFillRemaining(
+          hasScrollBody: false,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: _Readable(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppDimens.space16,
+                  AppDimens.space0,
+                  AppDimens.space16,
+                  AppDimens.space12,
+                ),
+                child: AppTag(
+                  label: 'Hors ligne · connexion possible',
+                  icon: AppIcons.wifiOff,
+                  style: AppTagStyle.tinted,
                 ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

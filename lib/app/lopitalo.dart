@@ -19,6 +19,10 @@ class MyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         routerConfig: _appRouter,
+        // Sous toutes les pages (chacune a son Scaffold) : jamais le fond
+        // noir de la fenêtre d'Android pendant un changement de page.
+        builder: (context, child) =>
+            ColoredBox(color: context.palette.background, child: child),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../routes/app_routes.dart';
+import '../../themes/app_diemens.dart';
 import '../../session/session.dart';
 import '../../session/session_cubit.dart';
 import '../buttons/app_icon_button.dart';
@@ -13,11 +14,12 @@ import 'account_button.dart';
 import 'app_top_bar.dart';
 import 'desktop_top_bar.dart';
 
-/// Barre du haut d'un écran principal.
+/// Barre du haut d'un écran principal, à placer dans `Scaffold.appBar`
+/// (via `AppPage`) : une `AppBar` à chaque taille d'écran.
 ///
 /// Téléphone et tablette : titre, précision, recherche et compte.
 /// Ordinateur : titre, état de la synchronisation, recherche, service affiché.
-class MainTopBar extends StatelessWidget {
+class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
   const MainTopBar({
     super.key,
     required this.title,
@@ -55,10 +57,16 @@ class MainTopBar extends StatelessWidget {
   /// Flèche de retour (écran principal ouvert hors de la barre du bas).
   final TopBarLeading leading;
 
+  /// Hauteur la plus grande (ordinateur) : le `Scaffold` place le contenu
+  /// sous la hauteur réelle de la barre.
+  @override
+  Size get preferredSize =>
+      const Size.fromHeight(AppDimens.desktopTopBarHeight);
+
   @override
   Widget build(BuildContext context) {
     final session = context.select<SessionCubit, Session?>((c) => c.state);
-    void openSearch() => context.push(AppRoutes.patients);
+    void openSearch() => context.push(AppRoutes.patientSearch);
     if (AppLayout.of(context).isDesktop) {
       return DesktopTopBar(
         title: desktopTitle ?? title,

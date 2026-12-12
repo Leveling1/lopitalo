@@ -54,6 +54,7 @@ import 'package:lopitalo/features/patients/data/data_sources/remote_datasource/p
 import 'package:lopitalo/features/patients/data/repositories/patients_repository_impl.dart';
 import 'package:lopitalo/features/patients/domain/repositories/patients_repository.dart';
 import 'package:lopitalo/features/patients/domain/usecases/get_patients_data.dart';
+import 'package:lopitalo/features/patients/domain/usecases/search_patients.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:lopitalo/features/settings/data/data_sources/local_datasource/settings_local_datasource.dart';
 import 'package:lopitalo/features/settings/data/data_sources/remote_datasource/settings_remote_datasource.dart';
@@ -128,6 +129,7 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => GetHomeOverview(sl()));
   sl.registerLazySingleton(() => GetWardPlan(sl()));
   sl.registerLazySingleton(() => GetPatientsData(sl()));
+  sl.registerLazySingleton(SearchPatients.new);
   sl.registerLazySingleton(() => GetVitalsData(sl()));
   sl.registerLazySingleton(() => GetHandoverData(sl()));
   sl.registerLazySingleton(() => GetLabData(sl()));
@@ -144,7 +146,7 @@ Future<void> initDi() async {
   sl.registerFactory<EstablishmentBloc>(() => EstablishmentBloc(sl()));
   sl.registerFactory<HomeBloc>(() => HomeBloc(sl()));
   sl.registerFactory<WardBloc>(() => WardBloc(sl()));
-  sl.registerFactory<PatientsBloc>(() => PatientsBloc(sl()));
+  sl.registerFactory<PatientsBloc>(() => PatientsBloc(sl(), sl()));
   sl.registerFactory<VitalsBloc>(() => VitalsBloc(sl()));
   sl.registerFactory<HandoverBloc>(() => HandoverBloc(sl()));
   sl.registerFactory<LabBloc>(() => LabBloc(sl()));

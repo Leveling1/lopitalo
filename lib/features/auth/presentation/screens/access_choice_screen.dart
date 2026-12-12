@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/brand/app_wordmark.dart';
 import 'package:lopitalo/core/widgets/buttons/app_link_button.dart';
 import 'package:lopitalo/core/widgets/buttons/link_prompt.dart';
@@ -23,13 +24,10 @@ class AccessChoiceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.palette.background,
-      body: SafeArea(
-        child: ResponsiveLayout(
-          phone: (context) => const _PhoneChoice(),
-          tablet: (context) => const _LargeChoice(),
-        ),
+    return AppPage(
+      body: ResponsiveLayout(
+        phone: (context) => const _PhoneChoice(),
+        tablet: (context) => const _LargeChoice(),
       ),
     );
   }

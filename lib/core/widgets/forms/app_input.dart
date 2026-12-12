@@ -49,6 +49,8 @@ class AppInput extends StatefulWidget {
     this.onTap,
     this.onChanged,
     this.semanticLabel,
+    this.autofocus = false,
+    this.textInputAction,
   });
 
   final String? initialValue;
@@ -78,6 +80,10 @@ class AppInput extends StatefulWidget {
   final VoidCallback? onTap;
   final ValueChanged<String>? onChanged;
   final String? semanticLabel;
+
+  /// Clavier ouvert dès l'affichage (recherche).
+  final bool autofocus;
+  final TextInputAction? textInputAction;
 
   @override
   State<AppInput> createState() => _AppInputState();
@@ -152,6 +158,8 @@ class _AppInputState extends State<AppInput> {
             child: TextField(
               controller: _controller,
               focusNode: _focus,
+              autofocus: widget.autofocus,
+              textInputAction: widget.textInputAction,
               readOnly: readOnly,
               onTap: widget.onTap,
               onChanged: widget.onChanged,

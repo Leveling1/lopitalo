@@ -8,6 +8,7 @@ import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/core/widgets/navigation/sub_nav.dart';
 import 'package:lopitalo/features/settings/domain/entities/settings_data.dart';
@@ -24,60 +25,56 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
     return SettingsBuilder(
-      builder: (context, data) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MainTopBar(
-            title: 'Paramètres',
-            subtitle: '',
-            search: false,
-            serviceSelector: false,
-            account: false,
-            leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
+      builder: (context, data) => AppPage(
+        navigation: true,
+        topBar: MainTopBar(
+          title: 'Paramètres',
+          subtitle: '',
+          search: false,
+          serviceSelector: false,
+          account: false,
+          leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
+        ),
+        body: switch (layout) {
+          AppLayout.phone => ListView(
+            children: [SettingList(groups: data.groups)],
           ),
-          Expanded(
-            child: switch (layout) {
-              AppLayout.phone => ListView(
-                children: [SettingList(groups: data.groups)],
+          AppLayout.tablet => SplitPanes(
+            children: [
+              Pane(
+                width: AppDimens.settingsListWidth,
+                divider: PaneDivider.right,
+                child: ListView(
+                  children: [
+                    SettingList(
+                      groups: data.tabletGroups,
+                      selected: SettingTopic.priorities,
+                    ),
+                  ],
+                ),
               ),
-              AppLayout.tablet => SplitPanes(
-                children: [
-                  Pane(
-                    width: AppDimens.settingsListWidth,
-                    divider: PaneDivider.right,
-                    child: ListView(
+              Pane(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        children: [AlarmLevels(data: data, compact: true)],
+                      ),
+                    ),
+                    FormFooter(
+                      divider: false,
                       children: [
-                        SettingList(
-                          groups: data.tabletGroups,
-                          selected: SettingTopic.priorities,
-                        ),
+                        AppButton(label: 'Enregistrer', onPressed: () {}),
                       ],
                     ),
-                  ),
-                  Pane(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: ListView(
-                            children: [AlarmLevels(data: data, compact: true)],
-                          ),
-                        ),
-                        FormFooter(
-                          divider: false,
-                          children: [
-                            AppButton(label: 'Enregistrer', onPressed: () {}),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              AppLayout.desktop => _DesktopSettings(data: data),
-            },
+            ],
           ),
-        ],
+          AppLayout.desktop => _DesktopSettings(data: data),
+        },
       ),
     );
   }

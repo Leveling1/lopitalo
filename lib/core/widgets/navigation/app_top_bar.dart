@@ -17,10 +17,12 @@ enum TopBarLeading {
   close,
 }
 
-/// Barre du haut du téléphone et de la tablette : blanche, comme le fond.
+/// Barre du haut du téléphone et de la tablette : une `AppBar`, blanche
+/// comme le fond, à placer dans `Scaffold.appBar` (via `AppPage`).
 ///
 /// Titre en bleu marine, sous-titre gris (avec une petite icône si besoin),
-/// boutons à droite.
+/// boutons à droite. L'`AppBar` règle aussi les barres du système : sa
+/// couleur passe sous l'heure et la batterie.
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AppTopBar({
     super.key,
@@ -32,6 +34,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions = const [],
     this.divider = false,
     this.background,
+    this.foreground,
   });
 
   final String title;
@@ -49,6 +52,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// Fond imposé (rare : rappel urgent).
   final Color? background;
 
+  /// Couleur du titre et des icônes sur un fond imposé.
+  final Color? foreground;
+
   @override
   Size get preferredSize => const Size.fromHeight(AppDimens.appBarHeight);
 
@@ -57,80 +63,72 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     final p = context.palette;
     final t = context.text;
     final hasLeading = leading != TopBarLeading.none;
-    return Material(
-      color: background ?? p.surface,
-      child: SafeArea(
-        bottom: false,
-        child: Container(
-          height: AppDimens.appBarHeight,
-          decoration: divider
-              ? BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: p.line,
-                      width: AppDimens.borderThin,
-                    ),
-                  ),
-                )
-              : null,
-          padding: EdgeInsets.only(
-            left: hasLeading ? AppDimens.space4 : AppDimens.space16,
-            right: AppDimens.space4,
-          ),
-          child: Row(
-            children: [
-              if (hasLeading)
-                AppIconButton(
-                  icon: leading == TopBarLeading.close
-                      ? AppIcons.close
-                      : AppIcons.arrowLeft,
-                  label: leading == TopBarLeading.close ? 'Fermer' : 'Retour',
-                  onPressed: onLeading ?? () => _back(context),
-                ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: AppDimens.space4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        style: t.appBarTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (subtitle != null)
-                        Row(
-                          children: [
-                            if (subtitleIcon != null) ...[
-                              AppIcon(
-                                subtitleIcon!,
-                                size: AppDimens.iconSm,
-                                color: p.inkSecondary,
-                              ),
-                              const SizedBox(width: AppDimens.space6),
-                            ],
-                            Flexible(
-                              child: Text(
-                                subtitle!,
-                                style: t.appBarSubtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
+    final bg = background ?? p.surface;
+    return AppBar(
+      backgroundColor: bg,
+      systemOverlayStyle: AppSystemBars.forBackground(bg),
+      automaticallyImplyLeading: false,
+      leadingWidth: hasLeading
+          ? AppDimens.space4 + AppDimens.minTouchTarget
+          : null,
+      leading: hasLeading
+          ? Padding(
+              padding: const EdgeInsets.only(left: AppDimens.space4),
+              child: AppIconButton(
+                icon: leading == TopBarLeading.close
+                    ? AppIcons.close
+                    : AppIcons.arrowLeft,
+                label: leading == TopBarLeading.close ? 'Fermer' : 'Retour',
+                color: foreground,
+                onPressed: onLeading ?? () => _back(context),
               ),
-              const SizedBox(width: AppDimens.space2),
-              ...actions,
-            ],
+            )
+          : null,
+      titleSpacing: hasLeading ? AppDimens.space4 : AppDimens.space16,
+      shape: divider
+          ? Border(
+              bottom: BorderSide(color: p.line, width: AppDimens.borderThin),
+            )
+          : null,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            style: foreground == null
+                ? t.appBarTitle
+                : t.appBarTitle.copyWith(color: foreground),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ),
+          if (subtitle != null)
+            Row(
+              children: [
+                if (subtitleIcon != null) ...[
+                  AppIcon(
+                    subtitleIcon!,
+                    size: AppDimens.iconSm,
+                    color: foreground ?? p.inkSecondary,
+                  ),
+                  const SizedBox(width: AppDimens.space6),
+                ],
+                Flexible(
+                  child: Text(
+                    subtitle!,
+                    style: foreground == null
+                        ? t.appBarSubtitle
+                        : t.appBarSubtitle.copyWith(color: foreground),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
+      actionsPadding: const EdgeInsets.only(right: AppDimens.space4),
+      actions: actions,
     );
   }
 
@@ -141,4 +139,45 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       Navigator.of(context).maybePop();
     }
   }
+}
+
+/// `AppBar` sans barre de titre : seulement la couleur sous l'heure et la
+/// batterie, et le style des barres du système.
+///
+/// Pour les pages sans barre de titre (onboarding, choix d'accès, rappel
+/// urgent en rouge, scanner).
+class AppStatusBar extends StatelessWidget implements PreferredSizeWidget {
+  const AppStatusBar({super.key, this.background});
+
+  /// Couleur du haut de la page (par défaut : le fond de l'application).
+  final Color? background;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(AppDimens.space0);
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = background ?? context.palette.background;
+    return AppBar(
+      backgroundColor: bg,
+      systemOverlayStyle: AppSystemBars.forBackground(bg),
+      automaticallyImplyLeading: false,
+      toolbarHeight: AppDimens.space0,
+    );
+  }
+}
+
+/// Flèche de retour d'une barre du haut.
+class TopBarBackButton extends StatelessWidget {
+  const TopBarBackButton({super.key, this.color});
+
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => AppIconButton(
+    icon: AppIcons.arrowLeft,
+    label: 'Retour',
+    color: color,
+    onPressed: () => AppTopBar._back(context),
+  );
 }

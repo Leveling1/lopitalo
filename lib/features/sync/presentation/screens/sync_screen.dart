@@ -10,6 +10,7 @@ import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/sync/domain/entities/sync_data.dart';
 import 'package:lopitalo/features/sync/presentation/widgets/qr_share.dart';
@@ -25,49 +26,46 @@ class SyncScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
     return SyncBuilder(
-      builder: (context, data) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MainTopBar(
-            title: 'Synchronisation',
-            subtitle: '',
-            search: false,
-            serviceSelector: false,
-            account: false,
-            leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
+      builder: (context, data) => AppPage(
+        navigation: true,
+        topBar: MainTopBar(
+          title: 'Synchronisation',
+          subtitle: '',
+          search: false,
+          serviceSelector: false,
+          account: false,
+          leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
+        ),
+        body: switch (layout) {
+          AppLayout.phone => ListView(children: [SyncOverview(data: data)]),
+          AppLayout.tablet => SplitPanes(
+            children: [
+              Pane(
+                divider: PaneDivider.right,
+                child: ListView(
+                  children: [SyncOverview(data: data, nearbyMeta: false)],
+                ),
+              ),
+              Pane(
+                width: AppDimens.sharePaneWidth,
+                child: QrSharePanel(data: data),
+              ),
+            ],
           ),
-          Expanded(
-            child: switch (layout) {
-              AppLayout.phone => ListView(children: [SyncOverview(data: data)]),
-              AppLayout.tablet => SplitPanes(
+          AppLayout.desktop => _DesktopSync(data: data),
+        },
+        footer: !layout.isPhone
+            ? null
+            : FormFooter(
                 children: [
-                  Pane(
-                    divider: PaneDivider.right,
-                    child: ListView(
-                      children: [SyncOverview(data: data, nearbyMeta: false)],
-                    ),
-                  ),
-                  Pane(
-                    width: AppDimens.sharePaneWidth,
-                    child: QrSharePanel(data: data),
+                  AppButton(
+                    label: 'Échanger par QR code',
+                    icon: AppIcons.qrCode,
+                    expand: true,
+                    onPressed: () => context.push(AppRoutes.syncShare),
                   ),
                 ],
               ),
-              AppLayout.desktop => _DesktopSync(data: data),
-            },
-          ),
-          if (layout.isPhone)
-            FormFooter(
-              children: [
-                AppButton(
-                  label: 'Échanger par QR code',
-                  icon: AppIcons.qrCode,
-                  expand: true,
-                  onPressed: () => context.push(AppRoutes.syncShare),
-                ),
-              ],
-            ),
-        ],
       ),
     );
   }

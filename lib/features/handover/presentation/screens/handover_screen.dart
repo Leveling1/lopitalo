@@ -7,6 +7,7 @@ import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/handover/domain/entities/handover_data.dart';
 import 'package:lopitalo/features/handover/presentation/widgets/handover_builder.dart';
@@ -22,23 +23,19 @@ class HandoverScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
     return HandoverBuilder(
-      builder: (context, data) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MainTopBar(
-            title: layout.isPhone ? 'À faire' : 'Transmissions',
-            subtitle: '${data.service} · ${data.shift.toLowerCase()}',
-            desktopTitle: 'Transmissions',
-            serviceSelector: false,
-          ),
-          Expanded(
-            child: switch (layout) {
-              AppLayout.phone => _PhoneTodo(data: data),
-              AppLayout.tablet => _TabletView(data: data),
-              AppLayout.desktop => _DesktopView(data: data),
-            },
-          ),
-        ],
+      builder: (context, data) => AppPage(
+        navigation: true,
+        topBar: MainTopBar(
+          title: layout.isPhone ? 'À faire' : 'Transmissions',
+          subtitle: '${data.service} · ${data.shift.toLowerCase()}',
+          desktopTitle: 'Transmissions',
+          serviceSelector: false,
+        ),
+        body: switch (layout) {
+          AppLayout.phone => _PhoneTodo(data: data),
+          AppLayout.tablet => _TabletView(data: data),
+          AppLayout.desktop => _DesktopView(data: data),
+        },
       ),
     );
   }

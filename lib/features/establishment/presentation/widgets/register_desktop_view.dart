@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/brand/app_wordmark.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/vertical_steps.dart';
@@ -31,8 +32,7 @@ class RegisterDesktopView extends StatelessWidget {
     final p = context.palette;
     final t = context.text;
     final wide = step == 2 || step == 3;
-    return Scaffold(
-      backgroundColor: p.background,
+    return AppPage(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

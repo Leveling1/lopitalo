@@ -1,13 +1,14 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../../animations/press/pressable.dart';
 import '../../themes/app_diemens.dart';
 import '../../themes/app_theme.dart';
 import '../icons/app_icon.dart';
 
-/// Barre du haut de l'ordinateur : titre, état de la synchronisation,
-/// recherche et service affiché.
-class DesktopTopBar extends StatelessWidget {
+/// Barre du haut de l'ordinateur : une `AppBar` (dans `Scaffold.appBar`)
+/// avec le titre, l'état de la synchronisation, la recherche et le service
+/// affiché.
+class DesktopTopBar extends StatelessWidget implements PreferredSizeWidget {
   const DesktopTopBar({
     super.key,
     required this.title,
@@ -38,19 +39,23 @@ class DesktopTopBar extends StatelessWidget {
   final List<Widget> extra;
 
   @override
+  Size get preferredSize =>
+      const Size.fromHeight(AppDimens.desktopTopBarHeight);
+
+  @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = context.text;
-    return Container(
-      height: AppDimens.desktopTopBarHeight,
-      padding: const EdgeInsets.symmetric(horizontal: AppDimens.space24),
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border(
-          bottom: BorderSide(color: p.line, width: AppDimens.borderThin),
-        ),
+    return AppBar(
+      backgroundColor: p.surface,
+      automaticallyImplyLeading: false,
+      toolbarHeight: AppDimens.desktopTopBarHeight,
+      titleSpacing: AppDimens.space24,
+      actionsPadding: const EdgeInsets.only(right: AppDimens.space24),
+      shape: Border(
+        bottom: BorderSide(color: p.line, width: AppDimens.borderThin),
       ),
-      child: Row(
+      title: Row(
         children: [
           Expanded(
             child: Text(

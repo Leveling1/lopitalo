@@ -53,4 +53,18 @@ void main() {
     );
     await bloc.close();
   });
+
+  test('filtre les patients après la fin de la frappe', () async {
+    final bloc = _bloc(const Right(PatientsFixtures.data));
+    bloc.add(const PatientsRequested());
+    await bloc.stream.firstWhere((s) => s.status == LoadStatus.success);
+    final first = PatientsFixtures.data.patients.first;
+    bloc
+      ..add(const PatientsSearchChanged('x'))
+      ..add(PatientsSearchChanged(first.name));
+    final state = await bloc.stream.first;
+    expect(state.query, first.name);
+    expect(state.results, contains(first));
+    await bloc.close();
+  });
 }

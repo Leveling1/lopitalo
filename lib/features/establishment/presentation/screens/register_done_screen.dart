@@ -5,6 +5,7 @@ import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/session/session_cubit.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/data/app_avatar.dart';
 import 'package:lopitalo/core/widgets/data/key_value_list.dart';
@@ -22,19 +23,16 @@ class RegisterDoneScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.palette.background,
-      body: SafeArea(
-        child: RegistrationBuilder(
-          builder: (context, data) => CenteredContent(
-            child: CustomScrollView(
-              slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _Done(data: data),
-                ),
-              ],
-            ),
+    return AppPage(
+      body: RegistrationBuilder(
+        builder: (context, data) => CenteredContent(
+          child: CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _Done(data: data),
+              ),
+            ],
           ),
         ),
       ),

@@ -26,6 +26,7 @@ abstract final class AppRoutes {
   static const String rooms = '/ward/rooms';
   static const String patients = '/patients';
   static const String patientFile = '/patients/file';
+  static const String patientSearch = '/patients/search';
   static const String admission = '/patients/admission';
   static const String archives = '/patients/archives';
   static const String vitals = '/vitals';

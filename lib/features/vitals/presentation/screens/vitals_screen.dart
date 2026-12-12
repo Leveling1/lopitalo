@@ -97,43 +97,38 @@ class _DesktopSheet extends StatelessWidget {
   final VitalsData data;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      MainTopBar(
-        title: 'Feuille de surveillance',
-        desktopTitle: '${data.patient} · Feuille de surveillance',
-        serviceSelector: false,
-      ),
-      Expanded(
-        child: SplitPanes(
-          children: [
-            Pane(
-              divider: PaneDivider.right,
-              child: ListView(
-                children: [
-                  SheetToolbar(
-                    periods: data.periods,
-                    action: AppButton(
-                      label: 'Nouveau relevé',
-                      icon: AppIcons.add,
-                      onPressed: () => context.push(AppRoutes.vitalsNew),
-                    ),
-                  ),
-                  ObservationSheet(
-                    data: data,
-                    rowHeight: AppDimens.sheetRowHeightDesktop,
-                  ),
-                ],
+  Widget build(BuildContext context) => AppPage(
+    topBar: MainTopBar(
+      title: 'Feuille de surveillance',
+      desktopTitle: '${data.patient} · Feuille de surveillance',
+      serviceSelector: false,
+    ),
+    body: SplitPanes(
+      children: [
+        Pane(
+          divider: PaneDivider.right,
+          child: ListView(
+            children: [
+              SheetToolbar(
+                periods: data.periods,
+                action: AppButton(
+                  label: 'Nouveau relevé',
+                  icon: AppIcons.add,
+                  onPressed: () => context.push(AppRoutes.vitalsNew),
+                ),
               ),
-            ),
-            Pane(
-              width: AppDimens.valuesPaneWidth,
-              child: ValuesPane(data: data),
-            ),
-          ],
+              ObservationSheet(
+                data: data,
+                rowHeight: AppDimens.sheetRowHeightDesktop,
+              ),
+            ],
+          ),
         ),
-      ),
-    ],
+        Pane(
+          width: AppDimens.valuesPaneWidth,
+          child: ValuesPane(data: data),
+        ),
+      ],
+    ),
   );
 }

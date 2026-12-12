@@ -9,6 +9,7 @@ import 'package:lopitalo/core/widgets/forms/segmented_control.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
 import 'package:lopitalo/features/alerts/presentation/widgets/alert_parts.dart';
@@ -22,77 +23,73 @@ class AlertsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
     return AlertsBuilder(
-      builder: (context, data) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MainTopBar(
-            title: 'Alertes',
-            subtitle: '${data.service} · ${data.alerts.length} à traiter',
-            search: false,
-            serviceSelector: false,
-            account: false,
-            actions: [
-              AppIconButton(
-                icon: AppIcons.settings,
-                label: 'Réglages des alertes',
-                onPressed: () => context.push(AppRoutes.alertSettings),
+      builder: (context, data) => AppPage(
+        navigation: true,
+        topBar: MainTopBar(
+          title: 'Alertes',
+          subtitle: '${data.service} · ${data.alerts.length} à traiter',
+          search: false,
+          serviceSelector: false,
+          account: false,
+          actions: [
+            AppIconButton(
+              icon: AppIcons.settings,
+              label: 'Réglages des alertes',
+              onPressed: () => context.push(AppRoutes.alertSettings),
+            ),
+          ],
+        ),
+        body: switch (layout) {
+          AppLayout.phone => ListView(
+            children: [
+              _Tabs(data: data),
+              _AlertList(data: data, actions: true),
+            ],
+          ),
+          AppLayout.tablet => SplitPanes(
+            children: [
+              Pane(
+                width: AppDimens.alertListWidth,
+                divider: PaneDivider.right,
+                child: ListView(
+                  children: [
+                    _Tabs(data: data),
+                    _AlertList(data: data),
+                  ],
+                ),
+              ),
+              Pane(child: AlertDetail(data: data)),
+            ],
+          ),
+          AppLayout.desktop => SplitPanes(
+            children: [
+              Pane(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimens.space24,
+                    vertical: AppDimens.space16,
+                  ),
+                  children: [
+                    ChipWrap(
+                      children: [
+                        for (final (i, f) in data.tableFilters.indexed)
+                          AppChip(label: f, selected: i == 0),
+                        const AppChip(label: 'Type', icon: AppIcons.filter),
+                      ],
+                    ),
+                    const SizedBox(height: AppDimens.space8),
+                    AlertTable(data: data),
+                  ],
+                ),
+              ),
+              Pane(
+                width: AppDimens.labEntryPaneWidth,
+                divider: PaneDivider.left,
+                child: AlertDetail(data: data),
               ),
             ],
           ),
-          Expanded(
-            child: switch (layout) {
-              AppLayout.phone => ListView(
-                children: [
-                  _Tabs(data: data),
-                  _AlertList(data: data, actions: true),
-                ],
-              ),
-              AppLayout.tablet => SplitPanes(
-                children: [
-                  Pane(
-                    width: AppDimens.alertListWidth,
-                    divider: PaneDivider.right,
-                    child: ListView(
-                      children: [
-                        _Tabs(data: data),
-                        _AlertList(data: data),
-                      ],
-                    ),
-                  ),
-                  Pane(child: AlertDetail(data: data)),
-                ],
-              ),
-              AppLayout.desktop => SplitPanes(
-                children: [
-                  Pane(
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimens.space24,
-                        vertical: AppDimens.space16,
-                      ),
-                      children: [
-                        ChipWrap(
-                          children: [
-                            for (final (i, f) in data.tableFilters.indexed)
-                              AppChip(label: f, selected: i == 0),
-                            const AppChip(label: 'Type', icon: AppIcons.filter),
-                          ],
-                        ),
-                        const SizedBox(height: AppDimens.space8),
-                        AlertTable(data: data),
-                      ],
-                    ),
-                  ),
-                  Pane(
-                    width: AppDimens.labEntryPaneWidth,
-                    divider: PaneDivider.left,
-                    child: AlertDetail(data: data),
-                  ),
-                ],
-              ),
-            },
-          ),
-        ],
+        },
       ),
     );
   }

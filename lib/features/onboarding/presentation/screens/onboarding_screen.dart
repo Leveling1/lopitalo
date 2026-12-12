@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
-import 'package:lopitalo/core/themes/app_theme.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/feedback/app_loading.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -33,8 +33,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.palette.background,
+    return AppPage(
       body: SafeArea(
         child: BlocBuilder<OnboardingBloc, OnboardingState>(
           builder: (context, state) {

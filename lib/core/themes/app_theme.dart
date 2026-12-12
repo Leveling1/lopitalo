@@ -80,16 +80,17 @@ class AppTheme {
       // Barres du haut blanches, comme le fond de l'application.
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.white,
-        surfaceTintColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: AppColors.navy,
         elevation: AppDimens.space0,
         scrolledUnderElevation: AppDimens.space0,
         centerTitle: false,
         toolbarHeight: AppDimens.appBarHeight,
+        titleSpacing: AppDimens.space0,
         titleTextStyle: AppTextStyles.standard.appBarTitle,
-        systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
-          statusBarColor: AppColors.white.withValues(alpha: 0),
-        ),
+        // Barre d'état transparente (le blanc de la barre passe dessous) et
+        // barre de navigation d'Android blanche, icônes sombres.
+        systemOverlayStyle: AppSystemBars.light,
       ),
       // Action principale : orange, texte blanc.
       filledButtonTheme: FilledButtonThemeData(
@@ -311,6 +312,43 @@ abstract final class AppShapes {
       offset: const Offset(AppDimens.space0, AppDimens.space8),
     ),
   ];
+}
+
+/// Barres du système (heure et batterie en haut, navigation d'Android en
+/// bas), réglées par l'`AppBar` de chaque page.
+///
+/// La barre d'état est transparente : la couleur de l'`AppBar` passe
+/// dessous. La barre de navigation prend la couleur du bas de la page
+/// (avant Android 15 ; ensuite, l'application dessine elle-même sous la
+/// barre, et elle reste transparente).
+abstract final class AppSystemBars {
+  /// Page claire : barres blanches, icônes sombres.
+  static const SystemUiOverlayStyle light = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: AppColors.white,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+  );
+
+  /// Page sur un fond foncé ou coloré ([color]) : icônes claires.
+  static SystemUiOverlayStyle onColor(Color color) => SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: color,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
+    systemNavigationBarContrastEnforced: false,
+  );
+
+  /// Style adapté à une couleur de fond : icônes claires sur un fond foncé.
+  static SystemUiOverlayStyle forBackground(Color color) =>
+      ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+      ? onColor(color)
+      : light.copyWith(systemNavigationBarColor: color);
 }
 
 /// Accès au thème depuis un widget.

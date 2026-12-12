@@ -7,6 +7,7 @@ import 'package:lopitalo/core/widgets/buttons/app_icon_button.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
 import 'package:lopitalo/features/ward/presentation/widgets/bed_detail_panel.dart';
@@ -40,82 +41,76 @@ class _WardScreenState extends State<WardScreen> {
           }
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            MainTopBar(
-              title: 'Plan des lits',
-              subtitle:
-                  '${data.service} · ${data.patientCount} patients · '
-                  '${data.freeCount} libres',
-              account: false,
-              actions: [
-                if (layout.isPhone)
-                  AppIconButton(
-                    icon: AppIcons.moreVertical,
-                    label: 'Plus',
-                    onPressed: () => context.push(AppRoutes.rooms),
+        return AppPage(
+          navigation: true,
+          topBar: MainTopBar(
+            title: 'Plan des lits',
+            subtitle:
+                '${data.service} · ${data.patientCount} patients · '
+                '${data.freeCount} libres',
+            account: false,
+            actions: [
+              if (layout.isPhone)
+                AppIconButton(
+                  icon: AppIcons.moreVertical,
+                  label: 'Plus',
+                  onPressed: () => context.push(AppRoutes.rooms),
+                ),
+            ],
+          ),
+          body: switch (layout) {
+            AppLayout.phone => ListView(
+              padding: const EdgeInsets.only(bottom: AppDimens.space16),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimens.space16,
+                    AppDimens.space16,
+                    AppDimens.space16,
+                    AppDimens.space0,
                   ),
+                  child: WardFilters(filters: data.filters),
+                ),
+                WardRooms(rooms: data.rooms, columns: 2, onBed: onBed),
               ],
             ),
-            Expanded(
-              child: switch (layout) {
-                AppLayout.phone => ListView(
-                  padding: const EdgeInsets.only(bottom: AppDimens.space16),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppDimens.space16,
-                        AppDimens.space16,
-                        AppDimens.space16,
-                        AppDimens.space0,
-                      ),
-                      child: WardFilters(filters: data.filters),
-                    ),
-                    WardRooms(rooms: data.rooms, columns: 2, onBed: onBed),
-                  ],
-                ),
-                AppLayout.tablet => SplitPanes(
-                  children: [
-                    Pane(
-                      width: AppDimens.wardPaneWidth,
-                      child: ListView(
-                        padding: const EdgeInsets.only(
-                          bottom: AppDimens.space16,
+            AppLayout.tablet => SplitPanes(
+              children: [
+                Pane(
+                  width: AppDimens.wardPaneWidth,
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: AppDimens.space16),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppDimens.space16,
+                          AppDimens.space16,
+                          AppDimens.space16,
+                          AppDimens.space0,
                         ),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppDimens.space16,
-                              AppDimens.space16,
-                              AppDimens.space16,
-                              AppDimens.space0,
-                            ),
-                            child: WardFilters(filters: data.filters),
-                          ),
-                          WardRooms(
-                            rooms: data.rooms,
-                            columns: 2,
-                            onBed: onBed,
-                            selectedBed: selected,
-                          ),
-                        ],
+                        child: WardFilters(filters: data.filters),
                       ),
-                    ),
-                    Pane(
-                      divider: PaneDivider.left,
-                      child: BedDetailPanel(detail: data.selected),
-                    ),
-                  ],
+                      WardRooms(
+                        rooms: data.rooms,
+                        columns: 2,
+                        onBed: onBed,
+                        selectedBed: selected,
+                      ),
+                    ],
+                  ),
                 ),
-                AppLayout.desktop => _DesktopWard(
-                  data: data,
-                  selected: selected,
-                  onBed: onBed,
+                Pane(
+                  divider: PaneDivider.left,
+                  child: BedDetailPanel(detail: data.selected),
                 ),
-              },
+              ],
             ),
-          ],
+            AppLayout.desktop => _DesktopWard(
+              data: data,
+              selected: selected,
+              onBed: onBed,
+            ),
+          },
         );
       },
     );

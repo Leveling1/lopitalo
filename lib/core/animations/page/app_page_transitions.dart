@@ -5,7 +5,9 @@ import '../app_motion.dart';
 
 /// Changements de page de Lopitalo, à utiliser dans le routeur.
 ///
-/// - [fade] : écran racine (après le démarrage, entre onglets) ;
+/// - [fade] : écran racine (après le démarrage, entre onglets) : la
+///   nouvelle page apparaît en fondu par-dessus l'ancienne, qui reste
+///   opaque dessous jusqu'à la fin (jamais deux pages transparentes) ;
 /// - [push] : écran secondaire qui arrive de la droite (fiche, détail) ;
 /// - [modal] : écran de saisie qui monte du bas (admission, relevé).
 ///
@@ -14,9 +16,8 @@ abstract final class AppPageTransitions {
   static CustomTransitionPage<void> fade(GoRouterState state, Widget child) =>
       _page(state, child, (animation, child) {
         return FadeTransition(
-          opacity: CurvedAnimation(
-            parent: animation,
-            curve: AppMotion.standardCurve,
+          opacity: _EnterOnly(
+            CurvedAnimation(parent: animation, curve: AppMotion.standardCurve),
           ),
           child: child,
         );
@@ -72,4 +73,18 @@ abstract final class AppPageTransitions {
           AppMotion.reduced(context) ? child : transition(animation, child),
     );
   }
+}
+
+/// Opacité d'une page qui entre ; une page qui sort reste opaque (elle est
+/// sous la nouvelle page, qui la recouvre en fondu).
+class _EnterOnly extends Animation<double>
+    with AnimationWithParentMixin<double> {
+  _EnterOnly(this.parent);
+
+  @override
+  final Animation<double> parent;
+
+  @override
+  double get value =>
+      parent.status == AnimationStatus.reverse ? 1 : parent.value;
 }

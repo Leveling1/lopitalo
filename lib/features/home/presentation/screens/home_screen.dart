@@ -4,6 +4,7 @@ import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/session/session.dart';
 import 'package:lopitalo/core/session/session_cubit.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/home/domain/entities/home_overview.dart';
 import 'package:lopitalo/features/home/presentation/widgets/care_home_panes.dart';
@@ -36,17 +37,13 @@ class HomeScreen extends StatelessWidget {
         desktopTitle: 'Accueil',
       ),
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        bar,
-        Expanded(
-          child: HomeBuilder(
-            builder: (context, data) =>
-                _HomeBody(workspace: workspace, layout: layout, data: data),
-          ),
-        ),
-      ],
+    return AppPage(
+      navigation: true,
+      topBar: bar,
+      body: HomeBuilder(
+        builder: (context, data) =>
+            _HomeBody(workspace: workspace, layout: layout, data: data),
+      ),
     );
   }
 }

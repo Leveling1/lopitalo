@@ -13,6 +13,7 @@ import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/lab/domain/entities/lab_data.dart';
 import 'package:lopitalo/features/lab/presentation/widgets/lab_builder.dart';
@@ -26,24 +27,20 @@ class LabScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
     return LabBuilder(
-      builder: (context, data) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MainTopBar(
-            title: 'File du labo',
-            subtitle: data.queueSubtitle,
-            desktopTitle: 'Laboratoire',
-            searchHint: 'Rechercher un patient, un examen',
-            serviceSelector: false,
-          ),
-          Expanded(
-            child: switch (layout) {
-              AppLayout.phone => _PhoneQueue(data: data),
-              AppLayout.tablet => _TabletQueue(data: data),
-              AppLayout.desktop => _DesktopQueue(data: data),
-            },
-          ),
-        ],
+      builder: (context, data) => AppPage(
+        navigation: true,
+        topBar: MainTopBar(
+          title: 'File du labo',
+          subtitle: data.queueSubtitle,
+          desktopTitle: 'Laboratoire',
+          searchHint: 'Rechercher un patient, un examen',
+          serviceSelector: false,
+        ),
+        body: switch (layout) {
+          AppLayout.phone => _PhoneQueue(data: data),
+          AppLayout.tablet => _TabletQueue(data: data),
+          AppLayout.desktop => _DesktopQueue(data: data),
+        },
       ),
     );
   }

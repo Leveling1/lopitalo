@@ -416,6 +416,9 @@ class AppDimens {
   static const double loginFormWidth = 440;
   static const double loginTextMaxWidth = 520;
   static const double wordmarkLogin = 34;
+
+  /// Bandeau bleu de la connexion (téléphone) : 32 + nom (34) + 28.
+  static const double loginBarHeight = 94;
   static const double wordmarkChoiceTablet = 36;
   static const double wordmarkLoginDesktop = 40;
   static const double illScaleLogin = 1.5;

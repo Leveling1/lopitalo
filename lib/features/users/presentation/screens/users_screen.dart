@@ -10,6 +10,7 @@ import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/users/domain/entities/staff_data.dart';
 import 'package:lopitalo/features/users/presentation/widgets/staff_parts.dart';
@@ -23,70 +24,66 @@ class UsersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
     return UsersBuilder(
-      builder: (context, data) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MainTopBar(
-            title: 'Personnel',
-            subtitle: layout.isPhone
-                ? '${data.establishment} · ${data.accountCount} comptes'
-                : '${data.accountCount} comptes',
-            searchHint: 'Rechercher une personne',
-            serviceSelector: false,
-            account: false,
-            actions: [
-              if (layout.isPhone)
-                AppIconButton(
-                  icon: AppIcons.add,
-                  label: 'Ajouter une personne',
-                  onPressed: () => context.push(AppRoutes.userNew),
-                ),
+      builder: (context, data) => AppPage(
+        navigation: true,
+        topBar: MainTopBar(
+          title: 'Personnel',
+          subtitle: layout.isPhone
+              ? '${data.establishment} · ${data.accountCount} comptes'
+              : '${data.accountCount} comptes',
+          searchHint: 'Rechercher une personne',
+          serviceSelector: false,
+          account: false,
+          actions: [
+            if (layout.isPhone)
+              AppIconButton(
+                icon: AppIcons.add,
+                label: 'Ajouter une personne',
+                onPressed: () => context.push(AppRoutes.userNew),
+              ),
+          ],
+        ),
+        body: switch (layout) {
+          AppLayout.phone => ListView(
+            children: [
+              _Filters(labels: data.filters, extra: true),
+              const SectionHeader(
+                title: 'Par nom',
+                meta: 'actifs, à activer, suspendus',
+              ),
+              MemberList(staff: data.staff),
             ],
           ),
-          Expanded(
-            child: switch (layout) {
-              AppLayout.phone => ListView(
+          AppLayout.tablet => Stack(
+            children: [
+              SplitPanes(
                 children: [
-                  _Filters(labels: data.filters, extra: true),
-                  const SectionHeader(
-                    title: 'Par nom',
-                    meta: 'actifs, à activer, suspendus',
-                  ),
-                  MemberList(staff: data.staff),
-                ],
-              ),
-              AppLayout.tablet => Stack(
-                children: [
-                  SplitPanes(
-                    children: [
-                      Pane(
-                        width: AppDimens.staffPaneWidth,
-                        divider: PaneDivider.right,
-                        child: ListView(
-                          children: [
-                            _Filters(labels: data.tabletFilters),
-                            MemberList(staff: data.staff, highlightFirst: true),
-                          ],
-                        ),
-                      ),
-                      Pane(child: MemberDetail(data: data)),
-                    ],
-                  ),
-                  Positioned(
-                    right: AppDimens.space24,
-                    bottom: AppDimens.space36,
-                    child: AppFab(
-                      icon: AppIcons.add,
-                      label: 'Ajouter',
-                      onPressed: () => context.push(AppRoutes.userNew),
+                  Pane(
+                    width: AppDimens.staffPaneWidth,
+                    divider: PaneDivider.right,
+                    child: ListView(
+                      children: [
+                        _Filters(labels: data.tabletFilters),
+                        MemberList(staff: data.staff, highlightFirst: true),
+                      ],
                     ),
                   ),
+                  Pane(child: MemberDetail(data: data)),
                 ],
               ),
-              AppLayout.desktop => _DesktopStaff(data: data),
-            },
+              Positioned(
+                right: AppDimens.space24,
+                bottom: AppDimens.space36,
+                child: AppFab(
+                  icon: AppIcons.add,
+                  label: 'Ajouter',
+                  onPressed: () => context.push(AppRoutes.userNew),
+                ),
+              ),
+            ],
           ),
-        ],
+          AppLayout.desktop => _DesktopStaff(data: data),
+        },
       ),
     );
   }
