@@ -9,9 +9,7 @@ class EstablishmentScreen extends StatelessWidget {
     return Scaffold(
       body: BlocBuilder<EstablishmentBloc, EstablishmentState>(
         builder: (context, state) {
-          return const Center(
-            child: Text('Establishment Screen'),
-          );
+          return const Center(child: Text('Establishment Screen'));
         },
       ),
     );
