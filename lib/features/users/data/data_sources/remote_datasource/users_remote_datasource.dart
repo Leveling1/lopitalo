@@ -1,7 +1,5 @@
-abstract class UsersRemoteDataSource {
-  // Add your remote data source interface here
-}
+/// Source distante de la feature « Personnel » : ne sert qu'à la
+/// synchronisation. Supabase n'est importé qu'ici.
+abstract class UsersRemoteDataSource {}
 
-class UsersRemoteDataSourceImpl implements UsersRemoteDataSource {
-  // Add your remote data source implementation here
-}
+class UsersRemoteDataSourceImpl implements UsersRemoteDataSource {}

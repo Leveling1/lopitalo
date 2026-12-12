@@ -207,7 +207,12 @@ class IllPriority extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppDimens.space6),
       decoration: AppShapes.box(color: bg, radius: AppDimens.illRadiusMini),
       alignment: Alignment.center,
-      child: Text(label, style: context.text.illPriority.copyWith(color: fg)),
+      child: Text(
+        label,
+        style: context.text.illPriority.copyWith(color: fg),
+        maxLines: 1,
+        softWrap: false,
+      ),
     );
   }
 }
@@ -224,8 +229,21 @@ class IllTitle extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(title, style: context.text.illTitle),
-      if (subtitle != null) Text(subtitle!, style: context.text.illText),
+      Text(
+        title,
+        style: context.text.illTitle,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.clip,
+      ),
+      if (subtitle != null)
+        Text(
+          subtitle!,
+          style: context.text.illText,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+        ),
     ],
   );
 }

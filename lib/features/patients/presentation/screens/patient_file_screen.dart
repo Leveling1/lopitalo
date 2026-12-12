@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lopitalo/core/routes/app_routes.dart';
+import 'package:lopitalo/core/themes/app_diemens.dart';
+import 'package:lopitalo/core/widgets/buttons/app_fab.dart';
+import 'package:lopitalo/core/widgets/buttons/app_icon_button.dart';
+import 'package:lopitalo/core/widgets/icons/app_icon.dart';
+import 'package:lopitalo/core/widgets/layout/app_layout.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
+import 'package:lopitalo/core/widgets/navigation/app_tabs.dart';
+import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
+import 'package:lopitalo/features/patients/presentation/widgets/discharge_sheet.dart';
+import 'package:lopitalo/features/patients/presentation/widgets/file_tabs.dart';
+import 'package:lopitalo/features/patients/presentation/widgets/patients_builder.dart';
+
+/// Fiche d'un patient : séjour, alarme, dernières constantes.
+class PatientFileScreen extends StatefulWidget {
+  const PatientFileScreen({super.key});
+
+  @override
+  State<PatientFileScreen> createState() => _PatientFileScreenState();
+}
+
+class _PatientFileScreenState extends State<PatientFileScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = !AppLayout.of(context).isPhone;
+    return PatientsBuilder(
+      builder: (context, data) {
+        final file = data.selected;
+        return AppPage(
+          topBar: AppTopBar(
+            title: file.name,
+            subtitle:
+                '${file.bed} · ${file.service} · dossier ${file.fileNumber}',
+            leading: TopBarLeading.back,
+            actions: [
+              AppIconButton(
+                icon: AppIcons.moreVertical,
+                label: 'Plus',
+                onPressed: () => DischargeSheet.show(context, file),
+              ),
+            ],
+          ),
+          body: Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppTabs(
+                    labels: [
+                      'Résumé',
+                      'Constantes',
+                      'Examens',
+                      'Notes',
+                      if (wide) 'Historique',
+                    ],
+                    selected: _tab,
+                    horizontalPadding: wide
+                        ? AppDimens.space16
+                        : AppDimens.space8,
+                    onChanged: (i) => setState(() => _tab = i),
+                  ),
+                  Expanded(
+                    child: wide && _tab == 0
+                        ? FilePanes(file: file)
+                        : FileTabBody(file: file, tab: _tab),
+                  ),
+                ],
+              ),
+              Positioned(
+                right: wide ? AppDimens.space24 : AppDimens.space16,
+                bottom: wide ? AppDimens.space36 : AppDimens.space16,
+                child: AppFab(
+                  icon: AppIcons.vitalSigns,
+                  label: wide ? 'Nouveau relevé' : 'Relevé',
+                  onPressed: () => context.push(AppRoutes.vitalsNew),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1,7 +1,5 @@
-abstract class AuditRemoteDataSource {
-  // Add your remote data source interface here
-}
+/// Source distante de la feature « Historique » : ne sert qu'à la
+/// synchronisation. Supabase n'est importé qu'ici.
+abstract class AuditRemoteDataSource {}
 
-class AuditRemoteDataSourceImpl implements AuditRemoteDataSource {
-  // Add your remote data source implementation here
-}
+class AuditRemoteDataSourceImpl implements AuditRemoteDataSource {}

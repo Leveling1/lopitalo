@@ -1,7 +1,22 @@
 part of 'home_bloc.dart';
 
-abstract class HomeState {}
+class HomeState extends Equatable {
+  const HomeState({this.status = LoadStatus.initial, this.data, this.failure});
 
-class HomeInitial extends HomeState {}
+  final LoadStatus status;
+  final HomeOverview? data;
+  final Failure? failure;
 
-// Add your states here
+  HomeState copyWith({
+    LoadStatus? status,
+    HomeOverview? data,
+    Failure? failure,
+  }) => HomeState(
+    status: status ?? this.status,
+    data: data ?? this.data,
+    failure: failure ?? this.failure,
+  );
+
+  @override
+  List<Object?> get props => [status, data, failure];
+}

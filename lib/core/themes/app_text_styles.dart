@@ -70,6 +70,18 @@ class AppTextStyles extends ThemeExtension<AppTextStyles> {
 
   /// Légende (`.xs`).
   TextStyle get caption => _s(14, 1.35, _r, _ink2);
+
+  /// Texte secondaire en bleu marine (contenu d'une note courte).
+  TextStyle get subtitleInk => _s(15, 1.4, _r);
+
+  /// Ancienne valeur dans le détail d'une modification.
+  TextStyle get changeLarge => _s(18, 1.4, _r, _ink2);
+
+  /// Nouvelle valeur d'une modification.
+  TextStyle get subtitleStrong => _s(15, 1.4, _b);
+
+  /// Heure discrète (chiffres en Mono).
+  TextStyle get monoSubtitle => _m(15, 1.4, _r, _ink2);
   TextStyle get captionBold => _s(14, 1.35, _b, _ink2);
   TextStyle get dayHeader =>
       _s(14, 1.35, _b, _ink2).copyWith(letterSpacing: 0.56);
@@ -118,6 +130,15 @@ class AppTextStyles extends ThemeExtension<AppTextStyles> {
   TextStyle get hintError => _s(15, 1.4, _b, AppColors.priorityUrgent);
 
   // Chiffres (Mono)
+
+  TextStyle get queueWait => _m(17, 1.3, _b);
+  TextStyle get barValue => _m(16, 1.3, _b);
+
+  /// Délai choisi dans une liste (« 2 h », « 10 min »).
+  TextStyle get delayValue => _m(16, 1.3, _b);
+  TextStyle get bedDay => _m(14, 1.3, _r, _ink2);
+  TextStyle get bedChip => _m(14, 1, _b);
+  TextStyle get wizardStep => _m(15, 1, _b);
   TextStyle get bed => _m(17, 1.2, _b);
   TextStyle get mono => _m(17, 1.3, _b);
   TextStyle get monoRegular => _m(15, 1.3, _r, _ink2);

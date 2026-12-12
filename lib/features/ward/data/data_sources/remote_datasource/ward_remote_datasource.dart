@@ -1,7 +1,5 @@
-abstract class WardRemoteDataSource {
-  // Add your remote data source interface here
-}
+/// Source distante de la feature « Plan des lits » : ne sert qu'à la
+/// synchronisation. Supabase n'est importé qu'ici.
+abstract class WardRemoteDataSource {}
 
-class WardRemoteDataSourceImpl implements WardRemoteDataSource {
-  // Add your remote data source implementation here
-}
+class WardRemoteDataSourceImpl implements WardRemoteDataSource {}

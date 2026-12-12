@@ -1,0 +1,168 @@
+import 'package:equatable/equatable.dart';
+import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/core/session/session.dart';
+
+/// Service de l'établissement, avec son nombre de salles.
+class ServiceDraft extends Equatable {
+  const ServiceDraft({
+    required this.name,
+    required this.shortName,
+    required this.roomCount,
+  });
+
+  final String name;
+
+  /// Nom court pour les puces (« Médecine int. »).
+  final String shortName;
+  final int roomCount;
+
+  @override
+  List<Object?> get props => [name, shortName, roomCount];
+}
+
+/// Salle et ses lits.
+class RoomDraft extends Equatable {
+  const RoomDraft({
+    required this.name,
+    required this.prefix,
+    required this.beds,
+  });
+
+  final String name;
+  final String prefix;
+  final List<String> beds;
+
+  @override
+  List<Object?> get props => [name, prefix, beds];
+}
+
+/// Rôle proposé, ses droits et ses cases cochées dans la grille des droits.
+class RoleDraft extends Equatable {
+  const RoleDraft({
+    required this.name,
+    required this.summary,
+    required this.rights,
+  });
+
+  final String name;
+
+  /// Droits principaux, en étiquettes.
+  final List<String> summary;
+
+  /// Une case par droit de [RegistrationDraft.rights].
+  final List<bool> rights;
+
+  @override
+  List<Object?> get props => [name, summary, rights];
+}
+
+/// Niveau de priorité et son délai d'alarme.
+class PriorityLevelDraft extends Equatable {
+  const PriorityLevelDraft({
+    required this.label,
+    required this.tone,
+    required this.alarm,
+  });
+
+  final String label;
+  final PriorityTone tone;
+  final String alarm;
+
+  @override
+  List<Object?> get props => [label, tone, alarm];
+}
+
+/// Premier administrateur.
+class AdminDraft extends Equatable {
+  const AdminDraft({
+    required this.lastName,
+    required this.firstName,
+    required this.function,
+    required this.email,
+  });
+
+  final String lastName;
+  final String firstName;
+  final String function;
+  final String email;
+
+  @override
+  List<Object?> get props => [lastName, firstName, function, email];
+}
+
+/// Inscription d'un établissement : tout ce que le responsable saisit.
+///
+/// Rien n'est propre à un hôpital : services, salles, rôles et priorités
+/// viennent de la saisie.
+class RegistrationDraft extends Equatable {
+  const RegistrationDraft({
+    required this.name,
+    required this.types,
+    required this.type,
+    required this.country,
+    required this.city,
+    required this.timezone,
+    required this.services,
+    required this.newService,
+    required this.suggestions,
+    required this.organisation,
+    required this.selectedService,
+    required this.rooms,
+    required this.newRoom,
+    required this.roles,
+    required this.rights,
+    required this.matrix,
+    required this.levels,
+    required this.labReminder,
+    required this.labReminderDetail,
+    required this.admin,
+    required this.codeDigits,
+    required this.codeLength,
+    required this.resendIn,
+    required this.summary,
+    required this.session,
+  });
+
+  final String name;
+  final List<String> types;
+  final String type;
+  final String country;
+  final String city;
+  final String timezone;
+
+  /// Services déjà saisis à l'étape 2.
+  final List<String> services;
+  final String newService;
+  final List<String> suggestions;
+
+  /// Organisation complète (services et salles).
+  final List<ServiceDraft> organisation;
+  final int selectedService;
+  final List<RoomDraft> rooms;
+  final RoomDraft newRoom;
+
+  /// Rôles de la liste (téléphone).
+  final List<RoleDraft> roles;
+
+  /// Droits de la grille (ordinateur).
+  final List<String> rights;
+
+  /// Rôles de la grille des droits.
+  final List<RoleDraft> matrix;
+  final List<PriorityLevelDraft> levels;
+  final String labReminder;
+  final String labReminderDetail;
+  final AdminDraft admin;
+  final String codeDigits;
+  final int codeLength;
+  final String resendIn;
+
+  /// Résumé de l'organisation créée (libellé, nombre).
+  final List<(String, int)> summary;
+
+  /// Session ouverte à la fin de l'inscription.
+  final Session session;
+
+  @override
+  List<Object?> get props => [name, services, rooms, roles, levels, admin];
+}

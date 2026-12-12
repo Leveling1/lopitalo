@@ -1,6 +1,13 @@
 part of 'alerts_bloc.dart';
 
-abstract class AlertsEvent {}
+sealed class AlertsEvent extends Equatable {
+  const AlertsEvent();
 
-// Add your events here
-class ExampleAlertsEvent extends AlertsEvent {}
+  @override
+  List<Object?> get props => [];
+}
+
+/// Demande les données (à l'ouverture, ou pour réessayer).
+final class AlertsRequested extends AlertsEvent {
+  const AlertsRequested();
+}

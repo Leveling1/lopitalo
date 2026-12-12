@@ -1,0 +1,35 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lopitalo/core/widgets/buttons/app_button.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
+import 'package:lopitalo/core/widgets/layout/centered_content.dart';
+import 'package:lopitalo/core/widgets/layout/form_footer.dart';
+import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
+import 'package:lopitalo/features/settings/presentation/widgets/alarm_levels.dart';
+import 'package:lopitalo/features/settings/presentation/widgets/settings_builder.dart';
+
+/// Priorités et délais d'alarme, réglés par chaque établissement.
+class SettingsPrioritiesScreen extends StatelessWidget {
+  const SettingsPrioritiesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsBuilder(
+      builder: (context, data) => AppPage(
+        topBar: AppTopBar(
+          title: 'Priorités et alarmes',
+          subtitle: data.establishment,
+          leading: TopBarLeading.back,
+        ),
+        footer: FormFooter(
+          children: [
+            AppButton(label: 'Enregistrer', onPressed: () => context.pop()),
+          ],
+        ),
+        body: CenteredContent(
+          child: ListView(children: [AlarmLevels(data: data)]),
+        ),
+      ),
+    );
+  }
+}

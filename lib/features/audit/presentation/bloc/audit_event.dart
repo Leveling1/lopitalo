@@ -1,6 +1,13 @@
 part of 'audit_bloc.dart';
 
-abstract class AuditEvent {}
+sealed class AuditEvent extends Equatable {
+  const AuditEvent();
 
-// Add your events here
-class ExampleAuditEvent extends AuditEvent {}
+  @override
+  List<Object?> get props => [];
+}
+
+/// Demande les données (à l'ouverture, ou pour réessayer).
+final class AuditRequested extends AuditEvent {
+  const AuditRequested();
+}

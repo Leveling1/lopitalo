@@ -12,6 +12,7 @@ class DesktopTopBar extends StatelessWidget {
     super.key,
     required this.title,
     this.syncStatus,
+    this.onSync,
     this.searchHint,
     this.serviceName,
     this.onService,
@@ -23,6 +24,9 @@ class DesktopTopBar extends StatelessWidget {
 
   /// Par exemple « Hors ligne · à jour il y a 2 min ».
   final String? syncStatus;
+
+  /// Ouvre l'écran de synchronisation.
+  final VoidCallback? onSync;
   final String? searchHint;
 
   /// Service affiché ; ouvre la liste des services.
@@ -62,18 +66,25 @@ class DesktopTopBar extends StatelessWidget {
           ],
           if (syncStatus != null) ...[
             const SizedBox(width: AppDimens.space12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppDimens.space4),
-              child: Row(
-                children: [
-                  AppIcon(
-                    AppIcons.wifiOff,
-                    size: AppDimens.iconLg,
-                    color: p.ink,
-                  ),
-                  const SizedBox(width: AppDimens.space8),
-                  Text(syncStatus!, style: t.offlineStatus),
-                ],
+            Pressable(
+              onTap: onSync,
+              scale: 1,
+              semanticLabel: 'Synchronisation : ${syncStatus!}',
+              builder: (context, _) => Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimens.space4,
+                ),
+                child: Row(
+                  children: [
+                    AppIcon(
+                      AppIcons.wifiOff,
+                      size: AppDimens.iconLg,
+                      color: p.ink,
+                    ),
+                    const SizedBox(width: AppDimens.space8),
+                    Text(syncStatus!, style: t.offlineStatus),
+                  ],
+                ),
               ),
             ),
           ],

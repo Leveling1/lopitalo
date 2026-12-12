@@ -1,7 +1,5 @@
-abstract class AlertsRemoteDataSource {
-  // Add your remote data source interface here
-}
+/// Source distante de la feature « Alertes » : ne sert qu'à la
+/// synchronisation. Supabase n'est importé qu'ici.
+abstract class AlertsRemoteDataSource {}
 
-class AlertsRemoteDataSourceImpl implements AlertsRemoteDataSource {
-  // Add your remote data source implementation here
-}
+class AlertsRemoteDataSourceImpl implements AlertsRemoteDataSource {}

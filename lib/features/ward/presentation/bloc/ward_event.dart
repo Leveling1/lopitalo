@@ -1,6 +1,13 @@
 part of 'ward_bloc.dart';
 
-abstract class WardEvent {}
+sealed class WardEvent extends Equatable {
+  const WardEvent();
 
-// Add your events here
-class ExampleWardEvent extends WardEvent {}
+  @override
+  List<Object?> get props => [];
+}
+
+/// Demande les données (à l'ouverture, ou pour réessayer).
+final class WardRequested extends WardEvent {
+  const WardRequested();
+}

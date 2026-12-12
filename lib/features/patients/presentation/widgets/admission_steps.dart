@@ -1,0 +1,209 @@
+import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lopitalo/core/routes/app_routes.dart';
+import 'package:lopitalo/core/themes/app_diemens.dart';
+import 'package:lopitalo/core/themes/app_theme.dart';
+import 'package:lopitalo/core/widgets/buttons/app_link_button.dart';
+import 'package:lopitalo/core/widgets/data/section_header.dart';
+import 'package:lopitalo/core/widgets/forms/app_chip.dart';
+import 'package:lopitalo/core/widgets/forms/app_field.dart';
+import 'package:lopitalo/core/widgets/forms/app_input.dart';
+import 'package:lopitalo/core/widgets/forms/priority_option.dart';
+import 'package:lopitalo/core/widgets/forms/segmented_control.dart';
+import 'package:lopitalo/core/widgets/icons/app_icon.dart';
+import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
+import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
+
+/// Rappel du lit choisi sur le plan, avec « Changer ».
+class AdmissionBed extends StatelessWidget {
+  const AdmissionBed({super.key, required this.draft});
+
+  final AdmissionDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.text;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimens.space16,
+        AppDimens.space16,
+        AppDimens.space16,
+        AppDimens.space0,
+      ),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimens.space16,
+          vertical: AppDimens.space12,
+        ),
+        child: Row(
+          children: [
+            AppIcon(AppIcons.bed, color: context.palette.ink),
+            const SizedBox(width: AppDimens.space12),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: 'Lit ${draft.bed}', style: t.item),
+                    TextSpan(text: ' · ${draft.bedPlace}', style: t.subtitle),
+                  ],
+                ),
+              ),
+            ),
+            AppLinkButton(
+              label: 'Changer',
+              dense: true,
+              onPressed: () => context.push(AppRoutes.changeBed),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Étape 1 : identité.
+class AdmissionIdentity extends StatelessWidget {
+  const AdmissionIdentity({super.key, required this.draft});
+
+  final AdmissionDraft draft;
+
+  @override
+  Widget build(BuildContext context) => FormStack(
+    children: [
+      TwoColumns(
+        left: AppField(
+          label: 'Nom',
+          child: AppInput(initialValue: draft.lastName),
+        ),
+        right: AppField(
+          label: 'Prénom',
+          child: AppInput(initialValue: draft.firstName),
+        ),
+      ),
+      AppField(
+        label: 'Sexe',
+        child: SegmentedControl(
+          labels: draft.sexes,
+          selected: draft.sex,
+          onChanged: (_) {},
+        ),
+      ),
+      TwoColumns(
+        left: AppField(
+          label: 'Âge',
+          child: AppInput(
+            initialValue: draft.age,
+            mono: true,
+            unit: 'ans',
+            keyboardType: TextInputType.number,
+          ),
+        ),
+        right: AppField(
+          label: 'N° de dossier',
+          child: AppInput(
+            initialValue: draft.fileNumber,
+            mono: true,
+            look: AppInputLook.readOnly,
+          ),
+        ),
+      ),
+      const AppField(
+        label: "Téléphone d'un proche",
+        child: AppInput(
+          placeholder: 'Facultatif',
+          keyboardType: TextInputType.phone,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Étape 2 : motif d'hospitalisation.
+class AdmissionReason extends StatelessWidget {
+  const AdmissionReason({super.key, required this.draft});
+
+  final AdmissionDraft draft;
+
+  @override
+  Widget build(BuildContext context) => FormStack(
+    children: [
+      AppField(
+        label: "Motif d'hospitalisation",
+        child: AppInput(initialValue: draft.reason),
+      ),
+      const AppField(
+        label: 'Antécédents, allergies',
+        hint: 'Facultatif. Visible de toute l’équipe.',
+        child: AppInput(placeholder: 'Rien à signaler', multiline: true),
+      ),
+    ],
+  );
+}
+
+/// Étape 3 : priorité, médecin, sortie prévue.
+class AdmissionCare extends StatelessWidget {
+  const AdmissionCare({
+    super.key,
+    required this.draft,
+    required this.level,
+    required this.onLevel,
+  });
+
+  final AdmissionDraft draft;
+  final int level;
+  final ValueChanged<int> onLevel;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SectionHeader(
+        title: 'Priorité',
+        meta: "niveaux de l'établissement",
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppDimens.space16),
+        child: Column(
+          children: [
+            for (var i = 0; i < draft.levels.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppDimens.space8),
+              PriorityOption(
+                label: draft.levels[i].label,
+                detail: draft.levels[i].alarm,
+                tone: draft.levels[i].tone,
+                selected: i == level,
+                onTap: () => onLevel(i),
+              ),
+            ],
+          ],
+        ),
+      ),
+      FormStack(
+        children: [
+          AppField(
+            label: 'Médecin responsable',
+            child: AppInput(
+              initialValue: draft.doctor,
+              trailingIcon: AppIcons.chevronDown,
+              onTap: () {},
+            ),
+          ),
+          AppField(
+            label: 'Sortie prévue',
+            hint: draft.stayHint,
+            child: ChipWrap(
+              children: [
+                for (var i = 0; i < draft.stayOptions.length; i++)
+                  AppChip(
+                    label: draft.stayOptions[i],
+                    selected: i == draft.stayOption,
+                  ),
+                const AppChip(label: 'Date', icon: AppIcons.calendar),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+}

@@ -40,6 +40,7 @@ class AppInput extends StatefulWidget {
     this.size = AppInputSize.regular,
     this.mono = false,
     this.obscure = false,
+    this.showObscureToggle = true,
     this.leadingIcon,
     this.trailingIcon,
     this.unit,
@@ -59,6 +60,9 @@ class AppInput extends StatefulWidget {
 
   /// Chiffres à chasse fixe (identifiant, n° de dossier, téléphone).
   final bool obscure;
+
+  /// Œil pour afficher le mot de passe.
+  final bool showObscureToggle;
   final bool mono;
   final AppIcons? leadingIcon;
 
@@ -173,7 +177,7 @@ class _AppInputState extends State<AppInput> {
             const SizedBox(width: AppDimens.space8),
             Text(widget.unit!, style: t.subtitle),
           ],
-          if (widget.obscure)
+          if (widget.obscure && widget.showObscureToggle)
             GestureDetector(
               onTap: () => setState(() => _hidden = !_hidden),
               child: Padding(

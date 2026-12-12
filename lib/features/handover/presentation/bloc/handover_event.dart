@@ -1,6 +1,13 @@
 part of 'handover_bloc.dart';
 
-abstract class HandoverEvent {}
+sealed class HandoverEvent extends Equatable {
+  const HandoverEvent();
 
-// Add your events here
-class ExampleHandoverEvent extends HandoverEvent {}
+  @override
+  List<Object?> get props => [];
+}
+
+/// Demande les données (à l'ouverture, ou pour réessayer).
+final class HandoverRequested extends HandoverEvent {
+  const HandoverRequested();
+}

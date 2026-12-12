@@ -6,5 +6,6 @@ import 'package:lopitalo/features/onboarding/domain/entities/onboarding_content.
 /// Pour l'instant, renvoie des données fictives ([OnboardingFixtures]) : la base
 /// locale et la synchronisation seront branchées plus tard.
 class OnboardingLocalDataSource {
-  Future<OnboardingContent> readOnboardingContent() async => OnboardingFixtures.data;
+  Future<OnboardingContent> readOnboardingContent() async =>
+      OnboardingFixtures.data;
 }

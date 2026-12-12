@@ -53,9 +53,11 @@ class BedsIllustration extends StatelessWidget {
                   children: [
                     IllIconBox(AppIcons.bed),
                     SizedBox(width: AppDimens.space10),
-                    IllTitle(
-                      title: 'Chirurgie',
-                      subtitle: '18 patients · 6 lits libres',
+                    Flexible(
+                      child: IllTitle(
+                        title: 'Chirurgie',
+                        subtitle: '18 patients · 6 lits libres',
+                      ),
                     ),
                   ],
                 ),
@@ -124,7 +126,8 @@ class BedsIllustration extends StatelessWidget {
                                   fontWeight: t.illLabel.fontWeight,
                                 ),
                                 maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                overflow: TextOverflow.visible,
                               ),
                             ),
                           ],
@@ -185,7 +188,14 @@ class _BedTile extends StatelessWidget {
                     color: p.inkSecondary,
                   ),
                   const SizedBox(width: AppDimens.space3),
-                  Text('Libre', style: t.illFree),
+                  Flexible(
+                    child: Text(
+                      'Libre',
+                      style: t.illFree,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -208,7 +218,17 @@ class _BedTile extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(bed, style: t.illBed),
-          IllPriority(label!, tone!),
+          // Comme la maquette : l'étiquette garde sa largeur, quitte à
+          // déborder légèrement de la tuile.
+          SizedBox(
+            height: AppDimens.illMiniPriorityHeight,
+            child: OverflowBox(
+              minWidth: 0,
+              maxWidth: double.infinity,
+              alignment: Alignment.centerLeft,
+              child: IllPriority(label!, tone!),
+            ),
+          ),
         ],
       ),
     );

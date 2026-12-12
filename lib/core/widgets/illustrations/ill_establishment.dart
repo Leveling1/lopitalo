@@ -51,9 +51,11 @@ class EstablishmentIllustration extends StatelessWidget {
                   children: [
                     IllIconBox(AppIcons.hospital),
                     SizedBox(width: AppDimens.space10),
-                    IllTitle(
-                      title: 'Hôpital Bonne Espérance',
-                      subtitle: '3 services · 69 lits',
+                    Flexible(
+                      child: IllTitle(
+                        title: 'Hôpital Bonne Espérance',
+                        subtitle: '3 services · 69 lits',
+                      ),
                     ),
                   ],
                 ),
@@ -113,22 +115,28 @@ class EstablishmentIllustration extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppDimens.space10),
-                Row(
-                  children: [
-                    for (var k = 0; k < _roles.length; k++) ...[
-                      LoopEntrance(
+                // Les quatre puces restent sur une ligne : réduites si la
+                // police du téléphone est plus large que prévu.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    children: [
+                      for (var k = 0; k < _roles.length; k++) ...[
+                        LoopEntrance(
+                          kind: LoopEntranceKind.pop,
+                          delay: 1.5 + k * 0.15,
+                          child: _RoleChip(label: _roles[k]),
+                        ),
+                        const SizedBox(width: AppDimens.space6),
+                      ],
+                      const LoopEntrance(
                         kind: LoopEntranceKind.pop,
-                        delay: 1.5 + k * 0.15,
-                        child: _RoleChip(label: _roles[k]),
+                        delay: 1.95,
+                        child: _RoleChip(label: '+ Rôle', add: true),
                       ),
-                      const SizedBox(width: AppDimens.space6),
                     ],
-                    const LoopEntrance(
-                      kind: LoopEntranceKind.pop,
-                      delay: 1.95,
-                      child: _RoleChip(label: '+ Rôle', add: true),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),

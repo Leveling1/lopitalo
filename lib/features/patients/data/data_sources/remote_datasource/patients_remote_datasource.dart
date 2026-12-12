@@ -1,7 +1,5 @@
-abstract class PatientsRemoteDataSource {
-  // Add your remote data source interface here
-}
+/// Source distante de la feature « Patients » : ne sert qu'à la
+/// synchronisation. Supabase n'est importé qu'ici.
+abstract class PatientsRemoteDataSource {}
 
-class PatientsRemoteDataSourceImpl implements PatientsRemoteDataSource {
-  // Add your remote data source implementation here
-}
+class PatientsRemoteDataSourceImpl implements PatientsRemoteDataSource {}

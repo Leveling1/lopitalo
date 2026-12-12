@@ -24,6 +24,9 @@ enum AppCardEmphasis {
 
   /// Contour bleu lien : nouveau résultat.
   highlighted,
+
+  /// Contour bleu marine de 2 : option recommandée.
+  strong,
 }
 
 /// Carte aux coins squircle, appuyable si [onTap] est donné.
@@ -68,6 +71,7 @@ class AppCard extends StatelessWidget {
         final (borderColor, borderWidth) = switch (emphasis) {
           AppCardEmphasis.selected => (p.selected, AppDimens.borderSelected),
           AppCardEmphasis.highlighted => (p.link, AppDimens.borderStrong),
+          AppCardEmphasis.strong => (p.ink, AppDimens.borderStrong),
           AppCardEmphasis.none =>
             style == AppCardStyle.outlined
                 ? (p.line, AppDimens.border)

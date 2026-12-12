@@ -11,9 +11,7 @@ part 'onboarding_state.dart';
 
 /// État des écrans « Onboarding ».
 class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
-  OnboardingBloc({required GetOnboardingContent getOnboardingContent})
-    : _getOnboardingContent = getOnboardingContent,
-      super(const OnboardingState()) {
+  OnboardingBloc(this._getOnboardingContent) : super(const OnboardingState()) {
     on<OnboardingRequested>(_onRequested);
   }
 

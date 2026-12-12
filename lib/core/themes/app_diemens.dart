@@ -283,6 +283,144 @@ class AppDimens {
   static const double wordmarkDesktop = 32;
   static const double wordmarkSideNav = 30;
 
+  // --- Graphiques en barres ---
+  static const double hbarLabelWidth = 150;
+  static const double hbarValueWidth = 96;
+  static const double hbarTrackHeight = 20;
+  static const double hbarRowPadding = 7;
+  static const double flowChartWidth = 790;
+  static const double flowChartHeight = 200;
+  static const double flowChartBase = 170;
+  static const double flowChartUnit = 18;
+  static const double flowChartLeft = 48;
+  static const double flowChartStep = 52;
+  static const double flowChartBar = 18;
+  static const double flowChartPairGap = 2;
+  static const double flowChartBarRadius = 3;
+  static const double flowChartAxisLeft = 40;
+  static const double flowChartAxisRight = 780;
+  static const double flowChartLabelX = 32;
+  static const double flowChartLabelShift = 4;
+  static const double flowChartTickY = 190;
+  static const double legendSwatch = 14;
+  static const double legendRadius = 4;
+
+  // --- Accueil ---
+  static const double todoBedWidth = 36;
+  static const double todoTagInset = 10;
+  static const double todoTitleReserve = 96;
+  static const double kpiPaddingV = 18;
+  static const double homeLeftFlex = 1.15;
+
+  // --- Petite courbe d'évolution ---
+  static const double sparkWidth = 88;
+  static const double sparkHeight = 34;
+  static const double sparkInsetX = 6;
+  static const double sparkInsetY = 4;
+  static const double sparkStroke = 1.8;
+  static const double sparkDot = 3;
+  static const double sparkDotAlert = 3.5;
+  static const double sparkDotStroke = 1.5;
+
+  // --- Paramètres ---
+  static const double subNavWidth = 260;
+  static const double settingsListWidth = 320;
+  static const double delayBoxHeight = 44;
+  static const double settingIconBox = 40;
+
+  // --- Synchronisation ---
+  static const double sharePaneWidth = 340;
+  static const double viewfinder = 240;
+  static const double viewfinderCorner = 48;
+  static const double viewfinderStroke = 5;
+  static const double viewfinderRadius = 24;
+  static const double cameraBottom = 40;
+
+  // --- Historique ---
+  static const double eventTimeWidth = 52;
+  static const double strikeThickness = 2;
+  static const double auditListWidth = 400;
+
+  // --- Personnel ---
+  static const double rolesTableWidth = 420;
+  static const double staffPaneWidth = 360;
+  static const double staffDetailWidth = 440;
+  static const double activationCode = 26;
+
+  // --- QR codes ---
+  static const double qrSize = 200;
+  static const double qrSizeLarge = 220;
+
+  // --- Alertes ---
+  static const double alertIconBox = 44;
+  static const double alertListWidth = 400;
+  static const double reminderIcon = 48;
+  static const double headsUpInset = 8;
+  static const double headsUpTop = 40;
+
+  // --- Laboratoire ---
+  static const double examRowHeight = 56;
+  static const double waitMinWidth = 64;
+  static const double trackIcon = 14;
+  static const double labQueuePaneWidth = 340;
+  static const double labEntryPaneWidth = 420;
+
+  // --- Transmissions ---
+  static const double taskRowHeight = 64;
+  static const double relayBedWidth = 56;
+  static const double tasksPaneWidth = 360;
+  static const double tasksPaneWidthDesktop = 400;
+
+  // --- Signes vitaux ---
+  static const double vitalChartHeight = 230;
+  static const double vitalPressureHeight = 250;
+  static const double vitalChartLeft = 34;
+  static const double vitalPressureLeft = 38;
+  static const double sheetRowHeight = 132;
+  static const double sheetRowHeightDesktop = 124;
+  static const double sheetPressureExtra = 20;
+  static const double sheetShortDelta = 12;
+  static const double sheetLabelWidth = 120;
+  static const double sheetLastBottom = 26;
+  static const double valuesPaneWidth = 456;
+  static const double painBoxHeight = 44;
+  static const double periodSelectorWidth = 300;
+
+  // --- Patients ---
+  static const double vitalFlagWidth = 52;
+  static const double fabClearance = 88;
+  static const double filePaneWidth = 360;
+  static const double patientPaneWidth = 440;
+
+  // --- Plan des lits ---
+  static const double bedCardMinHeight = 128;
+  static const double bedCardFreeMinHeight = 88;
+  static const double bedDetailNumber = 24;
+  static const double bedSheetNumber = 21;
+  static const double actionRowHeight = 56;
+  static const double wardPaneWidth = 420;
+
+  // --- Inscription ---
+  static const double bedChipMinWidth = 40;
+  static const double bedChipHeight = 32;
+  static const double wizardStepBox = 32;
+  static const double wizardStepsWidth = 320;
+  static const double serviceRowPaddingRight = 8;
+
+  // --- Accès ---
+  static const double pinDot = 16;
+  static const double keypadKey = 72;
+  static const double keypadGapV = 14;
+  static const double keypadGapH = 28;
+  static const double choiceCardMinHeight = 240;
+  static const double loginFormWidth = 440;
+  static const double loginTextMaxWidth = 520;
+  static const double wordmarkLogin = 34;
+  static const double wordmarkChoiceTablet = 36;
+  static const double wordmarkLoginDesktop = 40;
+  static const double illScaleLogin = 1.5;
+  static const double logoAccess = 48;
+
   /// Hauteur maximale d'une feuille du bas, en part de l'écran.
   static const double sheetMaxHeightRatio = 0.9;
   static const double progressBarHeight = 10;

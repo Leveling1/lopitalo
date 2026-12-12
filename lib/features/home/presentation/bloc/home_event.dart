@@ -1,6 +1,13 @@
 part of 'home_bloc.dart';
 
-abstract class HomeEvent {}
+sealed class HomeEvent extends Equatable {
+  const HomeEvent();
 
-// Add your events here
-class ExampleHomeEvent extends HomeEvent {}
+  @override
+  List<Object?> get props => [];
+}
+
+/// Demande les données (à l'ouverture, ou pour réessayer).
+final class HomeRequested extends HomeEvent {
+  const HomeRequested();
+}

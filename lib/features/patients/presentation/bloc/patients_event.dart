@@ -1,6 +1,13 @@
 part of 'patients_bloc.dart';
 
-abstract class PatientsEvent {}
+sealed class PatientsEvent extends Equatable {
+  const PatientsEvent();
 
-// Add your events here
-class ExamplePatientsEvent extends PatientsEvent {}
+  @override
+  List<Object?> get props => [];
+}
+
+/// Demande les données (à l'ouverture, ou pour réessayer).
+final class PatientsRequested extends PatientsEvent {
+  const PatientsRequested();
+}

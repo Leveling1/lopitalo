@@ -1,6 +1,13 @@
 part of 'users_bloc.dart';
 
-abstract class UsersEvent {}
+sealed class UsersEvent extends Equatable {
+  const UsersEvent();
 
-// Add your events here
-class ExampleUsersEvent extends UsersEvent {}
+  @override
+  List<Object?> get props => [];
+}
+
+/// Demande les données (à l'ouverture, ou pour réessayer).
+final class UsersRequested extends UsersEvent {
+  const UsersRequested();
+}

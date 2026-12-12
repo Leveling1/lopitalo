@@ -110,7 +110,7 @@ class _BottomNavItem extends StatelessWidget {
             ],
           ),
           Positioned(
-            bottom: 0,
+            bottom: AppDimens.space0,
             child: AnimatedOpacity(
               opacity: active ? 1 : 0,
               duration: AppMotion.standard,

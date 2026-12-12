@@ -1,6 +1,13 @@
 part of 'sync_bloc.dart';
 
-abstract class SyncEvent {}
+sealed class SyncEvent extends Equatable {
+  const SyncEvent();
 
-// Add your events here
-class ExampleSyncEvent extends SyncEvent {}
+  @override
+  List<Object?> get props => [];
+}
+
+/// Demande les données (à l'ouverture, ou pour réessayer).
+final class SyncRequested extends SyncEvent {
+  const SyncRequested();
+}

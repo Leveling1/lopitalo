@@ -1,20 +1,28 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/core/navigation/app_navigation.dart';
+import 'package:lopitalo/core/routes/main_routes.dart';
+import 'package:lopitalo/core/routes/main_shell.dart';
+import 'package:lopitalo/core/session/session_cubit.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
-import 'package:lopitalo/features/alerts/presentation/screens/alerts_screen.dart';
-import 'package:lopitalo/features/audit/presentation/screens/audit_screen.dart';
+import 'package:lopitalo/core/animations/page/app_page_transitions.dart';
+import 'package:lopitalo/features/sync/presentation/screens/sync_scan_screen.dart';
+import 'package:lopitalo/features/alerts/presentation/screens/alert_reminder_screen.dart';
+import 'package:lopitalo/features/auth/presentation/screens/access_choice_screen.dart';
+import 'package:lopitalo/features/auth/presentation/screens/activate_account_screen.dart';
 import 'package:lopitalo/features/auth/presentation/screens/auth_screen.dart';
-import 'package:lopitalo/features/handover/presentation/screens/handover_screen.dart';
-import 'package:lopitalo/features/home/presentation/screens/home_screen.dart';
-import 'package:lopitalo/features/lab/presentation/screens/lab_screen.dart';
-import 'package:lopitalo/features/patients/presentation/screens/patients_screen.dart';
+import 'package:lopitalo/features/auth/presentation/screens/invite_code_screen.dart';
+import 'package:lopitalo/features/auth/presentation/screens/join_screen.dart';
+import 'package:lopitalo/features/auth/presentation/screens/pin_screen.dart';
+import 'package:lopitalo/features/establishment/presentation/screens/register_done_screen.dart';
+import 'package:lopitalo/features/establishment/presentation/screens/register_screen.dart';
+import 'package:lopitalo/features/establishment/presentation/screens/register_verify_screen.dart';
+import 'package:lopitalo/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:lopitalo/app/splash/presentation/screens/splash_screen.dart';
-import 'package:lopitalo/features/sync/presentation/screens/sync_screen.dart';
-import 'package:lopitalo/features/users/presentation/screens/users_screen.dart';
-import 'package:lopitalo/features/vitals/presentation/screens/vitals_screen.dart';
-import 'package:lopitalo/features/ward/presentation/screens/ward_screen.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
+final _shellNavigatorKey = GlobalKey<NavigatorState>();
 
 class AppRouter {
   GoRouter get router => _routes;
@@ -22,59 +30,91 @@ class AppRouter {
   final _routes = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.splash,
+    // Les écrans de l'application demandent une session ouverte.
+    redirect: (context, state) {
+      // « / » est l'écran de lancement, pas l'accueil.
+      final path = state.uri.path;
+      final inside =
+          path != AppRoutes.splash &&
+          AppNavigation.roots.contains(AppNavigation.selectedFor(path));
+      final open = context.read<SessionCubit>().state != null;
+      return inside && !open ? AppRoutes.auth : null;
+    },
     routes: [
       GoRoute(
         path: AppRoutes.splash,
         builder: (context, state) => SplashScreen(
           // Tant que `auth` ne gère pas la session, on va toujours vers la
           // connexion. Ensuite : `home` si une session valide existe.
-          onFinished: () => context.go(AppRoutes.auth),
+          onFinished: () => context.go(AppRoutes.onboarding),
         ),
       ),
       // Écrans atteints depuis le splash : ils apparaissent en fondu.
+      GoRoute(
+        path: AppRoutes.onboarding,
+        pageBuilder: (context, state) =>
+            _fadePage(state, const OnboardingScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.access,
+        pageBuilder: (context, state) =>
+            _fadePage(state, const AccessChoiceScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.join,
+        pageBuilder: (context, state) =>
+            AppPageTransitions.push(state, const JoinScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.invite,
+        pageBuilder: (context, state) =>
+            AppPageTransitions.push(state, const InviteCodeScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.activate,
+        pageBuilder: (context, state) =>
+            AppPageTransitions.push(state, const ActivateAccountScreen()),
+      ),
       GoRoute(
         path: AppRoutes.auth,
         pageBuilder: (context, state) => _fadePage(state, const AuthScreen()),
       ),
       GoRoute(
-        path: AppRoutes.home,
-        pageBuilder: (context, state) => _fadePage(state, const HomeScreen()),
+        path: AppRoutes.register,
+        pageBuilder: (context, state) =>
+            AppPageTransitions.push(state, const RegisterScreen()),
       ),
       GoRoute(
-        path: AppRoutes.sync,
-        builder: (context, state) => const SyncScreen(),
+        path: AppRoutes.registerVerify,
+        pageBuilder: (context, state) =>
+            AppPageTransitions.push(state, const RegisterVerifyScreen()),
       ),
       GoRoute(
-        path: AppRoutes.users,
-        builder: (context, state) => const UsersScreen(),
+        path: AppRoutes.registerDone,
+        pageBuilder: (context, state) =>
+            _fadePage(state, const RegisterDoneScreen()),
       ),
       GoRoute(
-        path: AppRoutes.ward,
-        builder: (context, state) => const WardScreen(),
+        path: AppRoutes.pin,
+        pageBuilder: (context, state) => _fadePage(state, const PinScreen()),
       ),
+      // Rappel d'examen urgent : plein écran, par-dessus la navigation.
       GoRoute(
-        path: AppRoutes.patients,
-        builder: (context, state) => const PatientsScreen(),
+        path: AppRoutes.alertReminder,
+        pageBuilder: (context, state) =>
+            AppPageTransitions.push(state, const AlertReminderScreen()),
       ),
+      // Scanner : plein écran caméra, par-dessus la navigation.
       GoRoute(
-        path: AppRoutes.vitals,
-        builder: (context, state) => const VitalsScreen(),
+        path: AppRoutes.syncScan,
+        pageBuilder: (context, state) =>
+            AppPageTransitions.push(state, const SyncScanScreen()),
       ),
-      GoRoute(
-        path: AppRoutes.handover,
-        builder: (context, state) => const HandoverScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.lab,
-        builder: (context, state) => const LabScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.alerts,
-        builder: (context, state) => const AlertsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.audit,
-        builder: (context, state) => const AuditScreen(),
+      ShellRoute(
+        navigatorKey: _shellNavigatorKey,
+        builder: (context, state, child) =>
+            MainShell(location: state.uri.path, child: child),
+        routes: mainRoutes,
       ),
     ],
   );

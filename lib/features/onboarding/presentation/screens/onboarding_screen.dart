@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lopitalo/core/animations/app_motion.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/feedback/app_loading.dart';
@@ -21,27 +20,11 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final PageController _controller = PageController();
-
   /// Page affichée (état purement visuel).
   int _index = 0;
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
   void _goTo(int index, int count) {
-    final target = index.clamp(0, count - 1);
-    setState(() => _index = target);
-    if (_controller.hasClients) {
-      _controller.animateToPage(
-        target,
-        duration: AppMotion.page,
-        curve: AppMotion.emphasized,
-      );
-    }
+    setState(() => _index = index.clamp(0, count - 1));
   }
 
   void _start() => context.go(AppRoutes.access);
@@ -70,10 +53,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 : OnboardingPagedView(
                     pages: pages,
                     index: _index,
-                    controller: _controller,
                     tablet: layout.isTablet,
-                    onPageChanged: (i) => setState(() => _index = i),
                     onNext: () => _goTo(_index + 1, count),
+                    onPrevious: () => _goTo(_index - 1, count),
                     onSkip: _start,
                     onSignIn: _signIn,
                   );

@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+import 'package:lopitalo/core/themes/app_diemens.dart';
+import 'package:lopitalo/core/widgets/buttons/app_fab.dart';
+import 'package:lopitalo/core/widgets/icons/app_icon.dart';
+import 'package:lopitalo/core/widgets/layout/app_shell.dart';
+import 'package:lopitalo/core/widgets/layout/centered_content.dart';
+import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
+import 'package:lopitalo/features/handover/presentation/widgets/handover_builder.dart';
+import 'package:lopitalo/features/handover/presentation/widgets/handover_sections.dart';
+import 'package:lopitalo/features/handover/presentation/widgets/new_handover_sheet.dart';
+
+/// Fil des transmissions d'un patient ; une note peut créer une tâche.
+class HandoverThreadScreen extends StatelessWidget {
+  const HandoverThreadScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return HandoverBuilder(
+      builder: (context, data) => AppPage(
+        topBar: AppTopBar(
+          title: 'Transmissions',
+          subtitle: data.patient,
+          leading: TopBarLeading.back,
+        ),
+        body: Stack(
+          children: [
+            CenteredContent(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: AppDimens.fabClearance),
+                children: [PatientThread(data: data)],
+              ),
+            ),
+            Positioned(
+              right: AppDimens.space16,
+              bottom: AppDimens.space16,
+              child: AppFab(
+                icon: AppIcons.add,
+                label: 'Note',
+                onPressed: () => NewHandoverSheet.show(context, data),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

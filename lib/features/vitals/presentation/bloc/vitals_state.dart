@@ -1,7 +1,26 @@
 part of 'vitals_bloc.dart';
 
-abstract class VitalsState {}
+class VitalsState extends Equatable {
+  const VitalsState({
+    this.status = LoadStatus.initial,
+    this.data,
+    this.failure,
+  });
 
-class VitalsInitial extends VitalsState {}
+  final LoadStatus status;
+  final VitalsData? data;
+  final Failure? failure;
 
-// Add your states here
+  VitalsState copyWith({
+    LoadStatus? status,
+    VitalsData? data,
+    Failure? failure,
+  }) => VitalsState(
+    status: status ?? this.status,
+    data: data ?? this.data,
+    failure: failure ?? this.failure,
+  );
+
+  @override
+  List<Object?> get props => [status, data, failure];
+}

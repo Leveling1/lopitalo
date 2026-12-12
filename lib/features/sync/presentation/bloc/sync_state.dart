@@ -1,7 +1,19 @@
 part of 'sync_bloc.dart';
 
-abstract class SyncState {}
+class SyncState extends Equatable {
+  const SyncState({this.status = LoadStatus.initial, this.data, this.failure});
 
-class SyncInitial extends SyncState {}
+  final LoadStatus status;
+  final SyncData? data;
+  final Failure? failure;
 
-// Add your states here
+  SyncState copyWith({LoadStatus? status, SyncData? data, Failure? failure}) =>
+      SyncState(
+        status: status ?? this.status,
+        data: data ?? this.data,
+        failure: failure ?? this.failure,
+      );
+
+  @override
+  List<Object?> get props => [status, data, failure];
+}

@@ -24,13 +24,18 @@ void main() {
   test('renvoie les données du repository', () async {
     final repository = _FakeRepository(const Right(OnboardingFixtures.data));
     final result = await GetOnboardingContent(repository)(NoParams());
-    expect(result, const Right<Failure, OnboardingContent>(OnboardingFixtures.data));
+    expect(
+      result,
+      const Right<Failure, OnboardingContent>(OnboardingFixtures.data),
+    );
     expect(repository.calls, 1);
   });
 
   test("transmet l'échec du repository", () async {
     final failure = CasheFailure();
-    final result = await GetOnboardingContent(_FakeRepository(Left(failure)))(NoParams());
+    final result = await GetOnboardingContent(_FakeRepository(Left(failure)))(
+      NoParams(),
+    );
     expect(result, Left<Failure, OnboardingContent>(failure));
   });
 }

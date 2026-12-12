@@ -1,7 +1,19 @@
 part of 'ward_bloc.dart';
 
-abstract class WardState {}
+class WardState extends Equatable {
+  const WardState({this.status = LoadStatus.initial, this.data, this.failure});
 
-class WardInitial extends WardState {}
+  final LoadStatus status;
+  final WardPlan? data;
+  final Failure? failure;
 
-// Add your states here
+  WardState copyWith({LoadStatus? status, WardPlan? data, Failure? failure}) =>
+      WardState(
+        status: status ?? this.status,
+        data: data ?? this.data,
+        failure: failure ?? this.failure,
+      );
+
+  @override
+  List<Object?> get props => [status, data, failure];
+}

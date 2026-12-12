@@ -71,12 +71,22 @@ Architecture **par feature**, Clean Architecture, state management **Bloc**.
 - **Réutiliser avant de créer.** Avant d'écrire un widget, chercher dans `lib/core/widgets/` s'il existe déjà.
   - S'il n'existe pas et peut servir à **plusieurs features**, le créer dans `lib/core/widgets/`.
   - S'il est propre à **une seule feature**, le créer dans `features/<feature>/presentation/widgets/`.
-- **Pas de valeur visuelle en dur** :
-  - couleurs : `AppColors` ;
-  - polices : `AppFonts` ;
-  - espacements et rayons : `AppDimens` ;
-  - thème : `AppTheme` (dans `lib/core/themes/`).
-  Les choix visuels (couleurs de priorité, typographie Atkinson Hyperlegible) suivent [DESIGN.md](DESIGN.md).
+- **Un composant qui apparaît deux fois va dans `lib/core/widgets/`** (sous-dossiers par famille : `buttons/`, `forms/`, `data/`, `overlays/`, `navigation/`, `layout/`, `charts/`…). Il est **interdit** de recoder dans un écran un composant qui existe déjà : feuille du bas (`AppSheet`), carte (`AppCard`), bouton (`AppButton`), barre du haut, ligne de liste (`ListRow`), etc.
+- **Animations réutilisables dans `lib/core/animations/`** : appui (`press/`, `Pressable` pour boutons, cartes et lignes), défilement, transitions de page (`AppPageTransitions`, utilisées par le routeur), entrée des feuilles, durées et courbes (`AppMotion`). Un écran n'écrit pas sa propre animation si l'une d'elles convient.
+- **Couleurs : toujours par le thème.**
+  - La palette complète est dans `lib/core/themes/app_colors.dart`.
+  - Les écrans et widgets n'utilisent **jamais** `AppColors` ni une couleur écrite en dur (`Color(0x…)`, `Colors.…`) : ils passent par le thème, `context.palette` (rôles : `ink`, `action`, `surface`, `urgent`…) et `context.text` pour les styles de texte.
+  - Le style des composants (boutons, champs, feuilles, barres) est réglé dans `app_theme.dart`, qui lit `app_colors.dart`.
+  - Pour l'instant, **thème clair uniquement**.
+- **Dimensions : toujours `AppDimens`** (`lib/core/themes/app_diemens.dart`). Marges des pages, padding des boutons, hauteurs, rayons, tailles d'icônes, largeurs de panneaux : aucune valeur numérique en dur dans un écran ou un widget. `app_theme.dart` lit aussi ses dimensions dans `AppDimens`. Une valeur manquante s'ajoute dans `AppDimens`, dans le groupe de son écran.
+- **Coins en squircle partout** : `AppShapes.box(...)` ou `RoundedSuperellipseBorder`, jamais un simple `BorderRadius.circular` sur une surface.
+- **Icônes : SVG de `assets/icons/`**, affichées par `AppIcon` (`AppIcons`). Pleines (`solid/`) partout ; en contour (`outline/`) seulement pour une entrée de navigation non choisie. Pas d'`Icons.…` de Material.
+- **Trois tailles d'écran** (`AppLayout.of(context)` : téléphone, tablette, ordinateur). Chaque écran prévoit les trois :
+  - téléphone : barre du bas sur les onglets principaux, aucune sur un écran secondaire (flèche de retour) ;
+  - tablette : barre du bas en portrait, rail à gauche en paysage ; souvent deux panneaux (`SplitPanes`) ;
+  - ordinateur : menu latéral toujours visible, barre du haut de bureau, tableaux et panneaux.
+- **Les écrans reproduisent les maquettes validées à l'identique** (toile « Lopitalo — maquettes des écrans », page Version 3). Un écart de mise en page, de texte ou de couleur se valide d'abord.
+- Les choix visuels (couleurs de priorité, typographie Atkinson Hyperlegible) suivent [DESIGN.md](DESIGN.md).
 - **300 lignes maximum** par fichier dans `presentation/`. Pour découper, créer des **classes de widgets** et non des méthodes `_buildXxx()`.
 - Textes affichés en **français**. Identifiants du code (classes, variables, fichiers) en **anglais**. Commentaires en français.
 - Accessibilité : zones tactiles d'au moins 48 dp, et respect du réglage de taille du texte du téléphone (ne pas bloquer `textScaler`).

@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lopitalo/core/themes/app_diemens.dart';
+import 'package:lopitalo/core/themes/app_theme.dart';
+import 'package:lopitalo/core/widgets/buttons/app_button.dart';
+import 'package:lopitalo/core/widgets/icons/app_icon.dart';
+import 'package:lopitalo/core/widgets/layout/app_layout.dart';
+import 'package:lopitalo/core/widgets/layout/form_footer.dart';
+import 'package:lopitalo/core/widgets/layout/pane.dart';
+import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
+import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
+import 'package:lopitalo/core/widgets/navigation/sub_nav.dart';
+import 'package:lopitalo/features/settings/domain/entities/settings_data.dart';
+import 'package:lopitalo/features/settings/presentation/widgets/alarm_levels.dart';
+import 'package:lopitalo/features/settings/presentation/widgets/roles_matrix.dart';
+import 'package:lopitalo/features/settings/presentation/widgets/settings_builder.dart';
+import 'package:lopitalo/features/settings/presentation/widgets/settings_parts.dart';
+
+/// Paramètres : mon compte, l'établissement (administrateurs), l'appareil.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = AppLayout.of(context);
+    return SettingsBuilder(
+      builder: (context, data) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MainTopBar(
+            title: 'Paramètres',
+            subtitle: '',
+            search: false,
+            serviceSelector: false,
+            account: false,
+            leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
+          ),
+          Expanded(
+            child: switch (layout) {
+              AppLayout.phone => ListView(
+                children: [SettingList(groups: data.groups)],
+              ),
+              AppLayout.tablet => SplitPanes(
+                children: [
+                  Pane(
+                    width: AppDimens.settingsListWidth,
+                    divider: PaneDivider.right,
+                    child: ListView(
+                      children: [
+                        SettingList(
+                          groups: data.tabletGroups,
+                          selected: SettingTopic.priorities,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Pane(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: ListView(
+                            children: [AlarmLevels(data: data, compact: true)],
+                          ),
+                        ),
+                        FormFooter(
+                          divider: false,
+                          children: [
+                            AppButton(label: 'Enregistrer', onPressed: () {}),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              AppLayout.desktop => _DesktopSettings(data: data),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DesktopSettings extends StatelessWidget {
+  const _DesktopSettings({required this.data});
+
+  final SettingsData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.text;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SubNav(
+          groups: topicNavGroups(data.desktopGroups),
+          selectedId: SettingTopic.roles.name,
+          onSelected: (d) {
+            final route = topicRoute(SettingTopic.values.byName(d.id));
+            if (route != null) context.push(route);
+          },
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(AppDimens.space24),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Rôles et permissions', style: t.headlineSmall),
+                  ),
+                  AppButton(
+                    label: 'Ajouter un rôle',
+                    icon: AppIcons.add,
+                    style: AppButtonStyle.secondary,
+                    onPressed: () {},
+                  ),
+                  const SizedBox(width: AppDimens.space10),
+                  AppButton(label: 'Enregistrer', onPressed: () {}),
+                ],
+              ),
+              const SizedBox(height: AppDimens.space6),
+              Text(
+                'Les rôles de ${data.establishment}. Cochez ce que chaque '
+                'rôle peut faire.',
+                style: t.subtitle,
+              ),
+              const SizedBox(height: AppDimens.space16),
+              RolesMatrix(data: data),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

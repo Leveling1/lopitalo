@@ -45,6 +45,9 @@ abstract final class AppMotion {
   /// Échelle d'un élément appuyé.
   static const double pressedScale = 0.98;
 
+  /// Vitesse minimale (px/s) d'un geste horizontal pour changer de page.
+  static const double swipeVelocity = 200;
+
   /// Distance parcourue par un élément qui apparaît (px logiques).
   static const double revealOffset = AppDimens.space12;
 

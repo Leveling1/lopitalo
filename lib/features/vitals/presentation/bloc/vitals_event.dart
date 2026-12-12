@@ -1,6 +1,13 @@
 part of 'vitals_bloc.dart';
 
-abstract class VitalsEvent {}
+sealed class VitalsEvent extends Equatable {
+  const VitalsEvent();
 
-// Add your events here
-class ExampleVitalsEvent extends VitalsEvent {}
+  @override
+  List<Object?> get props => [];
+}
+
+/// Demande les données (à l'ouverture, ou pour réessayer).
+final class VitalsRequested extends VitalsEvent {
+  const VitalsRequested();
+}

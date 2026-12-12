@@ -1,5 +1,21 @@
+import 'package:dartz/dartz.dart';
+import 'package:lopitalo/core/errors/failure.dart';
+import 'package:lopitalo/features/sync/data/data_sources/local_datasource/sync_local_datasource.dart';
+import 'package:lopitalo/features/sync/domain/entities/sync_data.dart';
 import 'package:lopitalo/features/sync/domain/repositories/sync_repository.dart';
 
+/// Lit et écrit dans la base locale ; la synchronisation se fait à part.
 class SyncRepositoryImpl implements SyncRepository {
-  // Add your repository implementation here
+  SyncRepositoryImpl(this._local);
+
+  final SyncLocalDataSource _local;
+
+  @override
+  Future<Either<Failure, SyncData>> getSyncData() async {
+    try {
+      return Right(await _local.readSyncData());
+    } catch (_) {
+      return Left(CasheFailure());
+    }
+  }
 }

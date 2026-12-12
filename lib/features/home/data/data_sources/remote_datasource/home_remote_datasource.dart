@@ -1,7 +1,5 @@
-abstract class HomeRemoteDataSource {
-  // Add your remote data source interface here
-}
+/// Source distante de la feature « Accueil » : ne sert qu'à la
+/// synchronisation. Supabase n'est importé qu'ici.
+abstract class HomeRemoteDataSource {}
 
-class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
-  // Add your remote data source implementation here
-}
+class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {}

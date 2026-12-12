@@ -96,7 +96,7 @@ class AppSideNav extends StatelessWidget {
                     for (final item in g.items)
                       Padding(
                         padding: const EdgeInsets.only(top: AppDimens.space2),
-                        child: _SideNavItem(
+                        child: SideNavItem(
                           item: item,
                           active: item.id == selectedId,
                           onTap: () => onSelected(item),
@@ -114,16 +114,23 @@ class AppSideNav extends StatelessWidget {
   }
 }
 
-class _SideNavItem extends StatelessWidget {
-  const _SideNavItem({
+/// Entrée d'un menu latéral : icône, libellé, pastille ; fond bleu clair
+/// quand elle est choisie.
+class SideNavItem extends StatelessWidget {
+  const SideNavItem({
+    super.key,
     required this.item,
     required this.active,
     required this.onTap,
+    this.outlineInactive = true,
   });
 
   final NavDestination item;
   final bool active;
   final VoidCallback onTap;
+
+  /// Icône en contour quand l'entrée n'est pas choisie (navigation).
+  final bool outlineInactive;
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +152,11 @@ class _SideNavItem extends StatelessWidget {
         ),
         child: Row(
           children: [
-            AppIcon(item.icon, outline: !active, color: p.ink),
+            AppIcon(
+              item.icon,
+              outline: outlineInactive && !active,
+              color: p.ink,
+            ),
             const SizedBox(width: AppDimens.space12),
             Expanded(
               child: Text(

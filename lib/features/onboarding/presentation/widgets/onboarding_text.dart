@@ -2,7 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:lopitalo/core/widgets/data/page_dots.dart';
 import 'package:lopitalo/features/onboarding/domain/entities/onboarding_content.dart';
 
-/// Points de page, titre et texte d'une page de l'onboarding, centrés.
+/// Points de page (facultatifs), titre et texte d'une page de l'onboarding,
+/// centrés.
 class OnboardingText extends StatelessWidget {
   const OnboardingText({
     super.key,
@@ -14,6 +15,7 @@ class OnboardingText extends StatelessWidget {
     required this.titleGap,
     required this.bodyGap,
     required this.maxWidth,
+    this.showDots = true,
   });
 
   final OnboardingPage page;
@@ -25,13 +27,18 @@ class OnboardingText extends StatelessWidget {
   final double bodyGap;
   final double maxWidth;
 
+  /// Faux quand les points sont affichés à part (téléphone, tablette).
+  final bool showDots;
+
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PageDots(count: count, index: index),
-        SizedBox(height: titleGap),
+        if (showDots) ...[
+          PageDots(count: count, index: index),
+          SizedBox(height: titleGap),
+        ],
         Text(page.title, style: titleStyle, textAlign: TextAlign.center),
         SizedBox(height: bodyGap),
         ConstrainedBox(

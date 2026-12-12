@@ -1,7 +1,26 @@
 part of 'handover_bloc.dart';
 
-abstract class HandoverState {}
+class HandoverState extends Equatable {
+  const HandoverState({
+    this.status = LoadStatus.initial,
+    this.data,
+    this.failure,
+  });
 
-class HandoverInitial extends HandoverState {}
+  final LoadStatus status;
+  final HandoverData? data;
+  final Failure? failure;
 
-// Add your states here
+  HandoverState copyWith({
+    LoadStatus? status,
+    HandoverData? data,
+    Failure? failure,
+  }) => HandoverState(
+    status: status ?? this.status,
+    data: data ?? this.data,
+    failure: failure ?? this.failure,
+  );
+
+  @override
+  List<Object?> get props => [status, data, failure];
+}
