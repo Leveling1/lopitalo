@@ -14,11 +14,12 @@ class _FakeRepository implements OnboardingRepository {
   final Either<Failure, OnboardingContent> result;
 
   @override
-  Future<Either<Failure, OnboardingContent>> getOnboardingContent() async => result;
+  Future<Either<Failure, OnboardingContent>> getOnboardingContent() async =>
+      result;
 }
 
 OnboardingBloc _bloc(Either<Failure, OnboardingContent> result) =>
-    OnboardingBloc(getOnboardingContent: GetOnboardingContent(_FakeRepository(result)));
+    OnboardingBloc(GetOnboardingContent(_FakeRepository(result)));
 
 void main() {
   test("commence à l'état initial", () {
@@ -34,7 +35,10 @@ void main() {
       bloc.stream,
       emitsInOrder([
         const OnboardingState(status: LoadStatus.loading),
-        const OnboardingState(status: LoadStatus.success, data: OnboardingFixtures.data),
+        const OnboardingState(
+          status: LoadStatus.success,
+          data: OnboardingFixtures.data,
+        ),
       ]),
     );
     await bloc.close();
