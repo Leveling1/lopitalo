@@ -112,29 +112,36 @@ abstract final class GeneralHospitalTemplate {
 /// Catalogues cliniques de départ, créés avec l'établissement.
 abstract final class ClinicalDefaults {
   /// (code, nom, abrégé, unité, type, décimales, normale basse, haute).
-  static const vitals = <(String, String, String, String?, String, int, double?, double?)>[
-    ('bp', 'Tension artérielle', 'TA', 'mmHg', 'pair', 0, 90, 140),
-    ('pulse', 'Pouls', 'Pouls', 'bpm', 'number', 0, 60, 100),
-    ('resp', 'Fréquence respiratoire', 'FR', '/min', 'number', 0, 12, 20),
-    ('temp', 'Température', 'T°', '°C', 'number', 1, 36, 37.5),
-    ('spo2', 'Saturation', 'SpO₂', '%', 'number', 0, 95, 100),
-    ('glucose', 'Glycémie', 'Glyc.', 'mg/dL', 'number', 0, 70, 140),
-    ('pain', 'Douleur', 'EVA', '/10', 'scale', 0, 0, 3),
-    ('weight', 'Poids', 'Poids', 'kg', 'number', 1, null, null),
-  ];
+  static const vitals =
+      <(String, String, String, String?, String, int, double?, double?)>[
+        ('bp', 'Tension artérielle', 'TA', 'mmHg', 'pair', 0, 90, 140),
+        ('pulse', 'Pouls', 'Pouls', 'bpm', 'number', 0, 60, 100),
+        ('resp', 'Fréquence respiratoire', 'FR', '/min', 'number', 0, 12, 20),
+        ('temp', 'Température', 'T°', '°C', 'number', 1, 36, 37.5),
+        ('spo2', 'Saturation', 'SpO₂', '%', 'number', 0, 95, 100),
+        ('glucose', 'Glycémie', 'Glyc.', 'mg/dL', 'number', 0, 70, 140),
+        ('pain', 'Douleur', 'EVA', '/10', 'scale', 0, 0, 3),
+        ('weight', 'Poids', 'Poids', 'kg', 'number', 1, null, null),
+      ];
 
   /// (nom, code, type de résultat, paramètres : (nom, unité, basse, haute)).
-  static const exams = <(String, String, String, List<(String, String?, double?, double?)>)>[
-    ('Numération formule sanguine', 'NFS', 'panel', [
-      ('Hémoglobine', 'g/dL', 12, 17),
-      ('Globules blancs', '/mm³', 4000, 10000),
-      ('Plaquettes', '/mm³', 150000, 400000),
-    ]),
-    ('Glycémie', 'GLY', 'numeric', [('Glycémie', 'mg/dL', 70, 140)]),
-    ('Goutte épaisse', 'GE', 'choice', [('Résultat', null, null, null)]),
-    ('Créatinine', 'CREA', 'numeric', [('Créatinine', 'mg/dL', 0.6, 1.2)]),
-    ('Groupe sanguin', 'GS', 'choice', [('Groupe', null, null, null)]),
-  ];
+  static const exams =
+      <(String, String, String, List<(String, String?, double?, double?)>)>[
+        (
+          'Numération formule sanguine',
+          'NFS',
+          'panel',
+          [
+            ('Hémoglobine', 'g/dL', 12, 17),
+            ('Globules blancs', '/mm³', 4000, 10000),
+            ('Plaquettes', '/mm³', 150000, 400000),
+          ],
+        ),
+        ('Glycémie', 'GLY', 'numeric', [('Glycémie', 'mg/dL', 70, 140)]),
+        ('Goutte épaisse', 'GE', 'choice', [('Résultat', null, null, null)]),
+        ('Créatinine', 'CREA', 'numeric', [('Créatinine', 'mg/dL', 0.6, 1.2)]),
+        ('Groupe sanguin', 'GS', 'choice', [('Groupe', null, null, null)]),
+      ];
 
   /// (libellé, état de base).
   static const admissionStatuses = <(String, String)>[

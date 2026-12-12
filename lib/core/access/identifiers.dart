@@ -2,14 +2,44 @@
 
 abstract final class Identifiers {
   static const _accents = {
-    'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ç': 'c', 'é': 'e', 'è': 'e',
-    'ê': 'e', 'ë': 'e', 'î': 'i', 'ï': 'i', 'í': 'i', 'ô': 'o', 'ö': 'o',
-    'ó': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ú': 'u', 'ÿ': 'y', 'ñ': 'n',
-    'œ': 'oe', 'æ': 'ae',
+    'à': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'á': 'a',
+    'ç': 'c',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'î': 'i',
+    'ï': 'i',
+    'í': 'i',
+    'ô': 'o',
+    'ö': 'o',
+    'ó': 'o',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ú': 'u',
+    'ÿ': 'y',
+    'ñ': 'n',
+    'œ': 'oe',
+    'æ': 'ae',
   };
 
   static const _smallWords = {
-    'de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et', 'en', 'au', 'aux',
+    'de',
+    'du',
+    'des',
+    'la',
+    'le',
+    'les',
+    'l',
+    'd',
+    'et',
+    'en',
+    'au',
+    'aux',
   };
 
   /// Texte en minuscules, sans accents ni ponctuation.

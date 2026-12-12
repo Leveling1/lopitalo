@@ -37,7 +37,11 @@ abstract final class Permissions {
     PermissionDef(labRead, 'lab', 'Voir les examens'),
     PermissionDef(labRequest, 'lab', 'Demander un examen'),
     PermissionDef(labResultWrite, 'lab', 'Saisir un résultat'),
-    PermissionDef(alarmsManage, 'alerts', 'Régler les alarmes, la sortie prévue'),
+    PermissionDef(
+      alarmsManage,
+      'alerts',
+      'Régler les alarmes, la sortie prévue',
+    ),
     PermissionDef(auditRead, 'audit', "Voir l'historique des modifications"),
     PermissionDef(auditAccessRead, 'audit', 'Voir qui a ouvert un dossier'),
     PermissionDef(usersManage, 'access', 'Gérer le personnel'),

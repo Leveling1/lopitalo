@@ -17,10 +17,7 @@ abstract final class PasswordPolicy {
       'Au moins $minLength caractères',
       met: password.length >= minLength,
     ),
-    PasswordCheck(
-      'Au moins un chiffre',
-      met: password.contains(RegExp(r'\d')),
-    ),
+    PasswordCheck('Au moins un chiffre', met: password.contains(RegExp(r'\d'))),
     PasswordCheck(
       "Différent de l'identifiant",
       met:

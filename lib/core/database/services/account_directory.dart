@@ -31,16 +31,17 @@ class AccountDirectory {
 
   /// Rôles actifs du compte.
   Future<List<RoleRow>> rolesOf(String accountId) {
-    final query = _db.select(_db.roles).join([
-      innerJoin(
-        _db.accountRoles,
-        _db.accountRoles.roleId.equalsExp(_db.roles.id) &
-            _db.accountRoles.deletedAt.isNull(),
-      ),
-    ])..where(
-        _db.accountRoles.accountId.equals(accountId) &
-            _db.roles.deletedAt.isNull(),
-      );
+    final query =
+        _db.select(_db.roles).join([
+          innerJoin(
+            _db.accountRoles,
+            _db.accountRoles.roleId.equalsExp(_db.roles.id) &
+                _db.accountRoles.deletedAt.isNull(),
+          ),
+        ])..where(
+          _db.accountRoles.accountId.equals(accountId) &
+              _db.roles.deletedAt.isNull(),
+        );
     return query.map((r) => r.readTable(_db.roles)).get();
   }
 
@@ -58,10 +59,11 @@ class AccountDirectory {
                   .get())
               .map((p) => p.permissionCode)
               .toSet();
-    final units = await (_db.select(_db.accountUnits)..where(
-          (u) => u.accountId.equals(accountId) & u.deletedAt.isNull(),
-        ))
-        .get();
+    final units =
+        await (_db.select(_db.accountUnits)..where(
+              (u) => u.accountId.equals(accountId) & u.deletedAt.isNull(),
+            ))
+            .get();
     return CurrentAccount(
       accountId: account.id,
       establishmentId: account.establishmentId,

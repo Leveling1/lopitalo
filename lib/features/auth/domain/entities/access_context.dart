@@ -1,20 +1,18 @@
 import 'package:equatable/equatable.dart';
 import 'package:lopitalo/core/session/session.dart';
 
-/// Établissement auquel le téléphone est rattaché.
+/// Établissement auquel cet appareil est rattaché.
 class EstablishmentRef extends Equatable {
   const EstablishmentRef({required this.name, required this.place});
 
   final String name;
-
-  /// Ville et pays (« Kinshasa · RDC »).
   final String place;
 
   @override
   List<Object?> get props => [name, place];
 }
 
-/// Compte créé par un administrateur, retrouvé avec un code d'invitation.
+/// Compte retrouvé avec un identifiant et un code d'activation.
 class InvitedAccount extends Equatable {
   const InvitedAccount({
     required this.initials,
@@ -30,8 +28,6 @@ class InvitedAccount extends Equatable {
   final String roleLabel;
   final String serviceName;
   final String identifier;
-
-  /// Caractères déjà saisis du code (6 au total).
   final String inviteCode;
 
   @override
@@ -45,7 +41,6 @@ class InvitedAccount extends Equatable {
   ];
 }
 
-/// Règle du mot de passe, cochée quand elle est respectée.
 class PasswordRule extends Equatable {
   const PasswordRule(this.label, {required this.met});
 
@@ -56,36 +51,51 @@ class PasswordRule extends Equatable {
   List<Object?> get props => [label, met];
 }
 
-/// Données des écrans d'accès : établissement, compte invité, dernier
-/// utilisateur du téléphone.
+/// Ce que les écrans d'accès affichent.
 class AccessContext extends Equatable {
   const AccessContext({
     required this.establishment,
-    required this.invitedAccount,
-    required this.passwordRules,
     required this.lastUser,
-    required this.phoneIdentifier,
-    required this.desktopIdentifier,
+    required this.lastIdentifier,
+    required this.passwordRules,
+    this.invitedAccount,
   });
 
-  final EstablishmentRef establishment;
-  final InvitedAccount invitedAccount;
+  /// `null` : cet appareil n'est rattaché à aucun établissement.
+  final EstablishmentRef? establishment;
+
+  /// Dernière personne connectée sur cet appareil (déverrouillage rapide).
+  final Session? lastUser;
+
+  /// Identifiant pré-rempli à la connexion (vide s'il n'y en a pas).
+  final String lastIdentifier;
   final List<PasswordRule> passwordRules;
 
-  /// Personne qui déverrouille avec son code PIN.
-  final Session lastUser;
+  /// Compte en cours d'activation, une fois le code vérifié.
+  final InvitedAccount? invitedAccount;
 
-  /// Identifiant pré-rempli à la connexion (téléphone, ordinateur).
-  final String phoneIdentifier;
-  final String desktopIdentifier;
+  AccessContext withInvite(InvitedAccount? account) => AccessContext(
+    establishment: establishment,
+    lastUser: lastUser,
+    lastIdentifier: lastIdentifier,
+    passwordRules: passwordRules,
+    invitedAccount: account,
+  );
+
+  AccessContext withRules(List<PasswordRule> rules) => AccessContext(
+    establishment: establishment,
+    lastUser: lastUser,
+    lastIdentifier: lastIdentifier,
+    passwordRules: rules,
+    invitedAccount: invitedAccount,
+  );
 
   @override
   List<Object?> get props => [
     establishment,
-    invitedAccount,
-    passwordRules,
     lastUser,
-    phoneIdentifier,
-    desktopIdentifier,
+    lastIdentifier,
+    passwordRules,
+    invitedAccount,
   ];
 }

@@ -55,6 +55,8 @@ abstract final class WizardRights {
       for (var i = 0; i < all.length; i++)
         if (i != index && granted(permissions, i)) ...all[i].permissions,
     };
-    return permissions.where((p) => !codes.contains(p) || kept.contains(p)).toSet();
+    return permissions
+        .where((p) => !codes.contains(p) || kept.contains(p))
+        .toSet();
   }
 }
