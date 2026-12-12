@@ -103,6 +103,15 @@ class AppDimens {
   static const double inputHeightResult = 56;
   static const double inputPaddingH = space16;
   static const double textAreaMinHeight = 96;
+
+  /// Champ téléphone : drapeau du pays et trait qui le sépare du numéro.
+  static const double phoneFlag = 22;
+  static const double phoneDividerHeight = 24;
+
+  /// Feuille « Pays » : drapeau d'une ligne et hauteur de la liste
+  /// (part de la hauteur de l'écran).
+  static const double countryFlag = 28;
+  static const double countryListHeightRatio = 0.5;
   static const double otpCellWidth = 44;
   static const double otpCellHeight = 56;
   static const double codeCellWidth = 36;

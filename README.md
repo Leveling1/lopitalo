@@ -1,6 +1,6 @@
 # Lopitalo
 
-Application mobile pour suivre les **patients hospitalisés**. Elle est conçue pour les hôpitaux où le réseau est rare ou absent.
+Application mobile et web pour **suivre les patients** d'un établissement de santé, **qu'ils soient hospitalisés ou non**. Chaque patient a un dossier qui garde l'historique de sa santé. Elle est conçue pour les établissements où le réseau est rare ou absent.
 
 Elle s'adresse au **personnel de l'établissement** : médecins, médecins internes, infirmiers, laborantins, superviseurs et direction. Les patients n'utilisent pas l'application.
 
@@ -11,8 +11,9 @@ Elle s'adresse au **personnel de l'établissement** : médecins, médecins inter
 ## Fonctionnalités
 
 - **Plan des lits** : occupation par salle, priorité de chaque patient, médecin responsable, date de sortie prévue, indicateurs du service
-- **Dossier d'hospitalisation** : admission, diagnostic, conduite à tenir, surveillance, transmissions, sortie et archives
-- **Signes vitaux et glycémie** : saisie des relevés et **courbes** sur tout le séjour
+- **Dossier patient** : identité, antécédents, maladies diagnostiquées et historique de santé, que le patient soit hospitalisé ou non
+- **Hospitalisation** : admission, diagnostic, conduite à tenir, surveillance, transmissions, sortie et archives
+- **Signes vitaux et glycémie** : saisie des relevés et **courbes** sur tout le suivi du patient
 - **Laboratoire** : demande d'examens, examens urgents, saisie des résultats par les laborantins
 - **Alarmes** :
   - patient prioritaire non vu (délai choisi pour chaque patient) ;
@@ -32,7 +33,7 @@ Elle s'adresse au **personnel de l'établissement** : médecins, médecins inter
 
 | Rôle | Outil |
 |---|---|
-| Application | Flutter (Android, iOS) |
+| Application | Flutter (Android, iOS, web) |
 | Architecture | Feature-first, Clean Architecture, générée avec [`clean_structure`](https://pub.dev/packages/clean_structure) |
 | State management | [`flutter_bloc`](https://pub.dev/packages/flutter_bloc) |
 | Injection de dépendances | [`get_it`](https://pub.dev/packages/get_it) |
@@ -113,6 +114,7 @@ Ensuite :
 | [docs/analyse-initiale.md](docs/analyse-initiale.md) | Contexte du projet, besoins exprimés, analyse du POC |
 | [docs/analyse-technique.md](docs/analyse-technique.md) | Décisions, rôles, synchronisation hors ligne, architecture |
 | [docs/architecture-modulaire.md](docs/architecture-modulaire.md) | Pistes pour rendre l'application paramétrable par établissement |
+| [docs/modele-de-donnees.md](docs/modele-de-donnees.md) | Toutes les tables, la séparation des établissements, les comptes et le n° de dossier provisoire |
 
 ## Licence
 

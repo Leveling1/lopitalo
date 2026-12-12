@@ -72,7 +72,8 @@ class LopitaloNameLayout {
   static const String middle = 'opital';
 
   // Proportions, en fraction de la taille de police
-  // (mesurées sur assets/fonts/AtkinsonHyperlegibleNext-ExtraBold.ttf).
+  // (mesurées sur Atkinson Hyperlegible Next 800, aujourd'hui
+  // assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf à wght 800).
   /// Le L du logo est aussi haut que le « l » de la police.
   static const double lHeightEm = 0.708;
   static const double gapAfterLEm = 0.05;

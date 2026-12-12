@@ -8,6 +8,7 @@ import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
+import 'package:lopitalo/core/widgets/forms/app_phone_input.dart';
 import 'package:lopitalo/core/widgets/forms/priority_option.dart';
 import 'package:lopitalo/core/widgets/forms/segmented_control.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
@@ -109,10 +110,7 @@ class AdmissionIdentity extends StatelessWidget {
       ),
       const AppField(
         label: "Téléphone d'un proche",
-        child: AppInput(
-          placeholder: 'Facultatif',
-          keyboardType: TextInputType.phone,
-        ),
+        child: AppPhoneInput(placeholder: 'Facultatif'),
       ),
     ],
   );

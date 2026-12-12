@@ -5,6 +5,7 @@ import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
+import 'package:lopitalo/core/widgets/forms/app_phone_input.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
@@ -62,11 +63,7 @@ class _UserNewScreenState extends State<UserNewScreen> {
                     AppField(
                       label: 'Téléphone',
                       hint: "Pour envoyer l'invitation",
-                      child: AppInput(
-                        initialValue: data.newPhone,
-                        mono: true,
-                        keyboardType: TextInputType.phone,
-                      ),
+                      child: AppPhoneInput(initialValue: data.newPhone),
                     ),
                     AppField(
                       label: 'Rôle',
