@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../animations/app_motion.dart';
+import '../../themes/app_diemens.dart';
+import '../../themes/app_theme.dart';
+import '../icons/app_icon.dart';
+
+/// Apparence d'un champ de saisie.
+enum AppInputLook {
+  /// Saisie normale ; contour bleu lien quand on écrit.
+  normal,
+
+  /// Valeur hors norme : contour rouge.
+  error,
+
+  /// Valeur fixe, non modifiable : fond bleu très clair, sans contour.
+  readOnly,
+}
+
+/// Taille du texte d'un champ.
+enum AppInputSize {
+  /// Texte courant (17).
+  regular,
+
+  /// Constante vitale (gros chiffres de 24).
+  vital,
+
+  /// Résultat de laboratoire (chiffres de 22).
+  result,
+}
+
+/// Champ de saisie aux coins squircle : texte, chiffres, mot de passe.
+class AppInput extends StatefulWidget {
+  const AppInput({
+    super.key,
+    this.initialValue,
+    this.placeholder,
+    this.look = AppInputLook.normal,
+    this.size = AppInputSize.regular,
+    this.mono = false,
+    this.obscure = false,
+    this.leadingIcon,
+    this.trailingIcon,
+    this.unit,
+    this.keyboardType,
+    this.multiline = false,
+    this.onTap,
+    this.onChanged,
+    this.semanticLabel,
+  });
+
+  final String? initialValue;
+
+  /// Texte gris affiché quand le champ est vide.
+  final String? placeholder;
+  final AppInputLook look;
+  final AppInputSize size;
+
+  /// Chiffres à chasse fixe (identifiant, n° de dossier, téléphone).
+  final bool obscure;
+  final bool mono;
+  final AppIcons? leadingIcon;
+
+  /// Icône à droite (chevron d'une liste de choix).
+  final AppIcons? trailingIcon;
+
+  /// Unité affichée à droite (°C, /min, g/dl…).
+  final String? unit;
+  final TextInputType? keyboardType;
+  final bool multiline;
+
+  /// Champ de choix : ouvre une liste au lieu du clavier.
+  final VoidCallback? onTap;
+  final ValueChanged<String>? onChanged;
+  final String? semanticLabel;
+
+  @override
+  State<AppInput> createState() => _AppInputState();
+}
+
+class _AppInputState extends State<AppInput> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
+  );
+  final FocusNode _focus = FocusNode();
+  bool _hidden = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final t = context.text;
+    final focused = _focus.hasFocus;
+    final (border, width) = switch (widget.look) {
+      AppInputLook.error => (p.urgent, AppDimens.borderStrong),
+      AppInputLook.readOnly => (null, AppDimens.border),
+      AppInputLook.normal =>
+        focused ? (p.link, AppDimens.borderFocus) : (p.line, AppDimens.border),
+    };
+    final style = switch (widget.size) {
+      AppInputSize.regular => widget.mono ? t.mono : t.input,
+      AppInputSize.vital => t.vitalInput,
+      AppInputSize.result => t.resultInput,
+    };
+    final minHeight = switch (widget.size) {
+      AppInputSize.regular =>
+        widget.multiline ? AppDimens.textAreaMinHeight : AppDimens.inputHeight,
+      AppInputSize.vital => AppDimens.inputHeightLarge,
+      AppInputSize.result => AppDimens.inputHeightResult,
+    };
+    final readOnly =
+        widget.look == AppInputLook.readOnly || widget.onTap != null;
+    return AnimatedContainer(
+      duration: AppMotion.standard,
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppDimens.inputPaddingH,
+        vertical: widget.multiline ? AppDimens.space14 : AppDimens.space0,
+      ),
+      decoration: AppShapes.box(
+        color: widget.look == AppInputLook.readOnly ? p.surfaceTint : p.surface,
+        borderColor: border,
+        borderWidth: width,
+      ),
+      child: Row(
+        crossAxisAlignment: widget.multiline
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
+          if (widget.leadingIcon != null) ...[
+            AppIcon(widget.leadingIcon!, color: p.ink),
+            const SizedBox(width: AppDimens.space8),
+          ],
+          Expanded(
+            child: TextField(
+              controller: _controller,
+              focusNode: _focus,
+              readOnly: readOnly,
+              onTap: widget.onTap,
+              onChanged: widget.onChanged,
+              obscureText: widget.obscure && _hidden,
+              obscuringCharacter: '•',
+              keyboardType: widget.keyboardType,
+              maxLines: widget.multiline ? null : 1,
+              style: style,
+              cursorColor: p.link,
+              inputFormatters: widget.multiline
+                  ? null
+                  : [FilteringTextInputFormatter.singleLineFormatter],
+              decoration: InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                hintText: widget.placeholder,
+                hintStyle: t.input.copyWith(color: p.inkSecondary),
+                semanticCounterText: widget.semanticLabel,
+              ),
+            ),
+          ),
+          if (widget.unit != null) ...[
+            const SizedBox(width: AppDimens.space8),
+            Text(widget.unit!, style: t.subtitle),
+          ],
+          if (widget.obscure)
+            GestureDetector(
+              onTap: () => setState(() => _hidden = !_hidden),
+              child: Padding(
+                padding: const EdgeInsets.only(left: AppDimens.space8),
+                child: AppIcon(
+                  AppIcons.eye,
+                  color: p.ink,
+                  semanticLabel: 'Afficher le mot de passe',
+                ),
+              ),
+            ),
+          if (widget.trailingIcon != null) ...[
+            const SizedBox(width: AppDimens.space8),
+            AppIcon(widget.trailingIcon!, color: p.inkSecondary),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -1,28 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
+import 'app_diemens.dart';
 import 'app_fonts.dart';
+import 'app_text_styles.dart';
 
-/// Thème Material de Lopitalo. Les valeurs viennent de DESIGN.md.
+export 'app_text_styles.dart';
+
+/// Thème de Lopitalo (clair uniquement pour l'instant).
+///
+/// Règles (AGENTS.md) :
+/// - un écran ou un widget ne lit jamais `AppColors` : il passe par
+///   `context.palette` (couleurs) et `context.text` (styles de texte) ;
+/// - les dimensions viennent de `AppDimens` ;
+/// - tous les coins arrondis sont des squircles ([AppShapes]).
 class AppTheme {
   AppTheme._();
 
-  static const double radiusSm = 8;
-  static const double radiusMd = 12;
-  static const double radiusLg = 16;
+  static const double radiusSm = AppDimens.radiusSm;
+  static const double radiusMd = AppDimens.radiusMd;
+  static const double radiusLg = AppDimens.radiusLg;
 
   /// Hauteur minimale d'une cible tactile (boutons, champs).
-  static const double minTouchTarget = 48;
+  static const double minTouchTarget = AppDimens.minTouchTarget;
 
   static ThemeData get light {
     const colorScheme = ColorScheme(
       brightness: Brightness.light,
       primary: AppColors.sky,
-      onPrimary: AppColors.navy,
+      onPrimary: AppColors.white,
       primaryContainer: AppColors.skyLight,
       onPrimaryContainer: AppColors.navy,
       secondary: AppColors.orange,
-      onSecondary: AppColors.navy,
+      onSecondary: AppColors.white,
       secondaryContainer: AppColors.orangeLight,
       onSecondaryContainer: AppColors.navy,
       tertiary: AppColors.link,
@@ -44,38 +55,52 @@ class AppTheme {
       inverseSurface: AppColors.navy,
       onInverseSurface: AppColors.white,
       inversePrimary: AppColors.sky,
+      scrim: AppColors.scrim,
+      shadow: AppColors.shadow,
     );
 
     final textTheme = AppFonts.textTheme();
-    final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(radiusMd),
+    final buttonShape = AppShapes.squircle(AppDimens.radiusMd);
+    const buttonSize = Size(AppDimens.buttonMinWidth, AppDimens.buttonHeight);
+    const buttonPadding = EdgeInsets.symmetric(
+      horizontal: AppDimens.buttonPaddingH,
     );
-    const buttonSize = Size(64, minTouchTarget);
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.white,
+      canvasColor: AppColors.white,
       fontFamily: AppFonts.family,
       textTheme: textTheme,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: AppColors.skyLight,
+      hoverColor: AppColors.skyLight,
+      extensions: const [AppPalette.light, AppTextStyles.standard],
+      // Barres du haut blanches, comme le fond de l'application.
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.sky,
+        backgroundColor: AppColors.white,
+        surfaceTintColor: AppColors.white,
         foregroundColor: AppColors.navy,
-        elevation: 0,
-        scrolledUnderElevation: 0,
+        elevation: AppDimens.space0,
+        scrolledUnderElevation: AppDimens.space0,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge,
+        toolbarHeight: AppDimens.appBarHeight,
+        titleTextStyle: AppTextStyles.standard.appBarTitle,
+        systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
+          statusBarColor: AppColors.white.withValues(alpha: 0),
+        ),
       ),
-      // Action principale : orange, texte marine.
+      // Action principale : orange, texte blanc.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.orange,
-          foregroundColor: AppColors.navy,
+          foregroundColor: AppColors.white,
           minimumSize: buttonSize,
+          padding: buttonPadding,
           shape: buttonShape,
-          textStyle: textTheme.labelLarge?.copyWith(
-            fontWeight: AppFonts.extraBold,
-          ),
+          elevation: AppDimens.space0,
+          textStyle: AppTextStyles.standard.button,
         ),
       ),
       // Action secondaire : contour marine.
@@ -83,70 +108,66 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.navy,
           minimumSize: buttonSize,
+          padding: buttonPadding,
           shape: buttonShape,
-          side: const BorderSide(color: AppColors.navy, width: 2),
-          textStyle: textTheme.labelLarge,
+          side: const BorderSide(
+            color: AppColors.navy,
+            width: AppDimens.borderStrong,
+          ),
+          textStyle: AppTextStyles.standard.button,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.link,
-          minimumSize: buttonSize,
-          textStyle: textTheme.labelLarge,
+          minimumSize: const Size(
+            AppDimens.minTouchTarget,
+            AppDimens.minTouchTarget,
+          ),
+          textStyle: AppTextStyles.standard.link,
+          shape: buttonShape,
         ),
       ),
       cardTheme: CardThemeData(
         color: AppColors.skyLight,
-        elevation: 0,
+        elevation: AppDimens.space0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusMd),
-        ),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: AppColors.skyLight,
-        labelStyle: textTheme.labelMedium,
-        side: BorderSide.none,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusSm),
-        ),
+        shape: AppShapes.squircle(AppDimens.radiusMd),
       ),
       badgeTheme: BadgeThemeData(
         backgroundColor: AppColors.orange,
-        textColor: AppColors.navy,
-        textStyle: textTheme.labelSmall,
+        textColor: AppColors.white,
+        textStyle: AppTextStyles.standard.badge,
       ),
       inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.white,
-        labelStyle: textTheme.bodyMedium?.copyWith(
+        isDense: true,
+        border: InputBorder.none,
+        hintStyle: AppTextStyles.standard.input.copyWith(
           color: AppColors.textSecondary,
         ),
-        hintStyle: textTheme.bodyMedium?.copyWith(
-          color: AppColors.textSecondary,
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-        border: _inputBorder(AppColors.border, 1.5),
-        enabledBorder: _inputBorder(AppColors.border, 1.5),
-        focusedBorder: _inputBorder(AppColors.link, 2),
-        errorBorder: _inputBorder(AppColors.priorityUrgent, 1.5),
-        focusedErrorBorder: _inputBorder(AppColors.priorityUrgent, 2),
+        contentPadding: EdgeInsets.zero,
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.white,
-        indicatorColor: AppColors.orangeLight,
-        labelTextStyle: WidgetStatePropertyAll(textTheme.labelSmall),
-        iconTheme: const WidgetStatePropertyAll(
-          IconThemeData(color: AppColors.navy),
-        ),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: AppColors.link,
+        selectionColor: AppColors.skyLight,
+        selectionHandleColor: AppColors.link,
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.border,
-        thickness: 1,
-        space: 1,
+        thickness: AppDimens.borderThin,
+        space: AppDimens.borderThin,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.transparent,
+        elevation: AppDimens.space0,
+        modalBackgroundColor: Colors.transparent,
+        modalBarrierColor: AppColors.scrim,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: AppColors.white,
+        shape: AppShapes.squircle(AppDimens.radiusXl),
+        barrierColor: AppColors.scrim,
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.navy,
@@ -154,13 +175,151 @@ class AppTheme {
           color: AppColors.white,
         ),
         behavior: SnackBarBehavior.floating,
+        shape: AppShapes.squircle(AppDimens.radiusMd),
+      ),
+      scrollbarTheme: const ScrollbarThemeData(
+        thumbColor: WidgetStatePropertyAll(AppColors.dotInactive),
       ),
     );
   }
+}
 
-  static OutlineInputBorder _inputBorder(Color color, double width) =>
-      OutlineInputBorder(
-        borderRadius: BorderRadius.circular(radiusMd),
-        borderSide: BorderSide(color: color, width: width),
-      );
+/// Couleurs de l'application, lues depuis le thème : `context.palette`.
+@immutable
+class AppPalette extends ThemeExtension<AppPalette> {
+  const AppPalette._();
+
+  static const AppPalette light = AppPalette._();
+
+  // Marque et action
+  Color get brand => AppColors.sky;
+  Color get action => AppColors.orange;
+  Color get onAction => AppColors.white;
+  Color get badge => AppColors.orange;
+  Color get onBadge => AppColors.white;
+
+  // Texte
+  Color get ink => AppColors.navy;
+  Color get inkSecondary => AppColors.textSecondary;
+  Color get link => AppColors.link;
+  Color get onDark => AppColors.white;
+  Color get onDarkMuted => AppColors.textOnDarkMuted;
+
+  // Surfaces
+  Color get background => AppColors.white;
+  Color get surface => AppColors.white;
+  Color get surfaceTint => AppColors.skyLight;
+  Color get activeNavItem => AppColors.orangeLight;
+  Color get line => AppColors.border;
+  Color get lineSoft => AppColors.borderSoft;
+  Color get lineDashed => AppColors.borderDashed;
+  Color get dotInactive => AppColors.dotInactive;
+  Color get controlBorder => AppColors.controlBorder;
+  Color get navInactive => AppColors.navInactive;
+  Color get selected => AppColors.navy;
+  Color get onSelected => AppColors.white;
+  Color get scrim => AppColors.scrim;
+  Color get shadow => AppColors.shadow;
+  Color get camera => AppColors.camera;
+  Color get transparent => AppColors.white.withValues(alpha: 0);
+
+  // Graphiques et illustrations
+  Color get chartBand => AppColors.chartBand;
+  Color get chartLine => AppColors.navy;
+  Color get chartSecondary => AppColors.sky;
+  Color get timelineFuture => AppColors.timelineFuture;
+  Color get skeleton => AppColors.skeleton;
+  Color get miniRow => AppColors.miniRow;
+  Color get miniRowBar => AppColors.miniRowBar;
+  Color get miniRowFlash => AppColors.miniRowFlash;
+  Color get tapRipple => AppColors.sky.withValues(alpha: 0.45);
+
+  // Priorités et alarmes
+  Color get priorityStandard => AppColors.priorityStandard;
+  Color get onPriorityStandard => AppColors.white;
+  Color get priorityWatch => AppColors.priorityWatch;
+  Color get onPriorityWatch => AppColors.navy;
+  Color get priorityUrgent => AppColors.priorityUrgent;
+  Color get onPriorityUrgent => AppColors.white;
+  Color get urgent => AppColors.priorityUrgent;
+  Color get urgentTint => AppColors.urgentLight;
+  Color get watchTint => AppColors.watchLight;
+  Color get alarm => AppColors.navy;
+
+  // États
+  Color get statusActive => AppColors.statusActive;
+  Color get statusPending => AppColors.priorityWatch;
+  Color get statusInactive => AppColors.statusInactive;
+
+  @override
+  AppPalette copyWith() => this;
+
+  @override
+  AppPalette lerp(covariant ThemeExtension<AppPalette>? other, double t) =>
+      this;
+}
+
+/// Formes de Lopitalo : tous les coins arrondis sont des squircles.
+abstract final class AppShapes {
+  /// Bordure squircle, avec un contour facultatif dessiné à l'intérieur.
+  static RoundedSuperellipseBorder squircle(
+    double radius, {
+    BorderSide side = BorderSide.none,
+  }) => RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.all(Radius.circular(radius)),
+    side: side,
+  );
+
+  /// Squircle avec seulement certains coins arrondis.
+  static RoundedSuperellipseBorder squircleOnly(
+    BorderRadius radius, {
+    BorderSide side = BorderSide.none,
+  }) => RoundedSuperellipseBorder(borderRadius: radius, side: side);
+
+  /// Décoration squircle : fond, contour intérieur et ombres facultatifs.
+  static ShapeDecoration box({
+    required Color color,
+    double radius = AppDimens.radiusMd,
+    Color? borderColor,
+    double borderWidth = AppDimens.border,
+    List<BoxShadow>? shadows,
+  }) => ShapeDecoration(
+    color: color,
+    shadows: shadows,
+    shape: squircle(
+      radius,
+      side: borderColor == null
+          ? BorderSide.none
+          : BorderSide(color: borderColor, width: borderWidth),
+    ),
+  );
+
+  /// Ombre des cartes flottantes (illustrations, bandeaux).
+  static List<BoxShadow> floating(AppPalette palette) => [
+    BoxShadow(
+      color: palette.shadow,
+      blurRadius: AppDimens.space32,
+      offset: const Offset(AppDimens.space0, AppDimens.space14),
+    ),
+  ];
+
+  /// Ombre légère des cartes fantômes.
+  static List<BoxShadow> soft(AppPalette palette) => [
+    BoxShadow(
+      color: palette.shadow.withValues(alpha: 0.08),
+      blurRadius: AppDimens.space20,
+      offset: const Offset(AppDimens.space0, AppDimens.space8),
+    ),
+  ];
+}
+
+/// Accès au thème depuis un widget.
+extension AppThemeContext on BuildContext {
+  /// Couleurs de l'application.
+  AppPalette get palette =>
+      Theme.of(this).extension<AppPalette>() ?? AppPalette.light;
+
+  /// Styles de texte de l'application.
+  AppTextStyles get text =>
+      Theme.of(this).extension<AppTextStyles>() ?? AppTextStyles.standard;
 }
