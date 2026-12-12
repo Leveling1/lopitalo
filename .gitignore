@@ -43,3 +43,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Secrets : jamais dans le dépôt (voir docs/securite.md §13)
+.env
+.env.*
+*.pem
+*.key
+*.keystore
+*.jks
+key.properties

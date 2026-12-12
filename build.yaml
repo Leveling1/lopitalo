@@ -1,0 +1,12 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Dates en texte ISO-8601 : lisibles et identiques sur tous les
+          # appareils et sur le serveur.
+          store_date_time_values_as_text: true
+          named_parameters: true
+          data_class_to_companions: true
+          # Pas de « managers » : on écrit les requêtes nous-mêmes.
+          generate_manager: false
