@@ -51,23 +51,7 @@ class HorizontalBars extends StatelessWidget {
                     child: Text(e.label, style: t.bodyInk),
                   ),
                   const SizedBox(width: AppDimens.space12),
-                  Expanded(
-                    child: Container(
-                      height: AppDimens.hbarTrackHeight,
-                      decoration: AppShapes.box(
-                        color: p.surface,
-                        radius: AppDimens.radiusSm,
-                        borderColor: p.line,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: e.ratio.clamp(0, 1),
-                        heightFactor: 1,
-                        child: ColoredBox(color: p.ink),
-                      ),
-                    ),
-                  ),
+                  Expanded(child: _BarTrack(ratio: e.ratio)),
                   const SizedBox(width: AppDimens.space12),
                   SizedBox(
                     width: AppDimens.hbarValueWidth,
@@ -90,6 +74,41 @@ class HorizontalBars extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Rail d'une barre : squircle blanc à contour bleu clair, avec la part
+/// remplie en squircle bleu marine posée à l'intérieur du contour (coins
+/// concentriques, arrondis aux deux bouts).
+class _BarTrack extends StatelessWidget {
+  const _BarTrack({required this.ratio});
+
+  /// Part remplie, de 0 à 1.
+  final double ratio;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      height: AppDimens.hbarTrackHeight,
+      padding: const EdgeInsets.all(AppDimens.hbarInset),
+      decoration: AppShapes.box(
+        color: p.surface,
+        radius: AppDimens.radiusSm,
+        borderColor: p.line,
+      ),
+      alignment: Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: ratio.clamp(0, 1),
+        heightFactor: 1,
+        child: DecoratedBox(
+          decoration: AppShapes.box(
+            color: p.ink,
+            radius: AppDimens.radiusSm - AppDimens.hbarInset,
+          ),
+        ),
+      ),
     );
   }
 }

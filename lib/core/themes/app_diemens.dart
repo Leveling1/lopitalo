@@ -288,6 +288,11 @@ class AppDimens {
   static const double hbarValueWidth = 96;
   static const double hbarTrackHeight = 20;
   static const double hbarRowPadding = 7;
+
+  /// Retrait de la barre pleine dans son rail : le contour du rail reste
+  /// visible tout autour, et les coins des deux squircles restent
+  /// concentriques (rayon intérieur = rayon du rail − retrait).
+  static const double hbarInset = 3;
   static const double flowChartWidth = 790;
   static const double flowChartHeight = 200;
   static const double flowChartBase = 170;

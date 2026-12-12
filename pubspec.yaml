@@ -32,19 +32,30 @@ flutter:
     - assets/icons/solid/
     - assets/icons/outline/
 
-  # Polices incluses dans l'app (hors ligne). Seules ces graisses existent : voir DESIGN.md.
+  # Polices incluses dans l'app (hors ligne) : un seul fichier variable par
+  # famille (axe « wght » de 200 à 800). Il est déclaré pour chaque graisse
+  # utilisée, pour que le moteur ne simule jamais un gras par-dessus ; la
+  # graisse exacte est réglée par `fontVariations` (voir AppFonts).
   fonts:
     - family: Atkinson Hyperlegible Next
       fonts:
-        - asset: assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf
           weight: 400
-        - asset: assets/fonts/AtkinsonHyperlegibleNext-Bold.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf
           weight: 700
-        - asset: assets/fonts/AtkinsonHyperlegibleNext-ExtraBold.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf
           weight: 800
     - family: Atkinson Hyperlegible Mono
       fonts:
-        - asset: assets/fonts/AtkinsonHyperlegibleMono-Regular.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleMono-Variable.ttf
           weight: 400
-        - asset: assets/fonts/AtkinsonHyperlegibleMono-Bold.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleMono-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/AtkinsonHyperlegibleMono-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/AtkinsonHyperlegibleMono-Variable.ttf
           weight: 700

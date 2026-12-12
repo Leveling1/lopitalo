@@ -35,12 +35,12 @@ typography:
   title-lg:
     fontFamily: Atkinson Hyperlegible Next
     fontSize: 21px
-    fontWeight: 800
+    fontWeight: 700
     lineHeight: 1.3
   title-md:
     fontFamily: Atkinson Hyperlegible Next
     fontSize: 17px
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.4
   body-lg:
     fontFamily: Atkinson Hyperlegible Next
@@ -60,7 +60,7 @@ typography:
   label-lg:
     fontFamily: Atkinson Hyperlegible Next
     fontSize: 17px
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.2
   label-md:
     fontFamily: Atkinson Hyperlegible Next
@@ -70,12 +70,12 @@ typography:
   label-sm:
     fontFamily: Atkinson Hyperlegible Next
     fontSize: 14px
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.3
   vitals-md:
     fontFamily: Atkinson Hyperlegible Mono
     fontSize: 17px
-    fontWeight: 700
+    fontWeight: 500
     lineHeight: 1.3
 rounded:
   sm: 8px
@@ -232,15 +232,29 @@ Pourquoi pas Lexend : ses gains de vitesse de lecture viennent d'un seul essai d
 | `display-sm` | 42 / 1,1 | 800 | grands chiffres d'un tableau de bord |
 | `headline-md` | 30 / 1,2 | 800 | titre d'écran |
 | `headline-sm` | 24 / 1,25 | 800 | titre de section |
-| `title-lg` | 21 / 1,3 | 800 | barre d'app, titre de carte (« Lit 12 · Salle A ») |
-| `title-md` | 17 / 1,4 | 700 | sous-titre |
+| `title-lg` | 21 / 1,3 | 700 | barre d'app, titre d'une feuille |
+| `title-md` | 17 / 1,4 | 600 | titre d'une ligne ou d'une carte (nom du patient) |
 | `body-lg` | 17 / 1,55 | 400 | texte courant par défaut |
 | `body-md` | 16 / 1,5 | 400 | texte dense (listes) |
 | `body-sm` | 15 / 1,45 | 400 | légendes, métadonnées |
-| `label-lg` | 17 / 1,2 | 700 | boutons |
+| `label-lg` | 17 / 1,2 | 600 | boutons |
 | `label-md` | 15 / 1,3 | 700 | pastilles de priorité |
-| `label-sm` | 14 / 1,3 | 700 | badges, navigation |
-| `vitals-md` | 17 / 1,3 | 700 (Mono) | constantes, doses, numéros |
+| `label-sm` | 14 / 1,3 | 600 | navigation (onglet actif) |
+| `vitals-md` | 17 / 1,3 | 500 (Mono) | constantes, doses, numéros ; 700 pour une valeur hors norme (en rouge) |
+
+### Hiérarchie : un seul gras par ligne
+
+Le gras est un **signal**, pas le style par défaut. Les deux polices sont variables, et chaque rôle a sa graisse :
+
+| Graisse | Rôle |
+|---|---|
+| 400 | texte, valeurs, métadonnées, onglets et entrées de navigation inactifs |
+| 500 | étiquettes (âge, médecin, état), puces, libellés de champs, onglet inactif, liens discrets, valeurs en Mono |
+| 600 | titre d'une ligne ou d'une carte, boutons, onglet actif |
+| 700 | titres de section (19 px) et de barre, pastilles de priorité, numéro de lit, valeurs hors norme, badges |
+| 800 | titre d'écran (onboarding, grands titres), rare |
+
+Dans une ligne ou une carte, seul le titre est appuyé ; ce qui l'accompagne (étiquettes, valeurs, raison) reste plus léger, sauf une alerte en rouge. Un titre de section est un cran au-dessus des cartes qu'il regroupe (19 / 700 contre 17 / 600).
 
 Règles : rien sous 14 px ; pas de graisse inférieure à 400 ; pas d'italique ni de majuscules pour le texte courant ; respecter la taille de police du système (pas de `textScaler` figé).
 
@@ -329,4 +343,4 @@ Correspondance des styles de texte : `display-sm` → `displaySmall`, `headline-
 
 Les polices sont **incluses dans l'app** et déclarées dans `pubspec.yaml` (section `fonts:`), sans package : l'app n'a jamais besoin du réseau pour afficher son texte. Fichiers dans `assets/fonts/`, avec les licences OFL des deux familles, qui apparaissent dans l'écran des licences de l'app (`main.dart`). Noms de famille : `AppFonts.family` et `AppFonts.monoFamily`.
 
-Graisses incluses : Atkinson Hyperlegible Next **400, 700, 800** ; Atkinson Hyperlegible Mono **400, 700**. N'utiliser que celles-là : pour une autre graisse, Flutter simulerait un gras ou prendrait la plus proche, avec un rendu dégradé. Pour en ajouter une, déposer son fichier `.ttf` dans `assets/fonts/` et le déclarer dans `pubspec.yaml`. Le test `test/theme_fonts_test.dart` vérifie que le thème n'utilise que des graisses incluses.
+Chaque famille est une **police variable** (`AtkinsonHyperlegibleNext-Variable.ttf`, `AtkinsonHyperlegibleMono-Variable.ttf`, axe `wght` de 200 à 800), déclarée dans `pubspec.yaml` pour chaque graisse utilisée : Next **400, 500, 600, 700, 800** ; Mono **400, 500, 600, 700**. La graisse se règle toujours avec `AppFonts.weight()` ou `style.withWeight()`, qui fixent à la fois `fontWeight` et l'axe `wght` : un simple `copyWith(fontWeight: …)` ne change pas le dessin des lettres. Le test `test/theme_fonts_test.dart` vérifie que le thème n'utilise que des graisses déclarées et que l'axe suit la graisse.

@@ -16,6 +16,7 @@ class LopitaloNameLayout {
     final style = TextStyle(
       fontFamily: AppFonts.family,
       fontWeight: AppFonts.extraBold,
+      fontVariations: AppFonts.weight(AppFonts.extraBold),
       fontSize: fontSize,
       height: 1,
       color: color,

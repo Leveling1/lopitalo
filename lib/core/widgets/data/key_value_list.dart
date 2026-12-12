@@ -56,11 +56,10 @@ class KeyValueList extends StatelessWidget {
                     items[i].child ??
                     Text(
                       items[i].value,
-                      style: (items[i].mono ? t.mono : t.tableCellBold)
-                          .copyWith(
-                            fontSize: t.tableCellBold.fontSize,
-                            color: items[i].valueColor,
-                          ),
+                      style: (items[i].mono ? t.mono : t.tableCell).copyWith(
+                        fontSize: t.tableCell.fontSize,
+                        color: items[i].valueColor,
+                      ),
                     ),
               ),
             ],

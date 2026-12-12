@@ -160,7 +160,9 @@ class SideNavItem extends StatelessWidget {
             Expanded(
               child: Text(
                 item.label,
-                style: context.text.sideNav,
+                style: active
+                    ? context.text.sideNavActive
+                    : context.text.sideNav,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

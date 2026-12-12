@@ -55,12 +55,14 @@ class BedDetailPanel extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: detail.lastReading,
-                    style: t.monoSmall.copyWith(color: p.urgent),
+                    style: t.monoSmall
+                        .withWeight(t.monoStrong.fontWeight!)
+                        .copyWith(color: p.urgent),
                   ),
                   TextSpan(text: ' ${detail.lastReadingTime}'),
                 ],
               ),
-              style: t.tableCellBold,
+              style: t.tableCell,
             ),
           ),
         ],

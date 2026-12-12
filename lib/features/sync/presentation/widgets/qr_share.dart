@@ -26,10 +26,9 @@ class QrCountdown extends StatelessWidget {
           const TextSpan(text: 'Le code change dans '),
           TextSpan(
             text: countdown,
-            style: t.monoSubtitle.copyWith(
-              color: context.palette.ink,
-              fontWeight: t.tableCellBold.fontWeight,
-            ),
+            style: t.monoSubtitle
+                .withWeight(t.monoSmall.fontWeight!)
+                .copyWith(color: context.palette.ink),
           ),
         ],
       ),

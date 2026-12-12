@@ -6,6 +6,7 @@ import 'app_diemens.dart';
 import 'app_fonts.dart';
 import 'app_text_styles.dart';
 
+export 'app_fonts.dart' show AppFontWeight;
 export 'app_text_styles.dart';
 
 /// Thème de Lopitalo (clair uniquement pour l'instant).

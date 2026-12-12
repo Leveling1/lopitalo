@@ -78,10 +78,9 @@ class AlertsIllustration extends StatelessWidget {
               const _Counter(),
               Text(
                 ' min',
-                style: t.illMono.copyWith(
-                  color: p.urgent,
-                  fontWeight: t.illBed.fontWeight,
-                ),
+                style: t.illMono
+                    .withWeight(t.illBed.fontWeight!)
+                    .copyWith(color: p.urgent),
               ),
             ],
           ),
@@ -182,10 +181,9 @@ class _Counter extends StatelessWidget {
         final value = _steps.firstWhere((s) => phase < s.$1).$2;
         return Text(
           value,
-          style: t.illMono.copyWith(
-            color: p.urgent,
-            fontWeight: t.illBed.fontWeight,
-          ),
+          style: t.illMono
+              .withWeight(t.illBed.fontWeight!)
+              .copyWith(color: p.urgent),
         );
       },
     );

@@ -68,7 +68,9 @@ class LabResultScreen extends StatelessWidget {
                         Text(
                           p.value,
                           style: p.alert
-                              ? t.mono.copyWith(color: context.palette.urgent)
+                              ? t.monoStrong.copyWith(
+                                  color: context.palette.urgent,
+                                )
                               : t.mono,
                         ),
                         Sparkline(

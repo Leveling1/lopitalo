@@ -24,10 +24,7 @@ class TodoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    final p = context.palette;
-    final reasonStyle = todo.alert
-        ? t.subtitle.copyWith(color: p.urgent, fontWeight: FontWeight.w700)
-        : t.subtitle;
+    final reasonStyle = todo.alert ? t.subtitleAlert : t.subtitle;
     return AppCard(
       style: AppCardStyle.outlined,
       padding: EdgeInsets.zero,

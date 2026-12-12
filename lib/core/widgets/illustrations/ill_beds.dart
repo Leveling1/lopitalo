@@ -121,10 +121,9 @@ class BedsIllustration extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 'non vu depuis 4 h 10',
-                                style: t.illText.copyWith(
-                                  color: p.urgent,
-                                  fontWeight: t.illLabel.fontWeight,
-                                ),
+                                style: t.illText
+                                    .withWeight(t.illLabel.fontWeight!)
+                                    .copyWith(color: p.urgent),
                                 maxLines: 1,
                                 softWrap: false,
                                 overflow: TextOverflow.visible,

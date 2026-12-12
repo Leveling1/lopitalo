@@ -40,7 +40,7 @@ class VitalRow extends StatelessWidget {
             const SizedBox(width: AppDimens.space10),
             Text(
               value,
-              style: alert ? t.mono.copyWith(color: p.urgent) : t.mono,
+              style: alert ? t.monoStrong.copyWith(color: p.urgent) : t.mono,
             ),
             const SizedBox(width: AppDimens.space10),
             ConstrainedBox(

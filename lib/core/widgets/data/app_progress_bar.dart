@@ -15,26 +15,19 @@ class AppProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppDimens.progressBarHeight / 2),
-      child: Container(
-        height: AppDimens.progressBarHeight,
-        color: p.line,
-        alignment: Alignment.centerLeft,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: value.clamp(0, 1)),
-          duration: AppMotion.page,
-          builder: (context, v, _) => FractionallySizedBox(
-            widthFactor: v,
-            heightFactor: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.selected,
-                borderRadius: BorderRadius.circular(
-                  AppDimens.progressBarHeight / 2,
-                ),
-              ),
-            ),
+    const radius = AppDimens.progressBarHeight / 2;
+    return Container(
+      height: AppDimens.progressBarHeight,
+      decoration: AppShapes.box(color: p.line, radius: radius),
+      alignment: Alignment.centerLeft,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: value.clamp(0, 1)),
+        duration: AppMotion.page,
+        builder: (context, v, _) => FractionallySizedBox(
+          widthFactor: v,
+          heightFactor: 1,
+          child: DecoratedBox(
+            decoration: AppShapes.box(color: p.selected, radius: radius),
           ),
         ),
       ),

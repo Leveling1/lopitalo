@@ -109,7 +109,9 @@ class TaskList extends StatelessWidget {
                 Text(
                   task.time,
                   style: task.late
-                      ? t.monoSmall.copyWith(color: p.urgent)
+                      ? t.monoSmall
+                            .withWeight(t.monoStrong.fontWeight!)
+                            .copyWith(color: p.urgent)
                       : t.monoSmall,
                 ),
                 if (task.late)

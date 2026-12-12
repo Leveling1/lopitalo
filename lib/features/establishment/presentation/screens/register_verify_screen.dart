@@ -65,10 +65,9 @@ class RegisterVerifyScreen extends StatelessWidget {
                     ),
                     TextSpan(
                       text: data.admin.email,
-                      style: t.bodyLarge.copyWith(
-                        color: p.ink,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: t.bodyLarge
+                          .withWeight(t.subtitleStrong.fontWeight!)
+                          .copyWith(color: p.ink),
                     ),
                     const TextSpan(text: '.'),
                   ],

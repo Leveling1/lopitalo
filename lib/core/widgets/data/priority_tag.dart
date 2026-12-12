@@ -12,10 +12,11 @@ enum PriorityTagSize {
   /// Listes, tableaux.
   small,
 
-  /// Cartes « à voir maintenant » (texte normal).
+  /// Cartes « à voir maintenant » (texte moins appuyé : la raison écrite
+  /// porte l'alerte).
   compact,
 
-  /// Cartes du plan des lits (petit texte normal).
+  /// Cartes du plan des lits (étiquette basse, texte moins appuyé).
   tiny,
 }
 
@@ -56,7 +57,7 @@ class PriorityTag extends StatelessWidget {
       PriorityTagSize.compact => (
         AppDimens.priorityHeightTodo,
         AppDimens.space8,
-        t.prioritySmall.copyWith(fontWeight: t.priorityTiny.fontWeight),
+        t.priorityTiny,
       ),
       PriorityTagSize.tiny => (
         AppDimens.priorityHeightTiny,

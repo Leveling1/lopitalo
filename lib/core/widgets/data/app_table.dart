@@ -166,12 +166,17 @@ class AppTableText extends StatelessWidget {
     final p = context.palette;
     var style = bold ? t.tableCellBold : t.tableCell;
     if (mono) {
-      style = t.mono.copyWith(
+      style = (bold ? t.mono : t.monoRegular).copyWith(
         fontSize: t.tableCell.fontSize,
-        fontWeight: bold ? t.mono.fontWeight : t.monoRegular.fontWeight,
+        color: t.tableCell.color,
       );
     }
-    if (alert) style = style.copyWith(color: p.urgent);
+    // Valeur hors norme : rouge et appuyée.
+    if (alert) {
+      style = style
+          .withWeight(t.monoStrong.fontWeight!)
+          .copyWith(color: p.urgent);
+    }
     final main = Text(text, style: style);
     if (secondary == null) return main;
     return Column(
