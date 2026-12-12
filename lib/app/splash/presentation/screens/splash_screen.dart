@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/themes/app_colors.dart';
+import '../../../../core/themes/app_theme.dart';
 import '../widgets/splash_animation_painter.dart';
 
 /// Écran de démarrage animé : le monogramme Lo, centré sur fond bleu ciel,
@@ -112,10 +113,9 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      // Icônes de la barre d'état en blanc sur le bleu.
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      // Barres transparentes : le bleu passe sous l'heure et sous la
+      // navigation d'Android ; icônes blanches.
+      value: AppSystemBars.of(top: AppColors.sky, bottom: AppColors.sky),
       child: ColoredBox(
         color: AppColors.sky,
         child: Semantics(

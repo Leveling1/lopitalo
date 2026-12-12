@@ -57,7 +57,10 @@ class ListRow extends StatelessWidget {
       selected: highlighted,
       builder: (context, pressed) => Container(
         constraints: BoxConstraints(minHeight: minHeight),
-        color: highlighted || pressed ? p.surfaceTint : p.transparent,
+        // Fond d'appui ou de sélection arrondi (squircle).
+        decoration: AppShapes.box(
+          color: highlighted || pressed ? p.surfaceTint : p.transparent,
+        ),
         padding: padding,
         child: Row(
           crossAxisAlignment: crossAxisAlignment,

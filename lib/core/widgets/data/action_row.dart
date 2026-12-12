@@ -27,7 +27,12 @@ class ActionRow extends StatelessWidget {
     builder: (context, pressed) => Container(
       constraints: const BoxConstraints(minHeight: AppDimens.actionRowHeight),
       padding: const EdgeInsets.symmetric(horizontal: AppDimens.space4),
-      color: pressed ? context.palette.surfaceTint : null,
+      // Fond d'appui arrondi (squircle).
+      decoration: AppShapes.box(
+        color: pressed
+            ? context.palette.surfaceTint
+            : context.palette.transparent,
+      ),
       child: Row(
         children: [
           AppAvatar(icon: icon),

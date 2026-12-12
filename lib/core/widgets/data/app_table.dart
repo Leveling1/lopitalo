@@ -100,12 +100,21 @@ class _AppTableState extends State<AppTable> {
         ),
         for (final (k, r) in rows.indexed)
           TableRow(
-            decoration: BoxDecoration(
-              color: r.highlighted || _pressed == k ? p.surfaceTint : null,
-              border: Border(
-                bottom: BorderSide(color: p.line, width: AppDimens.borderThin),
-              ),
-            ),
+            // Ligne appuyée ou choisie : fond arrondi (squircle) ; sinon,
+            // trait fin dessous.
+            decoration: r.highlighted || _pressed == k
+                ? AppShapes.box(
+                    color: p.surfaceTint,
+                    radius: AppDimens.radiusSm,
+                  )
+                : BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: p.line,
+                        width: AppDimens.borderThin,
+                      ),
+                    ),
+                  ),
             children: [
               for (var i = 0; i < r.cells.length; i++)
                 GestureDetector(
