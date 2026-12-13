@@ -281,7 +281,10 @@ class PatientsLocalDataSource {
     );
   }
 
-  Future<List<ArchivedStay>> _archives(String unitId, PatientScope filter) async {
+  Future<List<ArchivedStay>> _archives(
+    String unitId,
+    PatientScope filter,
+  ) async {
     final now = _now().toLocal();
     final start = DateTime(now.year, now.month, now.day).toUtc();
     final end = DateTime(now.year, now.month, now.day + 1).toUtc();
@@ -292,9 +295,10 @@ class PatientsLocalDataSource {
                     a.deletedAt.isNull() &
                     a.dischargedAt.isNotNull() &
                     a.unitId.equals(unitId) &
-                    (filter.period == 'discharges' ?
-                      a.dischargedAt.isBiggerOrEqualValue(start) & a.dischargedAt.isSmallerThanValue(end) :
-                      const Constant(true)),
+                    (filter.period == 'discharges'
+                        ? a.dischargedAt.isBiggerOrEqualValue(start) &
+                              a.dischargedAt.isSmallerThanValue(end)
+                        : const Constant(true)),
               )
               ..orderBy([(a) => OrderingTerm.desc(a.dischargedAt)])
               ..limit(200))

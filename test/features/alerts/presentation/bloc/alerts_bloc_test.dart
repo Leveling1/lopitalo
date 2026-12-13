@@ -41,6 +41,49 @@ void main() {
   Future<AlertsState> next(bool Function(AlertsState) test) =>
       bloc.stream.firstWhere(test);
 
+  test(
+    'le raccourci direction ouvre les alertes de tous les services et revient à traiter',
+    () async {
+      final firstUnit = (await s.reader.activeUnit())!.id;
+      final otherUnit = await s.t.writer.insert('units', {
+        'kind': 'care',
+        'name': 'Service fictif secondaire',
+      });
+      final room = await s.t.writer.insert('rooms', {
+        'unit_id': otherUnit,
+        'name': 'Salle fictive',
+      });
+      await s.t.writer.insert('beds', {'room_id': room, 'label': 'T1'});
+      s.clinical.unitId = otherUnit;
+      await patientsSource(s).admit(fakeAdmission());
+      s.clinical.unitId = firstUnit;
+      now = now.add(const Duration(hours: 6));
+      bloc.add(const AlertsRequested(hospital: true));
+      final hospital = await next(
+        (x) =>
+            x.status == LoadStatus.success &&
+            x.data!.service == 'Tout l’hôpital',
+      );
+      expect(
+        hospital.data!.alerts.where((a) => a.kind == AlertKind.notSeen),
+        hasLength(2),
+      );
+      bloc.add(const AlertsTabChanged(handled: true));
+      await next((x) => x.showHandled);
+      bloc.add(const AlertsRequested(hospital: false));
+      final unit = await next(
+        (x) =>
+            x.status == LoadStatus.success &&
+            x.data!.service != 'Tout l’hôpital',
+      );
+      expect(unit.showHandled, isFalse);
+      expect(
+        unit.data!.alerts.where((a) => a.kind == AlertKind.notSeen),
+        hasLength(1),
+      );
+    },
+  );
+
   test('alerte touchée : son patient devient le dossier ouvert', () async {
     now = now.add(const Duration(hours: 6));
     bloc.add(const AlertsRequested());

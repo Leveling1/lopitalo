@@ -24,8 +24,13 @@ class _PatientsBuilderState extends State<PatientsBuilder> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (GoRouter.maybeOf(context) == null) return;
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      _location = null;
+      return;
+    }
     final uri = GoRouterState.of(context).uri;
-    if ((uri.path == AppRoutes.patients || uri.path == AppRoutes.archives) && _location != uri.toString()) {
+    if ((uri.path == AppRoutes.patients || uri.path == AppRoutes.archives) &&
+        _location != uri.toString()) {
       _location = uri.toString();
       context.read<PatientsBloc>().add(
         PatientsRequested(

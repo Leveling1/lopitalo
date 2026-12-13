@@ -22,6 +22,10 @@ class _AlertsBuilderState extends State<AlertsBuilder> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (GoRouter.maybeOf(context) == null) return;
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      _location = null;
+      return;
+    }
     final uri = GoRouterState.of(context).uri;
     if (uri.path == AppRoutes.alerts && _location != uri.toString()) {
       _location = uri.toString();

@@ -15,6 +15,17 @@ void main() {
     expect(await search(' UNITE '), [services.first]);
     expect(await search('fictif'), [services.last]);
   });
+  test('le filtre lits libres se combine avec la recherche', () async {
+    final usecase = SearchWardServices();
+    final free = await usecase(
+      SearchWardServicesParams(services, '', onlyFree: true),
+    );
+    expect(free.getOrElse(() => []), [services.first]);
+    final full = await usecase(
+      SearchWardServicesParams(services, 'fictif', onlyFree: true),
+    );
+    expect(full.getOrElse(() => []), isEmpty);
+  });
   test('requête vide et résultat vide', () async {
     expect(await search('  '), services);
     expect(await search('absent'), isEmpty);

@@ -39,7 +39,10 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
         _scope = null;
         emit(const PatientsState());
       }
-      if (e.scope != null) _scope = e.scope;
+      if (e.scope != null) {
+        _scope = e.scope;
+        emit(const PatientsState());
+      }
       return _load(emit);
     });
     on<PatientsSearchChanged>(_onSearchChanged, transformer: debounce());
@@ -111,6 +114,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     final result = await _searchPatients(
       SearchPatientsParams(patients: data.patients, query: event.query),
     );
+    if (!identical(state.data, data) || emit.isDone) return;
     result.fold(
       (failure) => emit(state.copyWith(failure: failure)),
       (found) => emit(state.copyWith(query: event.query, results: found)),

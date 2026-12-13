@@ -32,7 +32,9 @@ class PatientsScreen extends StatelessWidget {
           topBar: MainTopBar(
             title: data.listTitle,
             subtitle: '${data.service} · ${data.patients.length} affichés',
-            desktopTitle: data.listTitle,
+            desktopTitle: data.listTitle == 'Patients'
+                ? 'Patients hospitalisés'
+                : data.listTitle,
             search: true,
           ),
           body: data.patients.isEmpty

@@ -42,7 +42,7 @@ class AlertsBloc extends Bloc<AlertsEvent, AlertsState> {
       }
       if (e.hospital != null) {
         _hospital = e.hospital!;
-        emit(state.copyWith(showHandled: false));
+        emit(const AlertsState());
       }
       return _load(emit);
     });

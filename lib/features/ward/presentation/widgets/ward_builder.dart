@@ -38,15 +38,18 @@ class _WardBuilderState extends State<WardBuilder> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocListener<WardBloc, WardState>(
-        listenWhen: (a, b) => _unit != null && a.serviceStatus != b.serviceStatus && b.serviceStatus == LoadStatus.success,
-        listener: (context, state) => context.read<SessionCubit>().reflectService(state.data!.service),
-        child: DataBuilder<WardBloc, WardState, WardPlan>(
-        select: (s) => s.data,
-        failed: (s) => s.failure != null && s.data == null,
-        onRetry: (c) => c.read<WardBloc>().add(const WardRequested()),
-        builder: widget.builder,
-        ),
-      );
+  Widget build(BuildContext context) => BlocListener<WardBloc, WardState>(
+    listenWhen: (a, b) =>
+        _unit != null &&
+        a.serviceStatus != b.serviceStatus &&
+        b.serviceStatus == LoadStatus.success,
+    listener: (context, state) =>
+        context.read<SessionCubit>().reflectService(state.data!.service),
+    child: DataBuilder<WardBloc, WardState, WardPlan>(
+      select: (s) => s.data,
+      failed: (s) => s.failure != null && s.data == null,
+      onRetry: (c) => c.read<WardBloc>().add(const WardRequested()),
+      builder: widget.builder,
+    ),
+  );
 }
