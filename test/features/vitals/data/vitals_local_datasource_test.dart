@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/drift.dart';
+import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/features/vitals/data/data_sources/local_datasource/vitals_local_datasource.dart';
 
@@ -61,4 +63,77 @@ void main() {
     expect(temp.min, lessThanOrEqualTo(36));
     expect(data.history.single.author, isNotEmpty);
   });
+
+  test('glycémie, poids et diurèse : saisie, historique et courbes', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    final inputs = (await source.readData()).inputs;
+    expect(inputs.firstWhere((f) => f.code == 'glucose').unit, 'mg/dL');
+    expect(inputs.firstWhere((f) => f.code == 'weight').unit, 'kg');
+    expect(inputs.firstWhere((f) => f.code == 'diuresis').unit, 'mL/h');
+    await source.record({
+      'glucose': (110, null),
+      'weight': (62.5, null),
+      'diuresis': (50, null),
+    });
+    final data = await source.readData();
+    for (final (code, value) in [
+      ('glucose', 110.0),
+      ('weight', 62.5),
+      ('diuresis', 50.0),
+    ]) {
+      expect(data.series.firstWhere((s) => s.code == code).values, [value]);
+    }
+    expect(data.tableHeaders, containsAll(['Glyc.', 'Poids', 'Diurèse']));
+    expect(
+      data.history.single.values.map((v) => v.$1),
+      containsAll(['110 mg/dL', '62,5 kg', '50 mL/h']),
+    );
+  });
+
+  test(
+    'ancien catalogue : ajout unique de la diurèse, archivage respecté',
+    () async {
+      await patientsSource(s).admit(fakeAdmission());
+      final db = s.t.manager.db;
+      await (db.delete(
+        db.vitalParameters,
+      )..where((p) => p.code.equals('diuresis'))).go();
+      await source.readData();
+      await source.readData();
+      final parameter = await (db.select(
+        db.vitalParameters,
+      )..where((p) => p.code.equals('diuresis'))).getSingle();
+      expect(parameter.unit, 'mL/h');
+      await s.t.writer.update('vital_parameters', parameter.id, {
+        'archived_at': DateTime.utc(2026, 1, 1),
+      });
+      expect(
+        (await source.readData()).inputs.map((f) => f.code),
+        isNot(contains('diuresis')),
+      );
+      expect(
+        await (db.select(
+          db.vitalParameters,
+        )..where((p) => p.code.equals('diuresis'))).get(),
+        hasLength(1),
+      );
+    },
+  );
+
+  test(
+    'ancien catalogue : les paramètres mesurés restent consultables',
+    () async {
+      await patientsSource(s).admit(fakeAdmission());
+      final db = s.t.manager.db;
+      await (db.update(db.vitalParameters)
+            ..where((p) => p.code.isIn(['weight', 'glucose'])))
+          .write(const VitalParametersCompanion(showChart: Value(false)));
+      await source.record({'weight': (62.5, null), 'glucose': (110, null)});
+      final data = await source.readData();
+      expect(
+        data.series.map((s) => s.code),
+        containsAll(['weight', 'glucose']),
+      );
+    },
+  );
 }

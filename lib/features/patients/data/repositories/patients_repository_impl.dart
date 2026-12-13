@@ -1,4 +1,5 @@
 import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
+import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
@@ -41,6 +42,14 @@ class PatientsRepositoryImpl implements PatientsRepository {
         await _local.discharge(admissionId, kind);
         return unit;
       });
+
+  @override
+  Future<Either<Failure, Unit>> addClinicalFollowup(
+    ClinicalFollowupInput input,
+  ) => _guard(() async {
+    await _local.addClinicalFollowup(input);
+    return unit;
+  });
 
   static Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
     try {

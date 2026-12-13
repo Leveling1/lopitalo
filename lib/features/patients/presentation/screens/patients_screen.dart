@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/navigation/app_tabs.dart';
+import '../widgets/patient_transmissions_list.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/patient_filters.dart';
@@ -17,15 +19,22 @@ import 'package:lopitalo/features/patients/presentation/widgets/patient_list.dar
 import 'package:lopitalo/features/patients/presentation/widgets/patients_builder.dart';
 
 /// Patients hospitalisés et sortis, filtrés par service.
-class PatientsScreen extends StatelessWidget {
+class PatientsScreen extends StatefulWidget {
   const PatientsScreen({super.key});
+
+  @override
+  State<PatientsScreen> createState() => _PatientsScreenState();
+}
+
+class _PatientsScreenState extends State<PatientsScreen> {
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
     final desktop = AppLayout.of(context).isDesktop;
     return PatientsBuilder(
       builder: (context, data) {
-        final filters = PatientFilters(data: data);
+        final filters = PatientFilters(data: data, showStatus: _tab == 0);
         final empty = data.showArchives
             ? data.archives.isEmpty
             : data.patients.isEmpty;
@@ -46,14 +55,20 @@ class PatientsScreen extends StatelessWidget {
               : null,
           topBar: MainTopBar(
             title: data.listTitle,
-            subtitle:
-                '${data.service} · ${data.showArchives ? data.archiveCount : data.patients.length} affichés',
+            subtitle: _tab == 1
+                ? '${data.service} · ${data.transmissions.length} transmissions'
+                : '${data.service} · ${data.showArchives ? data.archiveCount : data.patients.length} affichés',
             desktopTitle: data.listTitle,
             search: !data.showArchives,
             serviceSelector: false,
           ),
           body: Column(
             children: [
+              AppTabs(
+                labels: const ['Suivi', 'Transmissions'],
+                selected: _tab,
+                onChanged: (tab) => setState(() => _tab = tab),
+              ),
               Padding(
                 padding: const EdgeInsets.all(AppDimens.space16),
                 child: Row(
@@ -64,7 +79,9 @@ class PatientsScreen extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: empty
+                child: _tab == 1
+                    ? PatientTransmissionsList(entries: data.transmissions)
+                    : empty
                     ? Center(
                         child: EmptyState(
                           icon: AppIcons.bed,

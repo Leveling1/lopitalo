@@ -1,0 +1,76 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
+import 'package:lopitalo/features/patients/data/repositories/patients_repository_impl.dart';
+import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
+import 'package:lopitalo/features/patients/domain/usecases/patient_usecases.dart';
+import '../../../../support/clinic_stack.dart';
+import '../../patients_test_stack.dart';
+
+void main() {
+  late ClinicStack s;
+  late AddClinicalFollowup add;
+  setUp(() async {
+    s = await ClinicStack.create();
+    add = AddClinicalFollowup(
+      PatientsRepositoryImpl(patientsSource(s)),
+      s.current,
+    );
+  });
+  tearDown(() => s.dispose());
+
+  test('refuse une saisie vide sans écrire', () async {
+    final id = await patientsSource(s).admit(fakeAdmission());
+    final result = await add(
+      ClinicalFollowupInput(id, {ClinicalSection.subjective: '  '}),
+    );
+    expect(result.fold((f) => f, (_) => null), isA<ValidationFailure>());
+    expect(
+      (await patientsSource(s).readData(id)).selected!.clinicalHistory,
+      isEmpty,
+    );
+  });
+
+  test('refuse un compte sans droit de transmission', () async {
+    final id = await patientsSource(s).admit(fakeAdmission());
+    final me = s.current.value;
+    s.current.value = CurrentAccount(
+      accountId: me.accountId,
+      establishmentId: me.establishmentId,
+      permissions: const {},
+      wholeEstablishment: true,
+      unitIds: const {},
+    );
+    final result = await add(
+      ClinicalFollowupInput(id, {
+        ClinicalSection.diagnosis: 'Observation fictive',
+      }),
+    );
+    expect(result.fold((f) => f, (_) => null), isA<PermissionFailure>());
+    expect(
+      (await patientsSource(s).readData(id)).selected!.clinicalHistory,
+      isEmpty,
+    );
+  });
+
+  test(
+    'ajoute une observation hors ligne et refuse un séjour terminé',
+    () async {
+      final source = patientsSource(s);
+      final id = await source.admit(fakeAdmission());
+      final input = ClinicalFollowupInput(id, {
+        ClinicalSection.monitoring: 'Observation fictive',
+      });
+      expect((await add(input)).isRight(), isTrue);
+      expect(
+        (await source.readData(id)).selected!.clinicalSummary.single.content,
+        'Observation fictive',
+      );
+      await source.discharge(id, 'Sorti');
+      expect(
+        (await add(input)).fold((f) => f, (_) => null),
+        isA<ValidationFailure>(),
+      );
+    },
+  );
+}

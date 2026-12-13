@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'clinical_followup.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 
 /// Constante relevée et son interprétation.
@@ -52,6 +53,9 @@ class Stay extends Equatable {
 class PatientFile extends Equatable {
   const PatientFile({
     this.archived = false,
+    this.canAddClinical = false,
+    this.clinicalHistory = const [],
+    this.clinicalSummary = const [],
     required this.patientId,
     required this.admissionId,
     required this.unseen,
@@ -76,6 +80,9 @@ class PatientFile extends Equatable {
     required this.dischargeDate,
   });
 
+  final bool canAddClinical;
+  final List<ClinicalEntry> clinicalHistory;
+  final List<ClinicalEntry> clinicalSummary;
   final bool archived;
   final String patientId;
   final String admissionId;
@@ -109,6 +116,9 @@ class PatientFile extends Equatable {
   @override
   List<Object?> get props => [
     archived,
+    canAddClinical,
+    clinicalHistory,
+    clinicalSummary,
     patientId,
     admissionId,
     unseen,
@@ -137,6 +147,7 @@ class PatientRow extends Equatable {
     required this.day,
     required this.temperature,
     this.feverish = false,
+    this.priorityOrder = 0,
   });
 
   final String admissionId;
@@ -150,6 +161,44 @@ class PatientRow extends Equatable {
 
   /// Température hors norme (en rouge).
   final bool feverish;
+  final int priorityOrder;
+
+  static String _alphabeticalName(String name) {
+    const accents = {
+      'à': 'a',
+      'â': 'a',
+      'ä': 'a',
+      'ç': 'c',
+      'é': 'e',
+      'è': 'e',
+      'ê': 'e',
+      'ë': 'e',
+      'î': 'i',
+      'ï': 'i',
+      'ô': 'o',
+      'ö': 'o',
+      'ù': 'u',
+      'û': 'u',
+      'ü': 'u',
+      'ÿ': 'y',
+      'œ': 'oe',
+      'æ': 'ae',
+    };
+    return name
+        .trim()
+        .toLowerCase()
+        .split('')
+        .map((c) => accents[c] ?? c)
+        .join();
+  }
+
+  /// Priorités configurées décroissantes, puis nom alphabétique.
+  static int compare(PatientRow a, PatientRow b) {
+    final priority = b.priorityOrder.compareTo(a.priorityOrder);
+    if (priority != 0) return priority;
+    final name = _alphabeticalName(a.name).compareTo(_alphabeticalName(b.name));
+    return name != 0 ? name : a.admissionId.compareTo(b.admissionId);
+  }
 
   @override
   List<Object?> get props => [
@@ -161,6 +210,7 @@ class PatientRow extends Equatable {
     day,
     temperature,
     feverish,
+    priorityOrder,
   ];
 }
 
@@ -237,6 +287,7 @@ class AdmissionDraft extends Equatable {
 class PatientsData extends Equatable {
   const PatientsData({
     this.listTitle = 'Patients',
+    this.transmissions = const [],
     this.services = const [],
     this.selectedService = '',
     this.showArchives = false,
@@ -261,6 +312,7 @@ class PatientsData extends Equatable {
   /// Filtres de la liste (nombre facultatif).
   final List<(String, int?)> filters;
   final List<PatientRow> patients;
+  final List<PatientTransmission> transmissions;
 
   /// Fiche ouverte ; `null` si le service n'a aucun patient.
   final PatientFile? selected;
@@ -280,6 +332,7 @@ class PatientsData extends Equatable {
     service,
     filters,
     patients,
+    transmissions,
     selected,
     admission,
     archives,
@@ -331,4 +384,22 @@ class NewAdmission extends Equatable {
     levelIndex,
     stayIndex,
   ];
+}
+
+/// Note ou tâche rattachée au séjour affiché dans la liste des patients.
+class PatientTransmission extends Equatable {
+  const PatientTransmission({
+    required this.patient,
+    required this.text,
+    required this.meta,
+    required this.isTask,
+    this.done = false,
+  });
+  final PatientRow patient;
+  final String text;
+  final String meta;
+  final bool isTask;
+  final bool done;
+  @override
+  List<Object?> get props => [patient, text, meta, isTask, done];
 }

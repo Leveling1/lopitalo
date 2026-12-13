@@ -28,3 +28,8 @@
 `HandoverLocalDataSource` lit les séjours, dernières constantes et notes en SQLite. `AddHandover` ajoute une note dans `clinical_notes` et peut créer une tâche dans `reminders` ; le texte n'est pas prérempli. `SetTaskDone` délègue à `CareTaskStore` : la première coche d'une tâche répétée crée la prochaine échéance strictement après maintenant, avec les mêmes destinataires. Décocher ne retire pas l'occurrence suivante.
 
 Les gardes utilisent `care.day_shift_start_hour` / `care.night_shift_start_hour` (6 h / 18 h par défaut). Le bloc suit les changements du contexte clinique pour relire les notes et tâches du service ou du dossier sélectionné.
+
+Le champ **À faire à** propose aussi une date et une heure personnalisées, en
+complément des raccourcis existants. Annuler le choix conserve l'échéance
+précédente ; sélectionner un raccourci remplace la date personnalisée. L'échéance
+est enregistrée localement en UTC comme les autres tâches.

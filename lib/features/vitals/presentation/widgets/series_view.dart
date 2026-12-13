@@ -25,9 +25,8 @@ class _SeriesViewState extends State<SeriesView> {
   Widget build(BuildContext context) {
     final t = context.text;
     final data = widget.data;
-    // Ordre de la maquette : température, tension, pouls, SpO₂.
-    final chips = [0, 2, 1, 3].where((i) => i < data.series.length).toList();
-    final s = data.series[_index];
+    final selected = _index < data.series.length ? _index : 0;
+    final s = data.series[selected];
     final pressure = s.pressures != null;
     return ListView(
       padding: const EdgeInsets.only(bottom: AppDimens.space16),
@@ -42,11 +41,11 @@ class _SeriesViewState extends State<SeriesView> {
           ),
           child: Row(
             children: [
-              for (final i in chips) ...[
-                if (i != chips.first) const SizedBox(width: AppDimens.space8),
+              for (var i = 0; i < data.series.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppDimens.space8),
                 AppChip(
                   label: data.series[i].shortName,
-                  selected: i == _index,
+                  selected: i == selected,
                   onTap: () => setState(() => _index = i),
                 ),
               ],
@@ -93,7 +92,7 @@ class _SeriesViewState extends State<SeriesView> {
               AppDimens.space8,
               AppDimens.space0,
             ),
-            child: VitalsTable(data: data, rows: 3, only: _index),
+            child: VitalsTable(data: data, rows: 3, only: selected),
           ),
       ],
     );

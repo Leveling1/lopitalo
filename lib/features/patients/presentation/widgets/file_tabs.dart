@@ -13,6 +13,8 @@ import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/file_parts.dart';
 
+import 'clinical_followup_view.dart';
+
 /// Dernière note de transmission.
 class LastNote extends StatelessWidget {
   const LastNote({super.key, required this.file});
@@ -54,6 +56,7 @@ class FileTabBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tab == 4) return ClinicalFollowupView(file: file);
     final children = switch (tab) {
       0 => [
         FileHeader(file: file),
@@ -70,6 +73,7 @@ class FileTabBody extends StatelessWidget {
           ),
         ),
         LastReading(file: file),
+        ClinicalFollowupSummary(file: file),
       ],
       1 => [
         LastReading(file: file),
@@ -161,6 +165,7 @@ class FilePanes extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: AppDimens.fabClearance),
           children: [
             LastReading(file: file),
+            ClinicalFollowupSummary(file: file),
             FileExams(
               file: file,
               onRequest: file.archived
