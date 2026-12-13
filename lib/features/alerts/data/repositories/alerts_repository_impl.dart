@@ -12,8 +12,10 @@ class AlertsRepositoryImpl implements AlertsRepository {
   final AlertsLocalDataSource _local;
 
   @override
-  Future<Either<Failure, AlertsData>> getAlertsData(String? selectedId) =>
-      _guard(() => _local.readData(selectedId));
+  Future<Either<Failure, AlertsData>> getAlertsData(
+    String? selectedId, {
+    bool hospital = false,
+  }) => _guard(() => _local.readData(selectedId, hospital));
 
   @override
   Future<Either<Failure, Unit>> markSeen(AlertItem alert) =>

@@ -22,13 +22,16 @@ class GetAlertsData extends _AlertsUseCase<AlertsData, String?> {
   GetAlertsData(super.repository, super.current);
 
   @override
-  Future<Either<Failure, AlertsData>> call(String? selectedId) async {
+  Future<Either<Failure, AlertsData>> call(
+    String? selectedId, {
+    bool hospital = false,
+  }) async {
     final denied = current.deniedUnless({
       Permissions.patientRead,
       Permissions.labRead,
     });
     if (denied != null) return Left(denied);
-    return repository.getAlertsData(selectedId);
+    return repository.getAlertsData(selectedId, hospital: hospital);
   }
 }
 

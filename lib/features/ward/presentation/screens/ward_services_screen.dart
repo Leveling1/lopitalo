@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
 import 'package:flutter/material.dart';
 import 'ward_service_search_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -40,35 +41,41 @@ class WardServicesScreen extends StatelessWidget {
       builder: (context, data) => AppPage(
         navigation: true,
         topBar: MainTopBar(
-          title: 'Services',
+          title:
+              GoRouterState.of(context).uri.queryParameters['filter'] == 'free'
+              ? 'Services avec lits libres'
+              : 'Services',
           serviceSelector: false,
           searchHint: 'Rechercher un service',
           onSearch: () => WardServiceSearchScreen.open(context),
         ),
-        body: data.services.isEmpty
-            ? const Center(
-                child: EmptyState(
-                  icon: AppIcons.hospital,
-                  title: 'Aucun service accessible',
+        body: BlocSelector<WardBloc, WardState, List<WardService>>(
+          selector: (state) => state.visibleServices,
+          builder: (context, services) => services.isEmpty
+              ? const Center(
+                  child: EmptyState(
+                    icon: AppIcons.hospital,
+                    title: 'Aucun service accessible',
+                  ),
+                )
+              : CenteredContent(
+                  child: ListView.builder(
+                    itemCount: services.length,
+                    itemBuilder: (context, i) {
+                      final service = services[i];
+                      return ListRow(
+                        leading: const AppIcon(AppIcons.hospital),
+                        title: service.name,
+                        subtitle: service.availability,
+                        chevron: true,
+                        onTap: () => context.read<WardBloc>().add(
+                          WardServiceSelected(service.id),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              )
-            : CenteredContent(
-                child: ListView.builder(
-                  itemCount: data.services.length,
-                  itemBuilder: (context, i) {
-                    final service = data.services[i];
-                    return ListRow(
-                      leading: const AppIcon(AppIcons.hospital),
-                      title: service.name,
-                      subtitle: service.availability,
-                      chevron: true,
-                      onTap: () => context.read<WardBloc>().add(
-                        WardServiceSelected(service.id),
-                      ),
-                    );
-                  },
-                ),
-              ),
+        ),
       ),
     ),
   );

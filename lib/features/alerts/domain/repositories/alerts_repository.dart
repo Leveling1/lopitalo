@@ -9,7 +9,10 @@ enum ReminderRecipient { team, me, myRole }
 abstract class AlertsRepository {
   /// Alertes calculées depuis la base locale ; [selectedId] : alerte
   /// détaillée.
-  Future<Either<Failure, AlertsData>> getAlertsData(String? selectedId);
+  Future<Either<Failure, AlertsData>> getAlertsData(
+    String? selectedId, {
+    bool hospital = false,
+  });
 
   /// « Marquer vu » le patient d'une alerte « non vu ».
   Future<Either<Failure, Unit>> markSeen(AlertItem alert);

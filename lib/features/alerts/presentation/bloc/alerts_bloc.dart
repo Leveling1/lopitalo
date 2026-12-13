@@ -36,7 +36,14 @@ class AlertsBloc extends Bloc<AlertsEvent, AlertsState> {
        _setRule = setRule,
        super(const AlertsState()) {
     on<AlertsRequested>((e, emit) {
-      if (e.reset) emit(const AlertsState());
+      if (e.reset) {
+        _hospital = false;
+        emit(const AlertsState());
+      }
+      if (e.hospital != null) {
+        _hospital = e.hospital!;
+        emit(state.copyWith(showHandled: false));
+      }
       return _load(emit);
     });
     on<AlertsTabChanged>(
@@ -113,6 +120,7 @@ class AlertsBloc extends Bloc<AlertsEvent, AlertsState> {
     });
   }
 
+  bool _hospital = false;
   final GetAlertsData _getAlertsData;
   final MarkAlertSeen _markSeen;
   final OpenAlert _openAlert;
@@ -123,9 +131,13 @@ class AlertsBloc extends Bloc<AlertsEvent, AlertsState> {
   StreamSubscription<ClinicalChange>? _changes;
   Timer? _timer;
 
+  int _loadVersion = 0;
+
   Future<void> _load(Emitter<AlertsState> emit) async {
+    final version = ++_loadVersion;
     emit(state.copyWith(status: LoadStatus.loading));
-    final result = await _getAlertsData(state.selectedId);
+    final result = await _getAlertsData(state.selectedId, hospital: _hospital);
+    if (version != _loadVersion || emit.isDone) return;
     result.fold(
       (failure) =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),

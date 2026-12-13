@@ -105,7 +105,14 @@ class QueueEntry extends Equatable {
 
 /// Occupation d'un service.
 class ServiceOccupancy extends Equatable {
-  const ServiceOccupancy(this.name, this.occupied, this.total);
+  const ServiceOccupancy(
+    this.name,
+    this.occupied,
+    this.total, {
+    this.unitId = '',
+  });
+
+  final String unitId;
 
   final String name;
   final int occupied;
@@ -116,7 +123,7 @@ class ServiceOccupancy extends Equatable {
   double get ratio => total == 0 ? 0 : occupied / total;
 
   @override
-  List<Object?> get props => [name, occupied, total];
+  List<Object?> get props => [unitId, name, occupied, total];
 }
 
 /// Alerte en cours (tableau de la direction).

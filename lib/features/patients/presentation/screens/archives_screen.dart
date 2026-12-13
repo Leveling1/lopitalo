@@ -21,7 +21,7 @@ class ArchivesScreen extends StatelessWidget {
     return PatientsBuilder(
       builder: (context, data) => AppPage(
         topBar: AppTopBar(
-          title: 'Archives',
+          title: data.listTitle == 'Patients' ? 'Archives' : data.listTitle,
           subtitle: '${data.service} · ${data.archiveCount} séjours',
           leading: TopBarLeading.back,
         ),

@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
@@ -22,7 +24,14 @@ class DirectionHomeView extends StatelessWidget {
         bottom: AppDimens.space16,
       ),
       children: [
-        ServiceFigures(figures: data.directionFigures),
+        ServiceFigures(
+          figures: data.directionFigures,
+          onFigure: (i) => context.push(switch (i) {
+            0 => '${AppRoutes.patients}?scope=hospital',
+            1 => '${AppRoutes.services}?filter=free',
+            _ => '${AppRoutes.alerts}?scope=hospital',
+          }),
+        ),
         const SectionHeader(
           title: 'Lits par service',
           meta: 'occupés · libres',
@@ -39,6 +48,9 @@ class DirectionHomeView extends StatelessWidget {
               for (var i = 0; i < data.todayFigures.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppDimens.listGap),
                 AppCard(
+                  onTap: () => context.push(
+                    '${i == 0 ? AppRoutes.patients : AppRoutes.archives}?scope=hospital&period=${i == 0 ? 'admissions' : 'discharges'}',
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -72,11 +84,19 @@ class OccupancyTable extends StatelessWidget {
     ],
     rows: [
       for (final s in occupancy)
-        AppTableRow([
-          AppTableText(s.name, bold: true),
-          AppTableText('${s.occupied}/${s.total}', mono: true),
-          AppTableText('${s.free}', mono: true),
-        ]),
+        AppTableRow(
+          [
+            AppTableText(s.name, bold: true),
+            AppTableText('${s.occupied}/${s.total}', mono: true),
+            AppTableText('${s.free}', mono: true),
+          ],
+          onTap: () => context.push(
+            Uri(
+              path: AppRoutes.ward,
+              queryParameters: {'unit': s.unitId},
+            ).toString(),
+          ),
+        ),
     ],
   );
 }

@@ -1,5 +1,12 @@
 part of 'ward_bloc.dart';
 
+final class WardAvailabilityFilterChanged extends WardEvent {
+  const WardAvailabilityFilterChanged(this.onlyFree);
+  final bool onlyFree;
+  @override
+  List<Object?> get props => [onlyFree];
+}
+
 sealed class WardEvent extends Equatable {
   const WardEvent();
 

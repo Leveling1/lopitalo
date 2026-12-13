@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/animations/press/pressable.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/features/home/presentation/bloc/home_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -68,20 +69,47 @@ class UrgentColumn extends StatelessWidget {
 
 /// Chiffres simples du service.
 class ServiceFigures extends StatelessWidget {
-  const ServiceFigures({super.key, required this.figures, this.columns = 3});
+  const ServiceFigures({
+    super.key,
+    required this.figures,
+    this.columns = 3,
+    this.onFigure,
+  });
 
   final List<HomeFigure> figures;
   final int columns;
+  final ValueChanged<int>? onFigure;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: AppDimens.space16),
-    child: StatTiles(
-      columns: columns,
-      items: [
-        for (final f in figures) StatItem(f.value, f.label, alert: f.alert),
-      ],
-    ),
+    child: onFigure == null
+        ? StatTiles(
+            columns: columns,
+            items: [
+              for (final f in figures)
+                StatItem(f.value, f.label, alert: f.alert),
+            ],
+          )
+        : IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, f) in figures.indexed) ...[
+                  if (i > 0) const SizedBox(width: AppDimens.space8),
+                  Expanded(
+                    child: Pressable(
+                      onTap: () => onFigure!(i),
+                      builder: (context, pressed) => StatTiles(
+                        columns: 1,
+                        items: [StatItem(f.value, f.label, alert: f.alert)],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
   );
 }
 

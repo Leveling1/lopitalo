@@ -5,7 +5,12 @@ import 'package:lopitalo/core/usecases/usecase.dart';
 import '../entities/ward_plan.dart';
 
 class SearchWardServicesParams {
-  const SearchWardServicesParams(this.services, this.query);
+  const SearchWardServicesParams(
+    this.services,
+    this.query, {
+    this.onlyFree = false,
+  });
+  final bool onlyFree;
   final List<WardService> services;
   final String query;
 }
@@ -19,7 +24,11 @@ class SearchWardServices
     final query = normalizeSearch(params.query);
     return Right(
       params.services
-          .where((service) => normalizeSearch(service.name).contains(query))
+          .where(
+            (service) =>
+                (!params.onlyFree || service.freeCount > 0) &&
+                normalizeSearch(service.name).contains(query),
+          )
           .toList(),
     );
   }
