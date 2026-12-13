@@ -77,7 +77,7 @@ class AlertSetting extends Equatable {
     this.deviceLocal = false,
   });
 
-  /// Règle d'alerte (`alert_rules.id`) ; vide pour un réglage du téléphone.
+  /// Identifiant de règle (`alert_rules.id`) ou clé de préférence de l'appareil.
   final String id;
   final String label;
   final String? detail;

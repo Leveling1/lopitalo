@@ -23,7 +23,7 @@ abstract class AlertsRepository {
   /// Cache l'alerte sur ce téléphone pendant [minutes].
   Future<Either<Failure, Unit>> snooze(String alertId, int minutes);
 
-  /// Rappel pour le patient du dossier ouvert.
+  /// Rappel pour le séjour choisi, sinon celui du dossier ouvert.
   Future<Either<Failure, Unit>> createReminder({
     String? admissionId,
     required String text,

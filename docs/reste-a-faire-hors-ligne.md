@@ -122,13 +122,14 @@ Ces décisions ont été prises pendant le code. Elles ne sont pas encore écrit
 - **iOS** : jamais compilé (le travail a été fait sous Windows). `ScreenShield` utilise une astuce non officielle : à vérifier sur un Mac, et après chaque nouvelle version d'iOS.
 - **Android** : `cryptography_flutter` applique le plugin Kotlin Gradle d'une façon qu'une future version de Flutter refusera (avertissement au build). À suivre.
 - **Android** : la dépendance `androidx.appcompat:appcompat:1.7.0` a été ajoutée dans `android/app/build.gradle.kts` pour `FlutterFragmentActivity`.
-- **Sons et vibrations des alertes** : les interrupteurs « Vibrer » et « Son même en mode silencieux » s'affichent, mais ne sont reliés à rien. Il faut un réglage local à l'appareil.
+- [x] **Sons et vibrations des alertes** : les interrupteurs conservent maintenant des préférences locales à l’appareil, indépendantes du compte et jamais synchronisées. Voir [alerts.md](features/alerts.md). Les alarmes système restent à implémenter.
 - **Alarmes du système** : la table `scheduled_notifications` existe, mais aucune alarme Android ou iOS n'est programmée. Les alertes ne se voient que dans l'application. Il faudra un package de notifications locales (**à demander**).
-- **Ordre des alertes** : il se fait sur l'heure affichée (`HH:MM`). Deux alertes de part et d'autre de minuit peuvent donc être mal rangées.
-- **Recherche dans le catalogue des examens** (écran « Demander des examens ») : le champ s'affiche, mais ne filtre pas encore. Le filtre doit se faire dans le bloc, avec une attente d'environ 300 ms.
-- **Nouveau rappel** : le choix « Heure » (une heure libre) et le choix d'un autre patient ne sont pas reliés. Le rappel porte toujours sur le dossier ouvert.
-- **Accueil du laboratoire** : toucher un examen ouvre la file du labo, et non la saisie de cet examen. La feature `home` ne peut pas choisir la demande dans le bloc du labo, car une feature n'importe pas la présentation d'une autre. Il faudrait ajouter la demande choisie dans `ClinicalContext`, ce qui modifie `lib/core` et demande un **accord**.
+- [x] **Ordre des alertes** : tri par timestamp complet de déclenchement, après la priorité ; test couvrant le passage de minuit.
+- [x] **Recherche dans le catalogue des examens** : filtre dans le bloc avec un debounce de 300 ms, choix conservés par identifiant et recherche réinitialisée à chaque ouverture.
+- [x] **Nouveau rappel** : heure libre reliée au bloc (prochaine occurrence de l’heure) et patient choisi parmi les hospitalisés du service, sans modifier le dossier ouvert.
+- [x] **Accueil du laboratoire** : après accord, la demande choisie passe par `ClinicalContext` et ouvre directement sa saisie. Une sélection périmée n’ouvre jamais un autre examen. Voir [contexte-clinique.md](contexte-clinique.md).
 - **Fichier inutilisé** : `pin_pad.dart` ne sert plus. Le supprimer demande l'**accord** du propriétaire du projet.
+- [x] **Navigation** : Accueil, Services, Personnel, Patients dans la barre du bas ; alertes dans la barre du haut. Un service ouvre son plan des lits et les actions existantes. Voir [navigation.md](navigation.md).
 
 ---
 
