@@ -3,14 +3,104 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let shield = ScreenShield()
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    shield.start()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+  }
+}
+
+/// Protège l'écran des données de santé (docs/securite.md §4.6).
+///
+/// iOS ne permet pas d'interdire une capture. On affiche donc l'application
+/// dans la couche protégée du système (celle des champs de mot de passe) : la
+/// capture donne un écran vide. C'est une astuce non officielle, à vérifier à
+/// chaque nouvelle version d'iOS. En plus, l'écran est masqué pendant un
+/// enregistrement ou un partage d'écran, et dans le sélecteur d'applications.
+final class ScreenShield {
+  private var protectedWindow: UIWindow?
+  private var cover: UIView?
+
+  func start() {
+    let center = NotificationCenter.default
+    center.addObserver(
+      self, selector: #selector(didActivate),
+      name: UIScene.didActivateNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(willDeactivate),
+      name: UIScene.willDeactivateNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(captureChanged),
+      name: UIScreen.capturedDidChangeNotification, object: nil)
+  }
+
+  private var window: UIWindow? {
+    UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+      .first { $0.isKeyWindow } ?? UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+      .first
+  }
+
+  @objc private func didActivate() {
+    if protectedWindow == nil, let window = window {
+      protect(window)
+    }
+    if isCaptured { showCover() } else { hideCover() }
+  }
+
+  @objc private func willDeactivate() {
+    showCover()
+  }
+
+  @objc private func captureChanged() {
+    if isCaptured { showCover() } else { hideCover() }
+  }
+
+  private var isCaptured: Bool {
+    guard let screen = window?.windowScene?.screen else { return false }
+    return screen.isCaptured
+  }
+
+  private func protect(_ window: UIWindow) {
+    let field = UITextField()
+    field.isSecureTextEntry = true
+    field.isUserInteractionEnabled = false
+    window.addSubview(field)
+    field.translatesAutoresizingMaskIntoConstraints = false
+    NSLayoutConstraint.activate([
+      field.centerXAnchor.constraint(equalTo: window.centerXAnchor),
+      field.centerYAnchor.constraint(equalTo: window.centerYAnchor),
+    ])
+    guard let superlayer = window.layer.superlayer,
+      let secure = field.layer.sublayers?.last
+    else { return }
+    superlayer.addSublayer(field.layer)
+    secure.addSublayer(window.layer)
+    protectedWindow = window
+  }
+
+  private func showCover() {
+    guard cover == nil, let window = window else { return }
+    let view = UIView(frame: window.bounds)
+    view.backgroundColor = .systemBackground
+    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    window.addSubview(view)
+    cover = view
+  }
+
+  private func hideCover() {
+    cover?.removeFromSuperview()
+    cover = nil
   }
 }

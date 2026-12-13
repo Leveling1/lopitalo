@@ -43,3 +43,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Thème AppCompat de l'écran de lancement, demandé par local_auth.
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}
