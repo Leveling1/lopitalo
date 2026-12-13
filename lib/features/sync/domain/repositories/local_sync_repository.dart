@@ -6,6 +6,7 @@ enum LocalSyncAction {
   stop,
   exportQr,
   importQr,
+  resetScan,
   enroll,
   listAccounts,
   nextQr,

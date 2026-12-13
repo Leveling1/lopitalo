@@ -57,6 +57,16 @@ void main() {
       );
     },
   );
+  test('annuler la lecture oublie les fragments du paquet précédent', () async {
+    final old = await QrChunks.split(List.filled(1000, 'a').join());
+    final assembler = QrAssembler();
+    await assembler.add(old.first);
+    assembler.reset();
+    expect(
+      await assembler.add((await QrChunks.split('nouveau')).single),
+      'nouveau',
+    );
+  });
   test('un fragment manquant ne produit jamais un paquet', () async {
     final parts = await QrChunks.split(List.filled(2000, 'x').join());
     final assembler = QrAssembler();

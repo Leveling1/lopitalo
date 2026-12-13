@@ -16,7 +16,9 @@ class LanPeerTransport implements PeerTransport {
   BonsoirBroadcast? _broadcast;
   BonsoirDiscovery? _discovery;
   StreamSubscription<BonsoirDiscoveryEvent>? _subscription;
-  final _client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  HttpClient? _client;
+  HttpClient get _http =>
+      _client ??= HttpClient()..connectionTimeout = const Duration(seconds: 10);
   @override
   bool get supported => true;
   @override
@@ -125,12 +127,12 @@ class LanPeerTransport implements PeerTransport {
         !isLocal(address)) {
       throw StateError('Adresse locale requise.');
     }
-    final request = await _client
+    final request = await _http
         .postUrl(peer.replace(path: '/$path'))
         .timeout(const Duration(seconds: 10));
     request.followRedirects = false;
     request.headers.contentType = ContentType.binary;
-    request.write(body);
+    request.add(utf8.encode(body));
     final response = await request.close().timeout(const Duration(seconds: 45));
     if (response.statusCode != 200) {
       await response.drain<void>();
@@ -164,5 +166,7 @@ class LanPeerTransport implements PeerTransport {
     _broadcast = null;
     await _server?.close(force: true);
     _server = null;
+    _client?.close(force: true);
+    _client = null;
   }
 }

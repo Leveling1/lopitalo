@@ -2,7 +2,7 @@
 
 *12 décembre 2026. Ce document rassemble **tout l'aspect sécurité** de Lopitalo : comptes, rôles, appareils, données sur le téléphone, échanges, serveur, traçabilité et règles de développement. Il complète [modele-de-donnees.md](modele-de-donnees.md) (les tables) et [analyse-technique.md](analyse-technique.md) (la synchronisation). En cas de contradiction sur la sécurité, c'est ce document qui compte.*
 
-> **Statut** : à valider. Rien n'est encore implémenté.
+> **Statut** : exigences de sécurité à valider. Les fondations locales et le partage entre téléphones sont implémentés ; le protocole et ses limites sont décrits dans [partage-local.md](partage-local.md). Cela ne valide pas encore les exigences restantes ni les essais sur appareils réels.
 
 ---
 

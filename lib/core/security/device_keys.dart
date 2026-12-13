@@ -73,8 +73,9 @@ class DeviceKeys {
     _keyPair = null;
     await _store.delete(_seedKey);
     final establishment = await _store.read('lopitalo.sync.establishment_id');
-    if (establishment != null)
+    if (establishment != null) {
       await _store.delete('lopitalo.sync.$establishment');
+    }
     await _store.delete('lopitalo.sync.establishment_id');
   }
 }

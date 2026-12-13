@@ -47,6 +47,17 @@ void main() {
       expect(repository.calls.last.action, LocalSyncAction.stop);
     },
   );
+  test('ouvrir le scanner réinitialise les fragments QR précédents', () async {
+    final repository = RecordingLocalSync();
+    final bloc = SyncBloc(
+      GetSyncData(_Data()),
+      runLocal: RunLocalSync(repository),
+    );
+    bloc.add(const SyncScanOpened());
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.calls.single.action, LocalSyncAction.resetScan);
+    await bloc.close();
+  });
   test('affiche un Failure sans exposer d’exception du moteur', () async {
     final repository = RecordingLocalSync()
       ..result = Left(ConnectionFailure(message: 'Échange refusé.'));

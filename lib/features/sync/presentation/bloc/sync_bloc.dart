@@ -26,10 +26,10 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
     WatchClinicalChanges? watch,
   }) : super(const SyncState()) {
     on<SyncRequested>(_onRequested);
-    on<SyncScanOpened>(
-      (event, emit) =>
-          emit(state.copyWith(complete: false, enrolled: false, message: '')),
-    );
+    on<SyncScanOpened>((event, emit) async {
+      emit(state.copyWith(complete: false, enrolled: false, message: ''));
+      await runLocal?.call(const LocalSyncParams(LocalSyncAction.resetScan));
+    });
     on<LocalSyncRequested>(_onLocal);
     on<ConflictVersionSelected>((event, emit) {
       if (event.index >= 0 &&

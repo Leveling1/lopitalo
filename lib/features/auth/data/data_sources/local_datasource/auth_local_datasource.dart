@@ -314,8 +314,9 @@ class AuthLocalDataSource {
     final device = await (_db.select(
       _db.devices,
     )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
-    if (device == null || device.accountId != accountId)
+    if (device == null || device.accountId != accountId) {
       throw const WrongCredentialsException();
+    }
   }
 
   Future<Session> _open(String accountId) async {

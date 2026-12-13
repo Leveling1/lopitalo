@@ -13,7 +13,9 @@ class LocalSyncRepositoryImpl implements LocalSyncRepository {
     String? value,
   }) async {
     if (!engine.supported) {
-      return Left(LocalSyncFailure('Partage local indisponible sur le web.'));
+      return const Left(
+        LocalSyncFailure('Partage local indisponible sur le web.'),
+      );
     }
     try {
       switch (action) {
@@ -60,6 +62,9 @@ class LocalSyncRepositoryImpl implements LocalSyncRepository {
               message: 'Enrôlement valable 3 minutes.',
             ),
           );
+        case LocalSyncAction.resetScan:
+          engine.assembler.reset();
+          return const Right(LocalSyncResult());
         case LocalSyncAction.importQr:
           final received = await engine.importQr(value!);
           return Right(
@@ -77,7 +82,7 @@ class LocalSyncRepositoryImpl implements LocalSyncRepository {
           return const Right(LocalSyncResult());
       }
     } catch (_) {
-      return Left(
+      return const Left(
         LocalSyncFailure(
           'Échange refusé. Vérifiez le QR, les droits et le réseau local, puis réessayez.',
         ),
