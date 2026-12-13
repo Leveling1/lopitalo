@@ -61,7 +61,8 @@ void main() {
   });
 
   test('tâche avant la fin de garde, cochée depuis l’accueil', () async {
-    await patientsSource(s).admit(fakeAdmission());
+    now = DateTime(2026, 12, 13, 10);
+    await patientsSource(s, now: now).admit(fakeAdmission());
     final id = await s.t.writer.insert('reminders', {
       'patient_id': s.clinical.patientId,
       'admission_id': s.clinical.admissionId,
