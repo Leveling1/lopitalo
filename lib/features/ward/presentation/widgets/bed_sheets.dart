@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -96,26 +98,29 @@ class _OccupiedSheet extends StatelessWidget {
           ),
         Column(
           children: [
-            ActionRow(
-              icon: AppIcons.checkCircle,
-              label: 'Marquer « vu »',
-              onTap: () => _send(context, WardSeen(detail.admissionId)),
-            ),
-            ActionRow(
-              icon: AppIcons.vitalSigns,
-              label: 'Saisir des constantes',
-              onTap: () => _go(context, AppRoutes.vitalsNew),
-            ),
+            if (context.allows(AppAction.markSeen))
+              ActionRow(
+                icon: AppIcons.checkCircle,
+                label: 'Marquer « vu »',
+                onTap: () => _send(context, WardSeen(detail.admissionId)),
+              ),
+            if (context.allows(AppAction.recordVitals))
+              ActionRow(
+                icon: AppIcons.vitalSigns,
+                label: 'Saisir des constantes',
+                onTap: () => _go(context, AppRoutes.vitalsNew),
+              ),
             ActionRow(
               icon: AppIcons.user,
               label: 'Ouvrir la fiche',
               onTap: () => _go(context, AppRoutes.patientFile),
             ),
-            ActionRow(
-              icon: AppIcons.transfer,
-              label: 'Changer de lit',
-              onTap: () => _go(context, AppRoutes.changeBed),
-            ),
+            if (context.allows(AppAction.admitPatient))
+              ActionRow(
+                icon: AppIcons.transfer,
+                label: 'Changer de lit',
+                onTap: () => _go(context, AppRoutes.changeBed),
+              ),
           ],
         ),
       ],
@@ -131,6 +136,7 @@ class _FreeSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unavailable = bed.state == BedState.unavailable;
+    final canAdmit = context.allows(AppAction.admitPatient);
     return AppSheet(
       children: [
         _Header(
@@ -138,7 +144,7 @@ class _FreeSheet extends StatelessWidget {
           title: unavailable ? 'Lit indisponible' : 'Lit libre',
           sub: bed.room,
         ),
-        if (!unavailable)
+        if (!unavailable && canAdmit)
           AppButton(
             label: 'Admettre un patient',
             icon: AppIcons.add,
@@ -147,19 +153,20 @@ class _FreeSheet extends StatelessWidget {
           ),
         Column(
           children: [
-            if (!unavailable)
+            if (!unavailable && canAdmit)
               ActionRow(
                 icon: AppIcons.transfer,
                 label: 'Y transférer un patient',
                 onTap: () => _go(context, AppRoutes.changeBed),
               ),
-            ActionRow(
-              icon: AppIcons.snooze,
-              label: unavailable
-                  ? 'Remettre en service'
-                  : 'Indisponible (nettoyage, panne)',
-              onTap: () => _send(context, WardBedAvailabilityToggled(bed)),
-            ),
+            if (context.allows(AppAction.freeBed))
+              ActionRow(
+                icon: AppIcons.snooze,
+                label: unavailable
+                    ? 'Remettre en service'
+                    : 'Indisponible (nettoyage, panne)',
+                onTap: () => _send(context, WardBedAvailabilityToggled(bed)),
+              ),
           ],
         ),
       ],

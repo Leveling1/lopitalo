@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -83,7 +85,8 @@ class AlertRow extends StatelessWidget {
             const SizedBox(height: AppDimens.space10),
             Row(
               children: [
-                if (alert.kind == AlertKind.notSeen) ...[
+                if (alert.kind == AlertKind.notSeen &&
+                    context.allows(AppAction.markSeen)) ...[
                   AppButton(
                     label: 'Marquer « vu »',
                     size: AppButtonSize.small,
@@ -162,7 +165,8 @@ class AlertDetail extends StatelessWidget {
         const SizedBox(height: AppDimens.space16),
         Row(
           children: [
-            if (a.kind == AlertKind.notSeen) ...[
+            if (a.kind == AlertKind.notSeen &&
+                context.allows(AppAction.markSeen)) ...[
               Expanded(
                 child: AppButton(
                   label: 'Marquer « vu »',
@@ -171,16 +175,17 @@ class AlertDetail extends StatelessWidget {
               ),
               const SizedBox(width: AppDimens.space12),
             ],
-            Expanded(
-              child: AppButton(
-                label: 'Ouvrir la fiche',
-                style: AppButtonStyle.secondary,
-                onPressed: () {
-                  context.read<AlertsBloc>().add(AlertSelected(a));
-                  context.push(AppRoutes.patientFile);
-                },
+            if (context.allows(AppAction.readPatients))
+              Expanded(
+                child: AppButton(
+                  label: 'Ouvrir la fiche',
+                  style: AppButtonStyle.secondary,
+                  onPressed: () {
+                    context.read<AlertsBloc>().add(AlertSelected(a));
+                    context.push(AppRoutes.patientFile);
+                  },
+                ),
               ),
-            ),
           ],
         ),
       ],

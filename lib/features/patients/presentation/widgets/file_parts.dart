@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
@@ -150,7 +152,11 @@ class FileExams extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SectionHeader(title: 'Examens', action: 'Demander', onAction: onRequest),
+      SectionHeader(
+        title: 'Examens',
+        action: onRequest == null ? null : 'Demander',
+        onAction: onRequest,
+      ),
       DividedColumn(
         children: [
           for (final (name, detail, status) in file.exams)
@@ -158,7 +164,9 @@ class FileExams extends StatelessWidget {
               title: name,
               subtitle: detail,
               trailing: AppTag(label: status, style: AppTagStyle.error),
-              onTap: () => context.push(AppRoutes.labExams),
+              onTap: context.allows(AppAction.readLab)
+                  ? () => context.push(AppRoutes.labExams)
+                  : null,
             ),
         ],
       ),

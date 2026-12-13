@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../access/app_access.dart';
 import '../enums/enums.dart';
 
 /// Personne connectée et espace de travail ouvert.
@@ -19,6 +20,7 @@ class Session extends Equatable {
     this.alertCount = 0,
     this.queueCount = 0,
     this.syncStatus = '',
+    this.access = AppAccess.none,
   });
 
   final WorkspaceKind workspace;
@@ -40,6 +42,13 @@ class Session extends Equatable {
   /// Dernier état de la synchronisation (« Hors ligne · à jour il y a 2 min »).
   final String syncStatus;
 
+  /// Ce que la personne peut faire : menu, écrans et boutons
+  /// (`core/access/app_access.dart`).
+  final AppAccess access;
+
+  /// La personne peut faire [action].
+  bool allows(AppAction action) => access.allows(action);
+
   /// Même session, avec un autre service affiché.
   Session withService(String service) => Session(
     workspace: workspace,
@@ -52,6 +61,7 @@ class Session extends Equatable {
     alertCount: alertCount,
     queueCount: queueCount,
     syncStatus: syncStatus,
+    access: access,
   );
 
   @override
@@ -66,5 +76,7 @@ class Session extends Equatable {
     alertCount,
     queueCount,
     syncStatus,
+    access.permissions,
+    access.wholeEstablishment,
   ];
 }

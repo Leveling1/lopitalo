@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/features/handover/presentation/bloc/handover_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -82,6 +84,7 @@ class TaskList extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = context.text;
+    final canCheck = context.allows(AppAction.writeCare);
     return DividedColumn(
       children: [
         for (final task in tasks)
@@ -92,8 +95,11 @@ class TaskList extends StatelessWidget {
               value: task.done,
               large: true,
               alert: task.late,
-              onChanged: (_) =>
-                  context.read<HandoverBloc>().add(HandoverTaskToggled(task)),
+              onChanged: canCheck
+                  ? (_) => context.read<HandoverBloc>().add(
+                      HandoverTaskToggled(task),
+                    )
+                  : null,
             ),
             titleWidget: Text(
               task.title,

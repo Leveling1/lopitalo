@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:flutter/widgets.dart';
@@ -18,6 +19,21 @@ class DirectionHomeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
+    // Chaque raccourci n'ouvre que les écrans permis.
+    final figureRoutes = [
+      '${AppRoutes.patients}?scope=hospital',
+      '${AppRoutes.services}?filter=free',
+      '${AppRoutes.alerts}?scope=hospital',
+    ];
+    final canOpenFigures = !figureRoutes
+        .map(context.canOpen)
+        .toList()
+        .contains(false);
+    final todayRoutes = [
+      '${AppRoutes.patients}?scope=hospital&period=admissions',
+      '${AppRoutes.archives}?scope=hospital&period=discharges',
+    ];
+    final canOpenToday = context.canOpen(AppRoutes.patients);
     return ListView(
       padding: const EdgeInsets.only(
         top: AppDimens.space16,
@@ -26,11 +42,9 @@ class DirectionHomeView extends StatelessWidget {
       children: [
         ServiceFigures(
           figures: data.directionFigures,
-          onFigure: (i) => context.push(switch (i) {
-            0 => '${AppRoutes.patients}?scope=hospital',
-            1 => '${AppRoutes.services}?filter=free',
-            _ => '${AppRoutes.alerts}?scope=hospital',
-          }),
+          onFigure: canOpenFigures
+              ? (i) => context.push(figureRoutes[i.clamp(0, 2)])
+              : null,
         ),
         const SectionHeader(
           title: 'Lits par service',
@@ -48,9 +62,9 @@ class DirectionHomeView extends StatelessWidget {
               for (var i = 0; i < data.todayFigures.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppDimens.listGap),
                 AppCard(
-                  onTap: () => context.push(
-                    '${i == 0 ? AppRoutes.patients : AppRoutes.archives}?scope=hospital&period=${i == 0 ? 'admissions' : 'discharges'}',
-                  ),
+                  onTap: canOpenToday && i < todayRoutes.length
+                      ? () => context.push(todayRoutes[i])
+                      : null,
                   child: Row(
                     children: [
                       Expanded(
@@ -76,27 +90,32 @@ class OccupancyTable extends StatelessWidget {
   final List<ServiceOccupancy> occupancy;
 
   @override
-  Widget build(BuildContext context) => AppTable(
-    columns: const [
-      AppTableColumn('Service', flex: 2),
-      AppTableColumn('Occupés', alignEnd: true),
-      AppTableColumn('Libres', alignEnd: true),
-    ],
-    rows: [
-      for (final s in occupancy)
-        AppTableRow(
-          [
-            AppTableText(s.name, bold: true),
-            AppTableText('${s.occupied}/${s.total}', mono: true),
-            AppTableText('${s.free}', mono: true),
-          ],
-          onTap: () => context.push(
-            Uri(
-              path: AppRoutes.ward,
-              queryParameters: {'unit': s.unitId},
-            ).toString(),
+  Widget build(BuildContext context) {
+    final canOpenWard = context.canOpen(AppRoutes.ward);
+    return AppTable(
+      columns: const [
+        AppTableColumn('Service', flex: 2),
+        AppTableColumn('Occupés', alignEnd: true),
+        AppTableColumn('Libres', alignEnd: true),
+      ],
+      rows: [
+        for (final s in occupancy)
+          AppTableRow(
+            [
+              AppTableText(s.name, bold: true),
+              AppTableText('${s.occupied}/${s.total}', mono: true),
+              AppTableText('${s.free}', mono: true),
+            ],
+            onTap: canOpenWard
+                ? () => context.push(
+                    Uri(
+                      path: AppRoutes.ward,
+                      queryParameters: {'unit': s.unitId},
+                    ).toString(),
+                  )
+                : null,
           ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 }

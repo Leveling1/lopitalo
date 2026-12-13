@@ -21,7 +21,9 @@ class LabQueueRow extends StatelessWidget {
   });
 
   final LabRequest request;
-  final VoidCallback onTap;
+
+  /// `null` : simple consultation (pas le droit de saisir le résultat).
+  final VoidCallback? onTap;
   final bool highlighted;
 
   @override

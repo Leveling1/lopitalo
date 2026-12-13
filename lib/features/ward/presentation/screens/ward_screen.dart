@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
@@ -53,7 +55,8 @@ class _WardScreenState extends State<WardScreen> {
                 '${data.freeCount} libres',
             account: false,
             actions: [
-              if (layout.isPhone)
+              if (layout.isPhone &&
+                  context.allows(AppAction.manageOrganization))
                 AppIconButton(
                   icon: AppIcons.moreVertical,
                   label: 'Plus',
@@ -69,10 +72,12 @@ class _WardScreenState extends State<WardScreen> {
                     detail:
                         'Ajoutez les salles et leurs lits pour placer '
                         'les patients.',
-                    action: AppButton(
-                      label: 'Salles et lits',
-                      onPressed: () => context.push(AppRoutes.rooms),
-                    ),
+                    action: context.allows(AppAction.manageOrganization)
+                        ? AppButton(
+                            label: 'Salles et lits',
+                            onPressed: () => context.push(AppRoutes.rooms),
+                          )
+                        : null,
                   ),
                 )
               : switch (layout) {
@@ -166,10 +171,13 @@ class _DesktopWard extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: WardFilters(filters: data.filters)),
-                    AppButton(
-                      label: 'Admettre un patient',
-                      icon: AppIcons.add,
-                      onPressed: () => context.push(AppRoutes.admission),
+                    AccessGate(
+                      action: AppAction.admitPatient,
+                      child: AppButton(
+                        label: 'Admettre un patient',
+                        icon: AppIcons.add,
+                        onPressed: () => context.push(AppRoutes.admission),
+                      ),
                     ),
                   ],
                 ),

@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/access/app_access.dart';
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
 import 'package:lopitalo/core/widgets/navigation/app_tabs.dart';
 import '../widgets/patient_transmissions_list.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +40,9 @@ class _PatientsScreenState extends State<PatientsScreen> {
         final empty = data.showArchives
             ? data.archives.isEmpty
             : data.patients.isEmpty;
+        // Admettre : seulement avec le droit, et un service de soins.
+        final canAdmit =
+            context.allows(AppAction.admitPatient) && data.services.isNotEmpty;
         final admit = AppButton(
           label: 'Admettre',
           icon: AppIcons.add,
@@ -45,7 +50,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
         );
         return AppPage(
           navigation: true,
-          fab: !desktop && !empty && data.services.isNotEmpty
+          fab: !desktop && !empty && canAdmit
               ? AppFab(
                   icon: AppIcons.add,
                   label: 'Admettre',
@@ -74,7 +79,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
                 child: Row(
                   children: [
                     Expanded(child: filters),
-                    if (desktop && data.services.isNotEmpty) admit,
+                    if (desktop && canAdmit) admit,
                   ],
                 ),
               ),
@@ -91,7 +96,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
                           detail: data.services.isEmpty
                               ? "Votre compte n'a aucun service de soins."
                               : 'Aucun séjour ne correspond aux filtres sélectionnés.',
-                          action: data.services.isEmpty ? null : admit,
+                          action: canAdmit ? admit : null,
                         ),
                       )
                     : data.showArchives

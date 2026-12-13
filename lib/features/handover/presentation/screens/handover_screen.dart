@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/features/handover/presentation/bloc/handover_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -118,7 +120,7 @@ class _TabletView extends StatelessWidget {
           ),
         ],
       ),
-      if (data.hasPatient)
+      if (data.hasPatient && context.allows(AppAction.writeHandover))
         Positioned(
           right: AppDimens.space24,
           bottom: AppDimens.space36,
@@ -180,7 +182,9 @@ class _DesktopView extends StatelessWidget {
             PatientThread(
               data: data,
               title: data.patient,
-              action: data.hasPatient ? 'Ajouter' : null,
+              action: data.hasPatient && context.allows(AppAction.writeHandover)
+                  ? 'Ajouter'
+                  : null,
               onAction: () => NewHandoverSheet.show(context, data),
             ),
           ],

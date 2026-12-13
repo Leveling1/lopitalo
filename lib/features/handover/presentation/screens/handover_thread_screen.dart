@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/buttons/app_fab.dart';
@@ -30,7 +32,7 @@ class HandoverThreadScreen extends StatelessWidget {
                 children: [PatientThread(data: data)],
               ),
             ),
-            if (data.hasPatient)
+            if (data.hasPatient && context.allows(AppAction.writeHandover))
               Positioned(
                 right: AppDimens.space16,
                 bottom: AppDimens.space16,

@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:lopitalo/core/widgets/forms/app_date_time_input.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/features/handover/domain/usecases/handover_usecases.dart';
@@ -39,11 +41,11 @@ class _NewHandoverSheetState extends State<NewHandoverSheet> {
   DateTime? _customDueAt;
   String _text = '';
 
-  void _submit() {
+  void _submit(bool task) {
     final d = widget.data;
     context.read<HandoverBloc>().add(
       HandoverAdded(
-        _task
+        task
             ? NewHandover.task(
                 _text,
                 _customDueAt ?? d.taskDueTimes[_time],
@@ -58,6 +60,10 @@ class _NewHandoverSheetState extends State<NewHandoverSheet> {
   Widget build(BuildContext context) {
     final d = widget.data;
     final close = Navigator.of(context).pop;
+    // Tâche ou note selon les droits ; le choix n'apparaît qu'avec les deux.
+    final canTask = context.allows(AppAction.writeCare);
+    final canNote = context.allows(AppAction.writeNotes);
+    final task = canTask && (_task || !canNote);
     return BlocListener<HandoverBloc, HandoverState>(
       listenWhen: (a, b) => a.actionStatus != b.actionStatus,
       listener: (context, state) {
@@ -74,31 +80,32 @@ class _NewHandoverSheetState extends State<NewHandoverSheet> {
       child: AppSheet(
         children: [
           Text('Nouvelle transmission', style: context.text.titleLarge),
-          TwoColumns(
-            left: _TypeOption(
-              icon: AppIcons.edit,
-              label: 'Note',
-              selected: !_task,
-              onTap: () => setState(() => _task = false),
+          if (canTask && canNote)
+            TwoColumns(
+              left: _TypeOption(
+                icon: AppIcons.edit,
+                label: 'Note',
+                selected: !_task,
+                onTap: () => setState(() => _task = false),
+              ),
+              right: _TypeOption(
+                icon: AppIcons.check,
+                label: 'Tâche',
+                selected: _task,
+                onTap: () => setState(() => _task = true),
+              ),
             ),
-            right: _TypeOption(
-              icon: AppIcons.check,
-              label: 'Tâche',
-              selected: _task,
-              onTap: () => setState(() => _task = true),
-            ),
-          ),
           AppField(
             label: 'Texte',
             child: AppInput(
-              placeholder: _task
+              placeholder: task
                   ? 'Par ex. : contrôler la température'
                   : 'Ce que l’équipe doit savoir',
               multiline: true,
               onChanged: (v) => setState(() => _text = v),
             ),
           ),
-          if (_task) ...[
+          if (task) ...[
             AppField(
               label: 'À faire à',
               child: ChipWrap(
@@ -141,7 +148,7 @@ class _NewHandoverSheetState extends State<NewHandoverSheet> {
                 style: AppButtonStyle.secondary,
                 onPressed: close,
               ),
-              AppButton(label: 'Ajouter', onPressed: _submit),
+              AppButton(label: 'Ajouter', onPressed: () => _submit(task)),
             ],
           ),
         ],

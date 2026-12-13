@@ -39,8 +39,10 @@ class AppRouter {
       final inside =
           path != AppRoutes.splash &&
           AppNavigation.roots.contains(AppNavigation.selectedFor(path));
-      final open = context.read<SessionCubit>().state != null;
-      return inside && !open ? AppRoutes.auth : null;
+      final session = context.read<SessionCubit>().state;
+      if (session == null) return inside ? AppRoutes.auth : null;
+      // Écran interdit par les droits (lien direct, notification…) : accueil.
+      return session.access.allowsRoute(path) ? null : AppRoutes.home;
     },
     routes: [
       GoRoute(

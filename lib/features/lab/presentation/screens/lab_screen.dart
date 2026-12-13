@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -103,6 +105,7 @@ class _PhoneQueue extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shown = _tabFilter(filter, _tabs);
+    final canEnter = context.allows(AppAction.enterLabResult);
     return ListView(
       padding: const EdgeInsets.only(bottom: AppDimens.space16),
       children: [
@@ -112,10 +115,12 @@ class _PhoneQueue extends StatelessWidget {
             for (final r in data.queue(shown))
               LabQueueRow(
                 request: r,
-                onTap: () {
-                  context.read<LabBloc>().add(LabRequestSelected(r.id));
-                  context.push(AppRoutes.labEntry);
-                },
+                onTap: canEnter
+                    ? () {
+                        context.read<LabBloc>().add(LabRequestSelected(r.id));
+                        context.push(AppRoutes.labEntry);
+                      }
+                    : null,
               ),
           ],
         ),
@@ -150,6 +155,7 @@ class _TabletQueue extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shown = _tabFilter(filter, _tabs);
+    final canEnter = context.allows(AppAction.enterLabResult);
     return SplitPanes(
       children: [
         Pane(
@@ -168,15 +174,19 @@ class _TabletQueue extends StatelessWidget {
                     LabQueueRow(
                       request: r,
                       highlighted: r.id == data.entry?.requestId,
-                      onTap: () =>
-                          context.read<LabBloc>().add(LabRequestSelected(r.id)),
+                      onTap: canEnter
+                          ? () => context.read<LabBloc>().add(
+                              LabRequestSelected(r.id),
+                            )
+                          : null,
                     ),
                 ],
               ),
             ],
           ),
         ),
-        Pane(child: LabEntryPane(entry: data.entry)),
+        // Sans le droit de saisir : pas de panneau de saisie.
+        Pane(child: LabEntryPane(entry: canEnter ? data.entry : null)),
       ],
     );
   }
@@ -233,7 +243,10 @@ class _DesktopQueue extends StatelessWidget {
       Pane(
         width: AppDimens.labEntryPaneWidth,
         divider: PaneDivider.left,
-        child: LabEntryPane(entry: data.entry, desktop: true),
+        child: LabEntryPane(
+          entry: context.allows(AppAction.enterLabResult) ? data.entry : null,
+          desktop: true,
+        ),
       ),
     ],
   );

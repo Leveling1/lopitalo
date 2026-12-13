@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
@@ -62,7 +64,7 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
                 '${file.bed} · ${file.service} · dossier ${file.fileNumber}',
             leading: TopBarLeading.back,
             actions: [
-              if (!file.archived)
+              if (!file.archived && context.allows(AppAction.admitPatient))
                 AppIconButton(
                   icon: AppIcons.moreVertical,
                   label: 'Plus',
@@ -82,7 +84,8 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
                       'Examens',
                       'Notes',
                       'Suivi clinique',
-                      if (wide) 'Historique',
+                      if (wide && context.allows(AppAction.readAudit))
+                        'Historique',
                     ],
                     selected: _tab,
                     horizontalPadding: wide
@@ -97,7 +100,7 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
                   ),
                 ],
               ),
-              if (!file.archived)
+              if (!file.archived && context.allows(AppAction.recordVitals))
                 Positioned(
                   right: wide ? AppDimens.space24 : AppDimens.space16,
                   bottom: wide ? AppDimens.space36 : AppDimens.space16,

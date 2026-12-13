@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/features/home/presentation/bloc/home_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -19,6 +21,7 @@ class CareHomePanes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canCheck = context.allows(AppAction.writeCare);
     return SplitPanes(
       children: [
         Pane(
@@ -46,9 +49,11 @@ class CareHomePanes extends StatelessWidget {
                     ListRow(
                       leading: AppCheckbox(
                         value: false,
-                        onChanged: (_) => context.read<HomeBloc>().add(
-                          HomeTaskCompleted(task.id),
-                        ),
+                        onChanged: canCheck
+                            ? (_) => context.read<HomeBloc>().add(
+                                HomeTaskCompleted(task.id),
+                              )
+                            : null,
                       ),
                       title: task.title,
                       subtitle: task.detail,

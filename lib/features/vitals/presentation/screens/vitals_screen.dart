@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:go_router/go_router.dart';
@@ -39,11 +41,13 @@ class VitalsScreen extends StatelessWidget {
                   icon: AppIcons.vitalSigns,
                   title: 'Aucun relevé pour ce patient',
                   detail: 'Les courbes apparaîtront après le premier relevé.',
-                  action: AppButton(
-                    label: 'Nouveau relevé',
-                    icon: AppIcons.add,
-                    onPressed: () => context.push(AppRoutes.vitalsNew),
-                  ),
+                  action: context.allows(AppAction.recordVitals)
+                      ? AppButton(
+                          label: 'Nouveau relevé',
+                          icon: AppIcons.add,
+                          onPressed: () => context.push(AppRoutes.vitalsNew),
+                        )
+                      : null,
                 ),
               ),
             )
@@ -98,15 +102,16 @@ class _TabletSheet extends StatelessWidget {
             ObservationSheet(data: data),
           ],
         ),
-        Positioned(
-          right: AppDimens.space24,
-          bottom: AppDimens.space36,
-          child: AppFab(
-            icon: AppIcons.add,
-            label: 'Nouveau relevé',
-            onPressed: () => context.push(AppRoutes.vitalsNew),
+        if (context.allows(AppAction.recordVitals))
+          Positioned(
+            right: AppDimens.space24,
+            bottom: AppDimens.space36,
+            child: AppFab(
+              icon: AppIcons.add,
+              label: 'Nouveau relevé',
+              onPressed: () => context.push(AppRoutes.vitalsNew),
+            ),
           ),
-        ),
       ],
     ),
   );
@@ -132,11 +137,13 @@ class _DesktopSheet extends StatelessWidget {
             children: [
               SheetToolbar(
                 periods: data.periods,
-                action: AppButton(
-                  label: 'Nouveau relevé',
-                  icon: AppIcons.add,
-                  onPressed: () => context.push(AppRoutes.vitalsNew),
-                ),
+                action: context.allows(AppAction.recordVitals)
+                    ? AppButton(
+                        label: 'Nouveau relevé',
+                        icon: AppIcons.add,
+                        onPressed: () => context.push(AppRoutes.vitalsNew),
+                      )
+                    : null,
               ),
               ObservationSheet(
                 data: data,

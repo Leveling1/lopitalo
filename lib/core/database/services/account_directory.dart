@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../access/app_access.dart';
 import '../../access/current_account.dart';
 import '../../access/permissions.dart';
 import '../../enums/enums.dart';
@@ -82,6 +83,7 @@ class AccountDirectory {
     if (account == null) throw StateError('Compte introuvable');
     final current = await loadAccount(accountId);
     final roles = await rolesOf(accountId);
+    final access = accessOf(current);
     final establishment = await (_db.select(
       _db.establishments,
     )..where((e) => e.id.equals(account.establishmentId))).getSingle();
@@ -108,7 +110,7 @@ class AccountDirectory {
               ? visible.first.name
               : "Tout l'établissement");
     return Session(
-      workspace: workspaceFor(current),
+      workspace: access.workspace,
       initials: _initials(account.lastName, account.firstName),
       fullName: '${account.lastName} ${account.firstName}'.trim(),
       roleLabel: roles.isEmpty
@@ -118,20 +120,19 @@ class AccountDirectory {
       establishmentName: establishment.name,
       serviceOptions: visible.map((u) => u.name).toList(),
       syncStatus: 'Hors ligne',
+      access: access,
     );
   }
 
+  /// Droits vus par l'interface (menu, écrans, boutons, accueil).
+  static AppAccess accessOf(CurrentAccount account) => AppAccess(
+    permissions: account.permissions,
+    wholeEstablishment: account.wholeEstablishment,
+  );
+
   /// Espace de travail ouvert après la connexion, d'après les droits.
-  static WorkspaceKind workspaceFor(CurrentAccount account) {
-    if (account.can(Permissions.labResultWrite) &&
-        !account.can(Permissions.patientAdmit)) {
-      return WorkspaceKind.lab;
-    }
-    if (account.wholeEstablishment && account.can(Permissions.usersManage)) {
-      return WorkspaceKind.direction;
-    }
-    return WorkspaceKind.care;
-  }
+  static WorkspaceKind workspaceFor(CurrentAccount account) =>
+      accessOf(account).workspace;
 
   static String _initials(String last, String first) {
     String head(String s) => s.trim().isEmpty ? '' : s.trim()[0].toUpperCase();

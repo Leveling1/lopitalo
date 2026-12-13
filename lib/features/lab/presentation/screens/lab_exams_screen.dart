@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/features/lab/presentation/bloc/lab_bloc.dart';
@@ -27,7 +29,7 @@ class LabExamsScreen extends StatelessWidget {
           subtitle: data.patient,
           leading: TopBarLeading.back,
         ),
-        fab: data.hasPatient
+        fab: data.hasPatient && context.allows(AppAction.requestExam)
             ? AppFab(
                 icon: AppIcons.add,
                 label: 'Demander',

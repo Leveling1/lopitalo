@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -69,7 +71,9 @@ class FileTabBody extends StatelessWidget {
           ),
           child: FileAlarm(
             file: file,
-            onSeen: () => context.read<PatientsBloc>().add(const PatientSeen()),
+            onSeen: context.allows(AppAction.markSeen)
+                ? () => context.read<PatientsBloc>().add(const PatientSeen())
+                : null,
           ),
         ),
         LastReading(file: file),
@@ -101,19 +105,22 @@ class FileTabBody extends StatelessWidget {
       2 => [
         FileExams(
           file: file,
-          onRequest: file.archived
+          onRequest: file.archived || !context.allows(AppAction.requestExam)
               ? null
               : () => context.push(AppRoutes.labRequest),
         ),
       ],
       3 => [LastNote(file: file)],
       _ => [
-        Padding(
-          padding: const EdgeInsets.all(AppDimens.space16),
-          child: AppButton(
-            label: "Ouvrir l'historique du dossier",
-            style: AppButtonStyle.secondary,
-            onPressed: () => context.push(AppRoutes.auditRecord),
+        AccessGate(
+          action: AppAction.readAudit,
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimens.space16),
+            child: AppButton(
+              label: "Ouvrir l'historique du dossier",
+              style: AppButtonStyle.secondary,
+              onPressed: () => context.push(AppRoutes.auditRecord),
+            ),
           ),
         ),
       ],
@@ -147,12 +154,13 @@ class FilePanes extends StatelessWidget {
                 children: [
                   FileAlarm(file: file),
                   const SizedBox(height: AppDimens.space10),
-                  if (!file.archived)
+                  if (!file.archived && context.allows(AppAction.markSeen))
                     AppButton(
                       label: 'Marquer « vu »',
                       icon: AppIcons.checkCircle,
                       style: AppButtonStyle.secondary,
-                      onPressed: () {},
+                      onPressed: () =>
+                          context.read<PatientsBloc>().add(const PatientSeen()),
                     ),
                 ],
               ),
@@ -168,7 +176,7 @@ class FilePanes extends StatelessWidget {
             ClinicalFollowupSummary(file: file),
             FileExams(
               file: file,
-              onRequest: file.archived
+              onRequest: file.archived || !context.allows(AppAction.requestExam)
                   ? null
                   : () => context.push(AppRoutes.labRequest),
             ),

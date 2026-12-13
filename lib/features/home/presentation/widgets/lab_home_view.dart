@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
+import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -67,20 +69,27 @@ class _Queue extends StatelessWidget {
   final List<QueueEntry> entries;
 
   @override
-  Widget build(BuildContext context) => SliverPadding(
-    padding: const EdgeInsets.symmetric(horizontal: AppDimens.space16),
-    sliver: SliverList.separated(
-      itemCount: entries.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppDimens.listGap),
-      itemBuilder: (context, i) => QueueRow(
-        exam: entries[i].exam,
-        where: entries[i].where,
-        wait: entries[i].wait,
-        step: entries[i].step,
-        urgent: entries[i].urgent,
-        onTap: () =>
-            context.read<HomeBloc>().add(HomeExamOpened(entries[i].requestId)),
+  Widget build(BuildContext context) {
+    // Sans le droit de saisir un résultat, la file se consulte seulement.
+    final canEnter = context.allows(AppAction.enterLabResult);
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppDimens.space16),
+      sliver: SliverList.separated(
+        itemCount: entries.length,
+        separatorBuilder: (_, _) => const SizedBox(height: AppDimens.listGap),
+        itemBuilder: (context, i) => QueueRow(
+          exam: entries[i].exam,
+          where: entries[i].where,
+          wait: entries[i].wait,
+          step: entries[i].step,
+          urgent: entries[i].urgent,
+          onTap: canEnter
+              ? () => context.read<HomeBloc>().add(
+                  HomeExamOpened(entries[i].requestId),
+                )
+              : null,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

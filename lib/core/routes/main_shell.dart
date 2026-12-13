@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../access/app_access.dart';
 import '../enums/enums.dart';
 import '../navigation/app_navigation.dart';
 import '../session/session.dart';
@@ -86,10 +87,12 @@ class MainShell extends StatelessWidget {
     );
   }
 
-  /// « Admettre un patient » : accueil et plan des lits des soignants.
+  /// « Admettre un patient » : accueil et plan des lits des soignants qui
+  /// ont le droit d'admettre.
   static AppFab? _admitFor(BuildContext context, Session session, String path) {
     final selected = AppNavigation.selectedFor(path);
     if (session.workspace != WorkspaceKind.care ||
+        !session.allows(AppAction.admitPatient) ||
         (selected != AppRoutes.home && path != AppRoutes.ward)) {
       return null;
     }
