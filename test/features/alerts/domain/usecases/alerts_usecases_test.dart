@@ -29,6 +29,37 @@ void main() {
     },
   );
 
+  test(
+    'laboratoire sans accès aux dossiers : peut lire et régler ses alertes locales',
+    () async {
+      final stack = await ClinicStack.create();
+      addTearDown(stack.dispose);
+      final me = stack.current.value;
+      stack.current.value = CurrentAccount(
+        accountId: me.accountId,
+        establishmentId: me.establishmentId,
+        permissions: {Permissions.labRead, Permissions.labResultWrite},
+        wholeEstablishment: false,
+        unitIds: {},
+      );
+      final repository = AlertsRepositoryImpl(alertsSource(stack));
+      final result = await GetAlertsData(repository, stack.current)(null);
+      expect(result.isRight(), isTrue);
+      final data = result.getOrElse(() => throw StateError('alertes'));
+      expect(
+        (await SetAlertRule(repository, stack.current)(
+          data.soundSettings.first,
+        )).isRight(),
+        isTrue,
+      );
+      stack.current.clear();
+      expect(
+        (await GetAlertsData(repository, stack.current)(null)).isLeft(),
+        isTrue,
+      );
+    },
+  );
+
   test('heure future : aujourd’hui ; heure passée : demain', () async {
     final now = DateTime(2026, 12, 31, 23, 30);
     final resolve = ResolveReminderTime(now: () => now);

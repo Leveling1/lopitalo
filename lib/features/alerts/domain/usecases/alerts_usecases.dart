@@ -23,7 +23,10 @@ class GetAlertsData extends _AlertsUseCase<AlertsData, String?> {
 
   @override
   Future<Either<Failure, AlertsData>> call(String? selectedId) async {
-    final denied = current.deniedUnless({Permissions.patientRead});
+    final denied = current.deniedUnless({
+      Permissions.patientRead,
+      Permissions.labRead,
+    });
     if (denied != null) return Left(denied);
     return repository.getAlertsData(selectedId);
   }
@@ -102,7 +105,7 @@ class NewReminder extends Equatable {
   List<Object?> get props => [text, dueAt, repeatMin, recipient, admissionId];
 }
 
-/// Crée un rappel pour le patient ouvert.
+/// Crée un rappel pour le séjour choisi, sinon celui du patient ouvert.
 class CreateReminder extends _AlertsUseCase<Unit, NewReminder> {
   CreateReminder(super.repository, super.current);
 
