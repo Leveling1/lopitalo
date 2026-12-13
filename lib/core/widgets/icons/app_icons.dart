@@ -38,7 +38,7 @@ enum AppIcons {
   heart('heart', hasOutline: false),
   history('history', hasOutline: true),
   home('home', hasOutline: true),
-  hospital('hospital', hasOutline: false),
+  hospital('hospital', hasOutline: true),
   info('info', hasOutline: false),
   key('key', hasOutline: false),
   lab('lab', hasOutline: true),
