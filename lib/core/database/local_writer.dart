@@ -232,6 +232,65 @@ class LocalWriter {
 
   Future<Hlc> _nextHlc() async => (await clock()).next();
 
+  /// Trace d'ouverture d'un dossier (docs/securite.md §11.2).
+  ///
+  /// Ajout seul, sans colonnes de modification : la ligne est signée par
+  /// l'appareil, puis ajoutée au journal pour être synchronisée.
+  Future<String> logAccess({
+    required String patientId,
+    required String context,
+    String? admissionId,
+    String? visitId,
+  }) async {
+    final device = _context.value;
+    final accountId = device.accountId;
+    if (accountId == null) throw StateError('Aucun compte connecté.');
+    final rowId = newId();
+    final changes = <String, Object?>{
+      'establishment_id': device.establishmentId,
+      'patient_id': patientId,
+      'visit_id': visitId,
+      'admission_id': admissionId,
+      'account_id': accountId,
+      'device_id': device.deviceId,
+      'opened_at': _sqlValue(_now().toUtc()),
+      'context': context,
+    };
+    changes['signature'] = await _keys.sign(
+      SyncOperation.signedBytes(
+        id: rowId,
+        establishmentId: device.establishmentId,
+        hlc: '',
+        deviceId: device.deviceId,
+        accountId: accountId,
+        table: 'record_access_logs',
+        rowId: rowId,
+        action: SyncOperation.actionInsert,
+        changesJson: SyncOperation.encodeChanges(changes),
+        schemaVersion: AppDatabase.currentSchemaVersion,
+      ),
+    );
+    final hlc = await _nextHlc();
+    await transaction(() async {
+      final row = {'id': rowId, ...changes};
+      final columns = row.keys.toList();
+      await _db.customInsert(
+        'INSERT INTO record_access_logs (${columns.map(_quote).join(', ')}) '
+        'VALUES (${List.filled(columns.length, '?').join(', ')})',
+        variables: [for (final c in columns) Variable(row[c])],
+        updates: {_db.recordAccessLogs},
+      );
+      await _record(
+        'record_access_logs',
+        rowId,
+        SyncOperation.actionInsert,
+        changes,
+        hlc,
+      );
+    });
+    return rowId;
+  }
+
   TableInfo<Table, dynamic> _table(String name) {
     if (AppDatabase.localOnlyTables.contains(name) ||
         name == 'ops' ||
