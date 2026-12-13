@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/features/patients/data/repositories/patients_repository_impl.dart';
@@ -29,6 +30,47 @@ void main() {
 
   Future<PatientsState> next(bool Function(PatientsState) test) =>
       bloc.stream.firstWhere(test);
+
+  test(
+    'les admissions du jour incluent les sorties et gardent le filtre après relecture',
+    () async {
+      final source = patientsSource(s);
+      final yesterday = DateTime.now().subtract(const Duration(days: 1));
+      final oldId = await source.admit(fakeAdmission());
+      await s.t.writer.update('admissions', oldId, {'admitted_at': yesterday});
+      final todayId = await source.admit(fakeAdmission());
+      await source.discharge(todayId, 'Sorti');
+      bloc.add(
+        PatientsRequested(
+          scope: PatientScope(hospital: true, period: 'admissions'),
+        ),
+      );
+      final today = await next((x) => x.status == LoadStatus.success);
+      expect(today.data!.patients.map((p) => p.admissionId), [todayId]);
+      expect(today.data!.service, 'Tout l’hôpital');
+      bloc.add(const PatientsRequested());
+      final again = await next((x) => x.status == LoadStatus.success);
+      expect(again.data!.patients.map((p) => p.admissionId), [todayId]);
+      bloc.add(
+        PatientsRequested(
+          scope: PatientScope(hospital: true, period: 'discharges'),
+        ),
+      );
+      final out = await next(
+        (x) =>
+            x.status == LoadStatus.success &&
+            x.data!.listTitle == 'Sorties d’aujourd’hui',
+      );
+      expect(out.data!.archives, hasLength(1));
+      bloc.add(PatientsRequested(scope: PatientScope()));
+      final all = await next(
+        (x) =>
+            x.status == LoadStatus.success &&
+            x.data!.service != 'Tout l’hôpital',
+      );
+      expect(all.data!.patients.map((p) => p.admissionId), [oldId]);
+    },
+  );
 
   test('admet un patient puis le fait sortir', () async {
     bloc.add(const PatientsRequested());

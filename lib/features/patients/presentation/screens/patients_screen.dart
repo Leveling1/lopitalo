@@ -30,20 +30,21 @@ class PatientsScreen extends StatelessWidget {
         return AppPage(
           navigation: true,
           topBar: MainTopBar(
-            title: 'Patients',
+            title: data.listTitle,
             subtitle: '${data.service} · ${data.patients.length} affichés',
-            desktopTitle: 'Patients hospitalisés',
+            desktopTitle: data.listTitle == 'Patients'
+                ? 'Patients hospitalisés'
+                : data.listTitle,
             search: true,
           ),
           body: data.patients.isEmpty
               ? Center(
                   child: EmptyState(
                     icon: AppIcons.bed,
-                    title: 'Aucun patient hospitalisé',
+                    title: 'Aucun séjour à afficher',
                     detail: data.service.isEmpty
                         ? "Votre compte n'a aucun service de soins."
-                        : 'Les admissions du service ${data.service} '
-                              "s'afficheront ici.",
+                        : 'Aucun séjour ne correspond au filtre sélectionné.',
                     action: data.service.isEmpty ? null : admit,
                   ),
                 )

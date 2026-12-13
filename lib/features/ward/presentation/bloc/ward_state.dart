@@ -3,6 +3,7 @@ part of 'ward_bloc.dart';
 class WardState extends Equatable {
   const WardState({
     this.serviceStatus = LoadStatus.initial,
+    this.onlyFree = false,
     this.serviceQuery = '',
     this.visibleServices = const [],
     this.status = LoadStatus.initial,
@@ -14,6 +15,7 @@ class WardState extends Equatable {
     this.visibleRooms = const [],
   });
 
+  final bool onlyFree;
   final String serviceQuery;
   final List<WardService> visibleServices;
   final LoadStatus status;
@@ -30,6 +32,7 @@ class WardState extends Equatable {
   final List<WardRoom> visibleRooms;
 
   WardState copyWith({
+    bool? onlyFree,
     String? serviceQuery,
     List<WardService>? visibleServices,
     LoadStatus? status,
@@ -41,6 +44,7 @@ class WardState extends Equatable {
     WardBedFilter? bedFilter,
     List<WardRoom>? visibleRooms,
   }) => WardState(
+    onlyFree: onlyFree ?? this.onlyFree,
     serviceQuery: serviceQuery ?? this.serviceQuery,
     visibleServices: visibleServices ?? this.visibleServices,
     status: status ?? this.status,
@@ -55,6 +59,7 @@ class WardState extends Equatable {
 
   @override
   List<Object?> get props => [
+    onlyFree,
     serviceQuery,
     visibleServices,
     status,

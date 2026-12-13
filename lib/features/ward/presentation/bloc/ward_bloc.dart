@@ -42,6 +42,10 @@ class WardBloc extends Bloc<WardEvent, WardState> {
        _updateRoom = updateRoom,
        _deleteRoom = deleteRoom,
        super(const WardState()) {
+    on<WardAvailabilityFilterChanged>((e, emit) async {
+      emit(state.copyWith(onlyFree: e.onlyFree));
+      await _searchServices(emit);
+    });
     on<WardServicesSearchChanged>((e, emit) async {
       emit(state.copyWith(serviceQuery: e.query));
       await _searchServices(emit);
@@ -150,7 +154,11 @@ class WardBloc extends Bloc<WardEvent, WardState> {
     final data = state.data;
     if (data == null) return;
     final result = await _search(
-      SearchWardServicesParams(data.services, state.serviceQuery),
+      SearchWardServicesParams(
+        data.services,
+        state.serviceQuery,
+        onlyFree: state.onlyFree,
+      ),
     );
     result.fold(
       (failure) => emit(state.copyWith(failure: failure)),

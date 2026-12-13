@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:lopitalo/features/patients/domain/usecases/validate_admission_step.dart';
 import 'package:dartz/dartz.dart';
 import 'package:equatable/equatable.dart';
@@ -20,7 +21,9 @@ class GetPatientsData extends UseCase<PatientsData, NoParams> {
   Future<Either<Failure, PatientsData>> call(NoParams params) async {
     final denied = _current.deniedUnless({Permissions.patientRead});
     if (denied != null) return Left(denied);
-    return _repository.getPatientsData();
+    return _repository.getPatientsData(
+      scope: params is PatientScope ? params : null,
+    );
   }
 }
 

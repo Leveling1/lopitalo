@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/buttons/app_icon_button.dart';
@@ -8,6 +10,7 @@ import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
+import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/audit/domain/entities/audit_data.dart';
 import 'package:lopitalo/features/audit/presentation/widgets/audit_builder.dart';
 import 'package:lopitalo/features/audit/presentation/widgets/audit_filter_sheet.dart';
@@ -20,14 +23,31 @@ class AuditScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
+    void goBack() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(AppRoutes.settings);
+      }
+    }
+
     return AuditBuilder(
       builder: (context, data) => AppPage(
         navigation: true,
         topBar: MainTopBar(
           title: 'Historique',
           subtitle: data.service,
-          searchHint: 'Rechercher un patient, une personne',
+          search: false,
           account: false,
+          leading: TopBarLeading.back,
+          onLeading: goBack,
+          desktopExtra: [
+            AppIconButton(
+              icon: AppIcons.arrowLeft,
+              label: 'Retour',
+              onPressed: goBack,
+            ),
+          ],
           actions: [
             if (layout.isTablet)
               AppIconButton(

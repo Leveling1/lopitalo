@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
@@ -55,30 +56,69 @@ class PatientsLocalDataSource {
   static const _stayDays = [3, 5];
 
   /// [admissionId] : séjour affiché ; par défaut, le dossier ouvert.
-  Future<PatientsData> readData([String? admissionId]) async {
+  Future<PatientsData> readData([
+    String? admissionId,
+    PatientScope? scope,
+  ]) async {
     final now = _now();
     final unit = await _reader.activeUnit();
-    final stays = unit == null
-        ? const <OpenStay>[]
-        : await _reader.openStays(unit.id);
+    final units = scope?.hospital == true
+        ? await _reader.careUnits()
+        : [if (unit != null) unit];
+    final stays = <OpenStay>[];
+    final filter = scope ?? PatientScope();
+    final local = now.toLocal();
+    final start = DateTime(local.year, local.month, local.day);
+    final end = DateTime(local.year, local.month, local.day + 1);
+    for (final u in units) {
+      if (filter.period.isEmpty) {
+        stays.addAll(await _reader.openStays(u.id));
+        continue;
+      }
+      final admissions =
+          await (_db.select(_db.admissions)
+                ..where((a) {
+                  final date = filter.period == 'discharges'
+                      ? a.dischargedAt
+                      : a.admittedAt;
+                  return a.deletedAt.isNull() &
+                      a.unitId.equals(u.id) &
+                      (filter.period.isEmpty
+                          ? a.dischargedAt.isNull()
+                          : date.isBiggerOrEqualValue(start.toUtc()) &
+                                date.isSmallerThanValue(end.toUtc()));
+                })
+                ..orderBy([(a) => OrderingTerm.desc(a.admittedAt)]))
+              .get();
+      for (final a in admissions) {
+        if (filter.includes(a.admittedAt, a.dischargedAt, now)) {
+          stays.add(await _reader.stay(a.id));
+        }
+      }
+    }
     final rows = [for (final s in stays) await _row(s, now)];
     final selected = stays
         .where((s) => s.admission.id == (admissionId ?? _context.admissionId))
         .firstOrNull;
     final file = (selected ?? stays.firstOrNull) == null
         ? null
-        : await _file(selected ?? stays.first, unit!, now);
+        : await _file(
+            selected ?? stays.first,
+            units.firstWhere(
+              (u) => u.id == (selected ?? stays.first).admission.unitId,
+            ),
+            now,
+          );
     final leavingToday = stays.where((s) {
       final planned = s.admission.plannedDischargeAt;
       return planned != null && ClinicalFormat.calendarDays(now, planned) <= 0;
     }).length;
-    final archives = unit == null
-        ? const <ArchivedStay>[]
-        : await _archives(unit.id);
+    final archives = [for (final u in units) ...await _archives(u.id, filter)];
     return PatientsData(
-      service: unit?.name ?? '',
+      listTitle: filter.period.isEmpty ? 'Patients' : filter.label,
+      service: scope?.hospital == true ? 'Tout l’hôpital' : unit?.name ?? '',
       filters: [
-        ('Hospitalisés', stays.length),
+        (scope?.label ?? 'Hospitalisés', stays.length),
         ("Sortie prévue aujourd'hui", leavingToday),
         ('Archives', null),
       ],
@@ -86,7 +126,7 @@ class PatientsLocalDataSource {
       selected: file,
       admission: await _draft(unit, now),
       archiveCount: archives.length,
-      archiveMonths: const ['Tous'],
+      archiveMonths: [filter.period == 'discharges' ? 'Aujourd’hui' : 'Tous'],
       archiveTitle: 'Séjours terminés',
       archiveMeta: '${archives.length} séjour${archives.length > 1 ? 's' : ''}',
       archives: archives,
@@ -241,14 +281,24 @@ class PatientsLocalDataSource {
     );
   }
 
-  Future<List<ArchivedStay>> _archives(String unitId) async {
+  Future<List<ArchivedStay>> _archives(
+    String unitId,
+    PatientScope filter,
+  ) async {
+    final now = _now().toLocal();
+    final start = DateTime(now.year, now.month, now.day).toUtc();
+    final end = DateTime(now.year, now.month, now.day + 1).toUtc();
     final ended =
         await (_db.select(_db.admissions)
               ..where(
                 (a) =>
                     a.deletedAt.isNull() &
                     a.dischargedAt.isNotNull() &
-                    a.unitId.equals(unitId),
+                    a.unitId.equals(unitId) &
+                    (filter.period == 'discharges'
+                        ? a.dischargedAt.isBiggerOrEqualValue(start) &
+                              a.dischargedAt.isSmallerThanValue(end)
+                        : const Constant(true)),
               )
               ..orderBy([(a) => OrderingTerm.desc(a.dischargedAt)])
               ..limit(200))

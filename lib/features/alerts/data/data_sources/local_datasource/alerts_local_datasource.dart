@@ -68,7 +68,10 @@ class AlertsLocalDataSource {
     'discharge_overdue': ('Sortie prévue', 'Aujourd’hui ou date dépassée'),
   };
 
-  Future<AlertsData> readData([String? selectedId]) async {
+  Future<AlertsData> readData([
+    String? selectedId,
+    bool hospital = false,
+  ]) async {
     final now = _now();
     final deviceSettings = await (_db.select(
       _db.notifications,
@@ -79,9 +82,10 @@ class AlertsLocalDataSource {
     bool on(String type) =>
         rules.where((r) => r.alertType == type).firstOrNull?.enabled ?? true;
     final unit = await _reader.activeUnit();
-    final stays = unit == null
-        ? const <OpenStay>[]
-        : await _reader.openStays(unit.id);
+    final units = hospital
+        ? await _reader.careUnits()
+        : [if (unit != null) unit];
+    final stays = [for (final u in units) ...await _reader.openStays(u.id)];
     final hidden = await _hiddenIds(now);
     final all = <(AlertItem, OpenStay?)>[
       if (on('unseen')) ..._unseen(stays, now),
@@ -119,7 +123,7 @@ class AlertsLocalDataSource {
         .firstOrNull
         ?.repeatMin;
     return AlertsData(
-      service: unit?.name ?? '',
+      service: hospital ? 'Tout l’hôpital' : unit?.name ?? '',
       tabs: ['À traiter · ${alerts.length}', 'Traitées · ${handled.length}'],
       alerts: [for (final (a, _) in alerts) a],
       handled: handled,

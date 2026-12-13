@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:dartz/dartz.dart' show Either;
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,7 +35,14 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
        _searchPatients = searchPatients ?? SearchPatients(),
        super(const PatientsState()) {
     on<PatientsRequested>((e, emit) {
-      if (e.reset) emit(const PatientsState());
+      if (e.reset) {
+        _scope = null;
+        emit(const PatientsState());
+      }
+      if (e.scope != null) {
+        _scope = e.scope;
+        emit(const PatientsState());
+      }
       return _load(emit);
     });
     on<PatientsSearchChanged>(_onSearchChanged, transformer: debounce());
@@ -65,6 +73,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     return super.close();
   }
 
+  PatientScope? _scope;
   final GetPatientsData _getPatientsData;
   final OpenPatientFile _openFile;
   final AdmitPatient _admit;
@@ -72,9 +81,13 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
   final DischargePatient _discharge;
   final SearchPatients _searchPatients;
 
+  int _loadVersion = 0;
+
   Future<void> _load(Emitter<PatientsState> emit) async {
+    final version = ++_loadVersion;
     emit(state.copyWith(status: LoadStatus.loading));
-    final result = await _getPatientsData(NoParams());
+    final result = await _getPatientsData(_scope ?? NoParams());
+    if (version != _loadVersion || emit.isDone) return;
     await result.fold<Future<void>>(
       (failure) async =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
@@ -101,6 +114,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     final result = await _searchPatients(
       SearchPatientsParams(patients: data.patients, query: event.query),
     );
+    if (!identical(state.data, data) || emit.isDone) return;
     result.fold(
       (failure) => emit(state.copyWith(failure: failure)),
       (found) => emit(state.copyWith(query: event.query, results: found)),

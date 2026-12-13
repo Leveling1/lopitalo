@@ -9,13 +9,15 @@ sealed class AlertsEvent extends Equatable {
 
 /// Demande les données (à l'ouverture, ou pour réessayer).
 final class AlertsRequested extends AlertsEvent {
-  const AlertsRequested({this.reset = false});
+  const AlertsRequested({this.reset = false, this.hospital});
+
+  final bool? hospital;
 
   /// Autre session : les données précédentes sont oubliées d'abord.
   final bool reset;
 
   @override
-  List<Object?> get props => [reset];
+  List<Object?> get props => [reset, hospital];
 }
 
 /// Onglet « À traiter » ou « Traitées ».

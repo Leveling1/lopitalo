@@ -72,7 +72,11 @@ class AccountSheet extends StatelessWidget {
               name: session.establishmentName,
               detail: "Changer d'établissement",
               chevron: true,
-              onTap: () => leave(AppRoutes.join),
+              onTap: () {
+                final router = GoRouter.of(context);
+                Navigator.of(context).pop();
+                router.push(AppRoutes.join);
+              },
             ),
             Padding(
               padding: const EdgeInsets.only(top: AppDimens.space4),

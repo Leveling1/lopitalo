@@ -62,6 +62,30 @@ void main() {
     expect(all.visibleServices, all.data!.services);
   });
 
+  test(
+    'le filtre lits libres est conservé après rechargement et peut être retiré',
+    () async {
+      bloc.add(const WardRequested());
+      await next(
+        (x) => x.status == LoadStatus.success && x.visibleServices.isNotEmpty,
+      );
+      bloc.add(const WardAvailabilityFilterChanged(true));
+      final free = await next(
+        (x) => x.onlyFree && x.visibleServices.every((s) => s.freeCount > 0),
+      );
+      expect(free.visibleServices.every((s) => s.freeCount > 0), isTrue);
+      bloc.add(const WardRequested());
+      final again = await next((x) => x.status == LoadStatus.success);
+      expect(again.onlyFree, isTrue);
+      bloc.add(const WardAvailabilityFilterChanged(false));
+      final all = await next(
+        (x) =>
+            !x.onlyFree && x.visibleServices.length == x.data!.services.length,
+      );
+      expect(all.visibleServices, all.data!.services);
+    },
+  );
+
   for (final existing in [false, true]) {
     test('choix avant admission, dossier déjà ouvert : $existing', () async {
       if (existing) await patientsSource(s).admit(fakeAdmission());

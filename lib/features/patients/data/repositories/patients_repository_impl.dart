@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
@@ -12,8 +13,9 @@ class PatientsRepositoryImpl implements PatientsRepository {
   final PatientsLocalDataSource _local;
 
   @override
-  Future<Either<Failure, PatientsData>> getPatientsData() =>
-      _guard(_local.readData);
+  Future<Either<Failure, PatientsData>> getPatientsData({
+    PatientScope? scope,
+  }) => _guard(() => _local.readData(null, scope));
 
   @override
   Future<Either<Failure, Unit>> openFile(String admissionId) =>

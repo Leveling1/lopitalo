@@ -70,6 +70,7 @@ class HomeLocalDataSource {
           u.name,
           staysByUnit[u.id]!.where((s) => s.bed != null).length,
           beds[u.id] ?? 0,
+          unitId: u.id,
         ),
     ];
     final totalBeds = occupancy.fold<int>(0, (a, o) => a + o.total);

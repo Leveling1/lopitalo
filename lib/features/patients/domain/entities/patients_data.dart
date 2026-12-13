@@ -231,6 +231,7 @@ class AdmissionDraft extends Equatable {
 /// Tout ce qu'affichent les écrans des patients.
 class PatientsData extends Equatable {
   const PatientsData({
+    this.listTitle = 'Patients',
     required this.service,
     required this.filters,
     required this.patients,
@@ -243,6 +244,7 @@ class PatientsData extends Equatable {
     required this.archives,
   });
 
+  final String listTitle;
   final String service;
 
   /// Filtres de la liste (nombre facultatif).
@@ -260,6 +262,7 @@ class PatientsData extends Equatable {
 
   @override
   List<Object?> get props => [
+    listTitle,
     service,
     filters,
     patients,

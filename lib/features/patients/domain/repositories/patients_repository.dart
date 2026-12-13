@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
@@ -6,7 +7,7 @@ import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
 abstract class PatientsRepository {
   /// Lit les données depuis la base locale (hors ligne d'abord). La fiche
   /// affichée est celle du dossier ouvert.
-  Future<Either<Failure, PatientsData>> getPatientsData();
+  Future<Either<Failure, PatientsData>> getPatientsData({PatientScope? scope});
 
   /// Ouvre la fiche d'un séjour : la trace d'ouverture est enregistrée.
   Future<Either<Failure, Unit>> openFile(String admissionId);
