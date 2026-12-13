@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/alerts/presentation/bloc/lab_result_notifications_cubit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/di/service_locator.dart';
@@ -33,6 +34,10 @@ class BlocScope extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider<LabResultNotificationsCubit>(
+          lazy: false,
+          create: (_) => sl<LabResultNotificationsCubit>(),
+        ),
         BlocProvider<DischargeNotificationsCubit>(
           lazy: false,
           create: (_) => sl<DischargeNotificationsCubit>(),

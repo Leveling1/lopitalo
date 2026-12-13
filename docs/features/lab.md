@@ -7,18 +7,19 @@
 **Ce qu'elle fait**
 
 *Côté service de soins*
-- **Demander un ou plusieurs examens** pour un patient, et les marquer **urgents** si besoin.
+- **Demander un ou plusieurs examens** en saisie libre pour un patient : chaque champ renseigné fait apparaître un nouveau champ vide. Les champs vides sont ignorés à l’envoi. Les demandes peuvent être marquées **urgentes**.
 - Suivre l'état de chaque demande : demandé, **reçu par le labo**, résultat disponible.
 - **Examens en attente** : liste des examens du service qui n'ont pas encore de résultat.
 
 *Côté laboratoire*
 - **File des demandes** de tous les services, **urgentes en premier**.
 - Marquer une demande comme reçue.
-- **Saisir le résultat**. Seul un laborantin peut le faire.
+- **Saisir le résultat en texte libre**. Tout compte disposant de `lab.result.write` peut le faire, depuis la file ou en cliquant sur une demande en cours du dossier patient.
 
 *Automatiquement*
 - Le centre `alerts` calcule les examens urgents non reçus ; le délai de rappel est paramétré mais aucune alarme système toutes les 10 minutes n’est encore déclenchée.
-- Les résultats récents sont visibles dans les alertes calculées du service, sans notification système.
+- Une réponse déclenche une notification système générique sur l’appareil du demandeur connecté (si les notifications sont autorisées). Les réponses synchronisées sont détectées à leur arrivée et chaque résultat est notifié une seule fois par compte et appareil. Sans réseau, la notification d’un autre appareil attend la synchronisation.
+- Les résultats récents restent dans les alertes du service ; les réponses aux demandes du compte connecté restent accessibles jusqu’à leur traitement, même après 24 heures.
 
 **Écrans** : demande d'examen, examens d'un patient (onglet de la fiche patient), examens en attente du service, file du laboratoire, saisie d'un résultat.
 
@@ -30,6 +31,8 @@
 
 **Dépend de** : `patients`. **Utilisée par** : `ward` (badge), `handover`, `alerts`.
 
-Le catalogue local définit les paramètres : les résultats numériques et textuels sont écrits dans `exam_results` et `exam_result_values`, avec historique des valeurs. Le lien éventuel vers un paramètre vital existe dans le schéma ; il ne garantit pas une recopie automatique dans les relevés du service.
+Les noms saisis sont conservés dans des types d’examens textuels, créés ou réutilisés dans la transaction locale de la demande. Aucun choix dans le catalogue n’est demandé à l’utilisateur. Le schéma et les opérations de synchronisation existants sont conservés. Les résultats libres sont stockés dans `exam_results.conclusion` ; les valeurs structurées et leurs historiques déjà enregistrés restent consultables.
 
-Les lectures et écritures utilisent SQLite et `LocalWriter`. La recherche du catalogue est faite dans le bloc après 300 ms, conserve les choix par identifiant et repart vide à chaque ouverture. Le bouton « Marquer reçu » est affiché près de « Valider le résultat » tant que la réception n’est pas faite. L’accueil labo peut fournir `ClinicalContext.examRequestId` pour ouvrir directement la demande choisie ; une demande explicite périmée ne déclenche aucun remplacement automatique.
+Les lectures et écritures utilisent SQLite et `LocalWriter`. Le bloc gère les champs successifs, et les use cases vérifient les permissions et refusent une demande ou une réponse vide. Le bouton « Marquer reçu » reste affiché près de « Valider le résultat » tant que la réception n’est pas faite. L’accueil labo peut fournir `ClinicalContext.examRequestId` pour ouvrir directement la demande choisie ; une demande explicite périmée ne déclenche aucun remplacement automatique.
+
+Le centre `alerts` écoute les changements de session et de données pour détecter les résultats destinés au demandeur. Une réception de synchronisation déclenche le même contrôle qu’une écriture locale. La table locale `notifications` conserve les reçus pour éviter les doublons après redémarrage. La notification système ne contient aucune donnée clinique et invite à ouvrir Lopitalo. Le contrôle fonctionne pendant l’exécution de l’application et à sa prochaine ouverture ; aucun service de push ne réveille une application arrêtée.

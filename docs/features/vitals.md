@@ -6,6 +6,7 @@
 
 **Ce qu'elle fait**
 - **Saisir un relevé** pour un patient : date et heure, tension (systolique / diastolique), pouls, fréquence respiratoire, température, saturation, **glycémie**. On ne remplit que les valeurs mesurées.
+  La tension se saisit dans deux champs numériques distincts, **TA systolique** et **TA diastolique** (mmHg). Les deux valeurs sont nécessaires pour enregistrer une tension ; elles restent associées dans le relevé, l’historique et les courbes.
 - **Historique** de tous les relevés du séjour, avec leur auteur.
 - **Courbes** pour chaque paramètre (température, tension, pouls, glycémie…), sur tout le séjour ou sur une période.
 - **Valeurs anormales mises en évidence** (fièvre, tension basse, saturation basse…).

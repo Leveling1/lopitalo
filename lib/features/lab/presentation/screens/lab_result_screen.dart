@@ -60,56 +60,63 @@ class LabResultScreen extends StatelessWidget {
                     subtitle: result.validatedBy,
                   ),
                 ),
-                const SectionHeader(
-                  title: 'Résultats',
-                  meta: '3 derniers examens',
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimens.space8,
+                if (result.text.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(AppDimens.space16),
+                    child: SelectableText(result.text, style: t.body),
                   ),
-                  child: AppTable(
-                    columns: const [
-                      AppTableColumn('Paramètre', flex: 1),
-                      AppTableColumn('Valeur'),
-                      AppTableColumn('Évolution'),
-                    ],
-                    rows: [
-                      for (final p in result.params)
-                        AppTableRow([
-                          AppTableText(
-                            p.name,
-                            bold: true,
-                            secondary: '${p.normal} ${p.unit}',
-                          ),
-                          Text(
-                            p.value,
-                            style: p.alert
-                                ? t.monoStrong.copyWith(
-                                    color: context.palette.urgent,
-                                  )
-                                : t.mono,
-                          ),
-                          Sparkline(
-                            values: p.history,
-                            normalLow: p.normalLow,
-                            normalHigh: p.normalHigh,
-                            min: p.min,
-                            max: p.max,
-                          ),
-                        ]),
-                    ],
+                if (result.params.isNotEmpty) ...[
+                  const SectionHeader(
+                    title: 'Résultats',
+                    meta: '3 derniers examens',
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppDimens.space16,
-                    AppDimens.space8,
-                    AppDimens.space16,
-                    AppDimens.space0,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimens.space8,
+                    ),
+                    child: AppTable(
+                      columns: const [
+                        AppTableColumn('Paramètre', flex: 1),
+                        AppTableColumn('Valeur'),
+                        AppTableColumn('Évolution'),
+                      ],
+                      rows: [
+                        for (final p in result.params)
+                          AppTableRow([
+                            AppTableText(
+                              p.name,
+                              bold: true,
+                              secondary: '${p.normal} ${p.unit}',
+                            ),
+                            Text(
+                              p.value,
+                              style: p.alert
+                                  ? t.monoStrong.copyWith(
+                                      color: context.palette.urgent,
+                                    )
+                                  : t.mono,
+                            ),
+                            Sparkline(
+                              values: p.history,
+                              normalLow: p.normalLow,
+                              normalHigh: p.normalHigh,
+                              min: p.min,
+                              max: p.max,
+                            ),
+                          ]),
+                      ],
+                    ),
                   ),
-                  child: Text(result.note, style: t.caption),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimens.space16,
+                      AppDimens.space8,
+                      AppDimens.space16,
+                      AppDimens.space0,
+                    ),
+                    child: Text(result.note, style: t.caption),
+                  ),
+                ],
               ],
             ),
           ),

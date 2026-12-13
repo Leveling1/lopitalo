@@ -127,57 +127,37 @@ class LabQueueTable extends StatelessWidget {
   );
 }
 
-/// Saisie des paramètres d'un résultat, chacun avec sa norme.
+/// Saisie libre du résultat de la demande sélectionnée.
 class ResultFields extends StatelessWidget {
   const ResultFields({
     super.key,
     required this.entry,
-    this.withComment = true,
     this.gap = AppDimens.space14,
     this.padding = const EdgeInsets.all(AppDimens.space16),
   });
 
   final LabEntry entry;
-  final bool withComment;
   final double gap;
   final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     final bloc = context.read<LabBloc>();
-    final params = entry.params;
+    final comment = context.select((LabBloc b) => b.state.comment);
     return FormStack(
       gap: gap,
       padding: padding,
       children: [
-        for (final p in params)
-          AppField(
-            // Une autre demande : des champs neufs.
-            key: ValueKey('${entry.requestId}-${p.id}'),
-            label: p.name,
-            hint: p.hint,
-            error: p.alert,
-            child: AppInput(
-              initialValue: p.value,
-              size: AppInputSize.result,
-              unit: p.unit,
-              look: p.alert ? AppInputLook.error : AppInputLook.normal,
-              keyboardType: p.numeric
-                  ? const TextInputType.numberWithOptions(decimal: true)
-                  : TextInputType.text,
-              onChanged: (v) => bloc.add(LabValueChanged(p.id, v)),
-            ),
+        AppField(
+          key: ValueKey('${entry.requestId}-result'),
+          label: 'Résultat de l’examen',
+          child: AppInput(
+            initialValue: comment,
+            placeholder: 'Saisissez le résultat de l’examen…',
+            multiline: true,
+            onChanged: (v) => bloc.add(LabCommentChanged(v)),
           ),
-        if (withComment)
-          AppField(
-            key: ValueKey('${entry.requestId}-comment'),
-            label: 'Commentaire',
-            child: AppInput(
-              placeholder: 'Facultatif',
-              multiline: true,
-              onChanged: (v) => bloc.add(LabCommentChanged(v)),
-            ),
-          ),
+        ),
       ],
     );
   }

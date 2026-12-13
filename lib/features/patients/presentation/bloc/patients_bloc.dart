@@ -45,6 +45,16 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
       }
       return _load(emit);
     });
+    on<PatientsFilterChanged>((e, emit) {
+      final service = e.serviceId ?? _scope?.unitId ?? '';
+      _scope = PatientScope(
+        hospital: service.isEmpty,
+        unitId: service.isEmpty ? null : service,
+        period: _scope?.period ?? '',
+        archived: e.archived ?? _scope?.archived ?? false,
+      );
+      return _load(emit);
+    });
     on<PatientsSearchChanged>(_onSearchChanged, transformer: debounce());
     on<PatientSelected>(_onSelected);
     on<PatientFileOpened>((e, emit) => _trace());
@@ -82,6 +92,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
   final SearchPatients _searchPatients;
 
   int _loadVersion = 0;
+  bool _openingFile = false;
 
   Future<void> _load(Emitter<PatientsState> emit) async {
     final version = ++_loadVersion;
@@ -125,12 +136,18 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     PatientSelected event,
     Emitter<PatientsState> emit,
   ) async {
-    await _openFile(event.admissionId);
-    await _load(emit);
+    _openingFile = true;
+    try {
+      await _openFile(event.admissionId);
+      await _load(emit);
+    } finally {
+      _openingFile = false;
+    }
   }
 
   /// Trace l'ouverture de la fiche affichée.
   Future<void> _trace() async {
+    if (_openingFile) return;
     final file = state.data?.selected;
     if (file != null) await _openFile(file.admissionId);
   }

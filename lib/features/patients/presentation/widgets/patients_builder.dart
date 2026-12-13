@@ -35,7 +35,9 @@ class _PatientsBuilderState extends State<PatientsBuilder> {
       context.read<PatientsBloc>().add(
         PatientsRequested(
           scope: PatientScope(
-            hospital: uri.queryParameters['scope'] == 'hospital',
+            hospital:
+                uri.path == AppRoutes.patients ||
+                uri.queryParameters['scope'] == 'hospital',
             period: uri.queryParameters['period'] ?? '',
           ),
         ),

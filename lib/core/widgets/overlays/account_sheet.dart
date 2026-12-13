@@ -12,12 +12,11 @@ import '../data/action_row.dart';
 import '../data/list_row.dart';
 import '../data/app_avatar.dart';
 import '../data/establishment_banner.dart';
-import '../forms/toggles.dart';
 import '../icons/app_icon.dart';
 import 'app_sheet.dart';
 import 'sheet_actions.dart';
 
-/// Feuille « Compte » : établissement, service affiché, verrouillage et
+/// Feuille « Compte » : établissement, verrouillage et
 /// déconnexion.
 class AccountSheet extends StatelessWidget {
   const AccountSheet({super.key});
@@ -77,21 +76,6 @@ class AccountSheet extends StatelessWidget {
                 Navigator.of(context).pop();
                 router.push(AppRoutes.join);
               },
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: AppDimens.space4),
-              child: Text('Service affiché', style: t.item),
-            ),
-            Column(
-              children: [
-                for (final service in session.serviceOptions)
-                  RadioRow(
-                    label: service,
-                    selected: service == session.serviceName,
-                    onTap: () =>
-                        context.read<SessionCubit>().selectService(service),
-                  ),
-              ],
             ),
             DividedColumn(
               children: [

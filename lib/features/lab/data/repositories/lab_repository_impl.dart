@@ -19,7 +19,10 @@ class LabRepositoryImpl implements LabRepository {
   Future<Either<Failure, Unit>> requestExams(
     List<String> examTypeIds, {
     required bool urgent,
-  }) => _run(() => _local.requestExams(examTypeIds, urgent));
+    List<String> examNames = const [],
+  }) => _run(
+    () => _local.requestExams(examTypeIds, urgent, examNames: examNames),
+  );
 
   @override
   Future<Either<Failure, Unit>> receive(String requestId) =>

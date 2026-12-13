@@ -43,6 +43,7 @@ class LabBloc extends Bloc<LabEvent, LabState> {
           catalog: state.data?.catalog ?? const [],
           chosenExamIds: const {},
           orderUrgent: true,
+          examNames: const [''],
         ),
       );
     });
@@ -65,6 +66,13 @@ class LabBloc extends Bloc<LabEvent, LabState> {
       chosen.contains(e.id) ? chosen.remove(e.id) : chosen.add(e.id);
       emit(state.copyWith(chosenExamIds: chosen));
     });
+    on<LabExamNameChanged>((e, emit) {
+      if (e.index < 0 || e.index >= state.examNames.length) return;
+      final names = [...state.examNames];
+      names[e.index] = e.text;
+      if (names.last.trim().isNotEmpty) names.add('');
+      emit(state.copyWith(examNames: names));
+    });
     on<LabOrderUrgencyChanged>(
       (e, emit) => emit(state.copyWith(orderUrgent: e.urgent)),
     );
@@ -73,7 +81,11 @@ class LabBloc extends Bloc<LabEvent, LabState> {
         emit,
         LabAction.order,
         () => _requestExams(
-          ExamOrder(state.chosenExamIds.toList(), urgent: state.orderUrgent),
+          ExamOrder(
+            const [],
+            urgent: state.orderUrgent,
+            examNames: state.examNames,
+          ),
         ),
       ),
     );
@@ -83,6 +95,7 @@ class LabBloc extends Bloc<LabEvent, LabState> {
       emit(
         state.copyWith(
           selectedId: () => e.requestId,
+          data: state.data?.withEntry(null),
           values: const {},
           comment: '',
         ),
@@ -124,15 +137,20 @@ class LabBloc extends Bloc<LabEvent, LabState> {
           ClinicalChange.examRequest,
           ClinicalChange.data,
         })
-        .listen(
-          (c) => add(
+        .listen((c) {
+          // L'action relit déjà les données avant d'annoncer son succès.
+          if (c == ClinicalChange.data &&
+              state.actionStatus == LoadStatus.loading) {
+            return;
+          }
+          add(
             LabRequested(
               reset:
                   c == ClinicalChange.session ||
                   c == ClinicalChange.examRequest,
             ),
-          ),
-        );
+          );
+        });
   }
 
   final _search = SearchExamCatalog();
@@ -156,9 +174,13 @@ class LabBloc extends Bloc<LabEvent, LabState> {
     );
   }
 
+  int _loadVersion = 0;
+
   Future<void> _load(Emitter<LabState> emit) async {
+    final version = ++_loadVersion;
     emit(state.copyWith(status: LoadStatus.loading));
     final result = await _getLabData(state.selectedId);
+    if (version != _loadVersion || emit.isDone) return;
     await result.fold<Future<void>>(
       (failure) async =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
@@ -168,6 +190,7 @@ class LabBloc extends Bloc<LabEvent, LabState> {
         final same = id == state.selectedId;
         final values = same ? state.values : const <String, String>{};
         final catalog = await _search((data.catalog, state.catalogQuery));
+        if (version != _loadVersion || emit.isDone) return;
         emit(
           state.copyWith(
             catalog: catalog.getOrElse(() => const []),
@@ -207,7 +230,7 @@ class LabBloc extends Bloc<LabEvent, LabState> {
       return;
     }
     if (action == LabAction.order) {
-      emit(state.copyWith(chosenExamIds: const {}));
+      emit(state.copyWith(chosenExamIds: const {}, examNames: const ['']));
     }
     if (action == LabAction.result) {
       emit(state.copyWith(values: const {}, comment: ''));

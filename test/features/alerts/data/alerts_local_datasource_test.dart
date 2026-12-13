@@ -20,6 +20,36 @@ void main() {
   });
   tearDown(() async => s.dispose());
 
+  test(
+    'réponse libre au demandeur : reste disponible après 24 h et sortie',
+    () async {
+      await patientsSource(s).admit(fakeAdmission());
+      final lab = labSource(s, now: () => now);
+      await lab.requestExams([], false, examNames: ['Examen fictif libre']);
+      final request = (await lab.readData()).entry!;
+      await lab.recordResult(request.requestId, {}, 'Réponse fictive libre');
+      now = now.add(const Duration(days: 2));
+      await s.t.writer.update('admissions', s.clinical.admissionId!, {
+        'discharged_at': now.toUtc(),
+      });
+      final data = await alerts.readData();
+      final response = data.alerts.singleWhere(
+        (a) => a.kind == AlertKind.result,
+      );
+      expect(response.notified, 'Moi');
+      expect(response.patient, 'Testeur Paul');
+      expect(response.subtitle, contains('réponse disponible'));
+      expect(response.subtitle, isNot(contains('normales')));
+      await alerts.open(response);
+      expect(
+        (await alerts.readData()).alerts.where(
+          (a) => a.kind == AlertKind.result,
+        ),
+        isEmpty,
+      );
+    },
+  );
+
   test('service vide : aucune alerte', () async {
     final data = await alerts.readData();
     expect(data.alerts, isEmpty);

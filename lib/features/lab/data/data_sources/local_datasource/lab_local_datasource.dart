@@ -93,6 +93,7 @@ class LabLocalDataSource {
         .whereType<int>()
         .fold<int?>(null, (a, b) => a == null ? b : math.min(a, b));
     return LabData(
+      canRespond: _current.valueOrNull?.can('lab.result.write') ?? false,
       patient: patientId == null
           ? ''
           : await _patientLabel(patientId, stay?.bedLabel),
@@ -342,13 +343,18 @@ class LabLocalDataSource {
     for (final r in open.where((x) => x.patientId == patientId)) {
       final received = await _event(r.id, ExamStatus.received);
       tracks.add(
-        ExamTrack(types[r.examTypeId]?.name ?? 'Examen', [
-          ('Demandé ${ClinicalFormat.time(r.requestedAt)}', true),
-          received == null
-              ? ('Reçu', false)
-              : ('Reçu ${ClinicalFormat.time(received.at)}', true),
-          ('Résultat', false),
-        ], urgent: r.isUrgent),
+        ExamTrack(
+          types[r.examTypeId]?.name ?? 'Examen',
+          [
+            ('Demandé ${ClinicalFormat.time(r.requestedAt)}', true),
+            received == null
+                ? ('Reçu', false)
+                : ('Reçu ${ClinicalFormat.time(received.at)}', true),
+            ('Résultat', false),
+          ],
+          urgent: r.isUrgent,
+          requestId: r.id,
+        ),
       );
     }
     return tracks;
@@ -404,16 +410,17 @@ class LabLocalDataSource {
       date:
           '${ClinicalFormat.dayMonth(result.enteredAt)} '
           '${ClinicalFormat.time(result.enteredAt)}',
-      alarm: flags.isEmpty
+      text: result.conclusion ?? '',
+      alarm: params.isEmpty
+          ? 'Résultat disponible'
+          : flags.isEmpty
           ? 'Toutes les valeurs sont normales'
           : '${flags.length} valeur${flags.length > 1 ? 's' : ''} hors norme',
-      validatedBy: [
-        if (by.isNotEmpty) 'Validé par $by',
-        if ((result.conclusion ?? '').isNotEmpty) result.conclusion!,
-      ].join(' · '),
-      note:
-          'Évolution : les $_historyLength derniers résultats du patient ; '
-          'zone grise = normale.',
+      validatedBy: [if (by.isNotEmpty) 'Validé par $by'].join(' · '),
+      note: params.isEmpty
+          ? ''
+          : 'Évolution : les $_historyLength derniers résultats du patient ; '
+                'zone grise = normale.',
       flags: flags,
       params: params,
     );
@@ -427,7 +434,11 @@ class LabLocalDataSource {
     return ClinicalFormat.number(v, 2);
   }
 
-  Future<void> requestExams(List<String> examTypeIds, bool urgent) async {
+  Future<void> requestExams(
+    List<String> examTypeIds,
+    bool urgent, {
+    List<String> examNames = const [],
+  }) async {
     final patientId = _context.patientId;
     if (patientId == null) {
       throw const LabActionException("Ouvrez d'abord la fiche d'un patient.");
@@ -437,7 +448,27 @@ class LabLocalDataSource {
     final at = _now().toUtc();
     final by = _current.valueOrNull?.accountId;
     await _writer.transaction(() async {
-      for (final typeId in examTypeIds) {
+      final ids = [...examTypeIds];
+      for (final name in examNames) {
+        // Les saisies libres utilisent le schéma existant, sans paramètres imposés.
+        final existing =
+            await (_db.select(_db.examTypes)..where(
+                  (t) =>
+                      t.name.equals(name) &
+                      t.resultKind.equals('text') &
+                      t.deletedAt.isNull() &
+                      t.archivedAt.isNull(),
+                ))
+                .get();
+        final typeId = existing.isEmpty
+            ? await _writer.insert('exam_types', {
+                'name': name,
+                'result_kind': 'text',
+              })
+            : existing.first.id;
+        ids.add(typeId);
+      }
+      for (final typeId in ids) {
         final type = await (_db.select(
           _db.examTypes,
         )..where((t) => t.id.equals(typeId))).getSingle();

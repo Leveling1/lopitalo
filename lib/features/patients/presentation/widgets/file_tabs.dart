@@ -97,7 +97,9 @@ class FileTabBody extends StatelessWidget {
       2 => [
         FileExams(
           file: file,
-          onRequest: () => context.push(AppRoutes.labRequest),
+          onRequest: file.archived
+              ? null
+              : () => context.push(AppRoutes.labRequest),
         ),
       ],
       3 => [LastNote(file: file)],
@@ -141,12 +143,13 @@ class FilePanes extends StatelessWidget {
                 children: [
                   FileAlarm(file: file),
                   const SizedBox(height: AppDimens.space10),
-                  AppButton(
-                    label: 'Marquer « vu »',
-                    icon: AppIcons.checkCircle,
-                    style: AppButtonStyle.secondary,
-                    onPressed: () {},
-                  ),
+                  if (!file.archived)
+                    AppButton(
+                      label: 'Marquer « vu »',
+                      icon: AppIcons.checkCircle,
+                      style: AppButtonStyle.secondary,
+                      onPressed: () {},
+                    ),
                 ],
               ),
             ),
@@ -160,7 +163,9 @@ class FilePanes extends StatelessWidget {
             LastReading(file: file),
             FileExams(
               file: file,
-              onRequest: () => context.push(AppRoutes.labRequest),
+              onRequest: file.archived
+                  ? null
+                  : () => context.push(AppRoutes.labRequest),
             ),
             LastNote(file: file),
           ],

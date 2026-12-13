@@ -8,7 +8,7 @@
 
 La priorité vient du catalogue de l'établissement ; le délai « non vu » se lit dans le séjour ou sa priorité. Le formulaire actuel n'édite pas directement un délai personnalisé, un diagnostic ou une intervention. La modification générale du séjour et le transfert de service n'ont pas de use case dédié dans cette feature.
 
-**Fiche et listes** : patients hospitalisés, archives, recherche et dossier sélectionné ; liens vers constantes, examens, transmissions et historique. Le numéro `P-<appareil>-NNNN` est signalé comme provisoire tant que le serveur n'attribue pas le définitif. Les états sans dossier demandent d'ouvrir d'abord un patient.
+**Fiche et listes** : la page Patients propose « Hospitalisés » et « Sortis » (séjours archivés), avec un filtre par service et tous les services accessibles par défaut. Ce filtre reste local à la liste, se conserve après relecture et ne change pas le service actif des autres écrans. Le menu du compte ne propose plus « Service affiché ». Les filtres restent disponibles même sans résultat. La feature conserve aussi les archives, la recherche et le dossier sélectionné, avec des liens vers constantes, examens, transmissions et historique. Le numéro `P-<appareil>-NNNN` est signalé comme provisoire tant que le serveur n'attribue pas le définitif. Les états sans dossier demandent d'ouvrir d'abord un patient.
 
 **Actions** :
 

@@ -51,6 +51,7 @@ class Stay extends Equatable {
 /// Fiche d'un patient hospitalisé.
 class PatientFile extends Equatable {
   const PatientFile({
+    this.archived = false,
     required this.patientId,
     required this.admissionId,
     required this.unseen,
@@ -75,6 +76,7 @@ class PatientFile extends Equatable {
     required this.dischargeDate,
   });
 
+  final bool archived;
   final String patientId;
   final String admissionId;
 
@@ -106,6 +108,7 @@ class PatientFile extends Equatable {
 
   @override
   List<Object?> get props => [
+    archived,
     patientId,
     admissionId,
     unseen,
@@ -168,17 +171,19 @@ class ArchivedStay extends Equatable {
     this.diagnosis,
     this.dates,
     this.length,
-    this.outcome,
-  );
+    this.outcome, {
+    required this.admissionId,
+  });
 
   final String name;
   final String diagnosis;
   final String dates;
   final String length;
   final String outcome;
+  final String admissionId;
 
   @override
-  List<Object?> get props => [name, dates];
+  List<Object?> get props => [admissionId, name, dates];
 }
 
 /// Nouvelle admission (formulaire prérempli).
@@ -232,6 +237,9 @@ class AdmissionDraft extends Equatable {
 class PatientsData extends Equatable {
   const PatientsData({
     this.listTitle = 'Patients',
+    this.services = const [],
+    this.selectedService = '',
+    this.showArchives = false,
     required this.service,
     required this.filters,
     required this.patients,
@@ -244,6 +252,9 @@ class PatientsData extends Equatable {
     required this.archives,
   });
 
+  final List<(String, String)> services;
+  final String selectedService;
+  final bool showArchives;
   final String listTitle;
   final String service;
 
@@ -262,6 +273,9 @@ class PatientsData extends Equatable {
 
   @override
   List<Object?> get props => [
+    services,
+    selectedService,
+    showArchives,
     listTitle,
     service,
     filters,
