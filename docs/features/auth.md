@@ -19,6 +19,8 @@
 - **Déconnexion.**
 - Fournit à toute l'appli **qui est connecté** : son rôle et son ou ses services.
 
+**Un téléphone, un compte** : seul le compte lié au téléphone peut s'y connecter ou s'y activer ([securite.md](../securite.md) §6). Un autre compte reçoit un message dédié (« Ce téléphone est lié à un autre compte… »), et non « identifiant ou mot de passe incorrect », dès la connexion ou la saisie du code d'invitation. Ce refus ne compte pas comme une erreur de mot de passe.
+
 **Écrans** : activation, connexion, déverrouillage (fenêtre du système du téléphone).
 
 **Données** : `Session` (utilisateur connecté, rôle, services, téléphone), identifiants stockés en local de façon sécurisée (jamais le mot de passe en clair).

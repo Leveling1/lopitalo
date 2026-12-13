@@ -228,10 +228,41 @@ void main() {
       await auth.signOut();
       await expectLater(
         auth.signIn('TEST-autre', 'Nouveau123'),
-        throwsA(isA<WrongCredentialsException>()),
+        throwsA(isA<DeviceOfOtherAccountException>()),
       );
     },
   );
+
+  test('personnel en attente sur le téléphone du propriétaire : refus clair, '
+      'connexion et code', () async {
+    final code = ActivationCodes.generate();
+    await t.writer.insert('accounts', {
+      'username': 'TEST-dattente',
+      'last_name': 'Attente',
+      'first_name': 'Dan',
+      'status': 'pending',
+      'activation_code_hash': await ActivationCodes.hash(code),
+      'activation_expires_at': clock.add(const Duration(days: 7)),
+    });
+    await auth.signOut();
+    await expectLater(
+      auth.signIn('TEST-dattente', 'peu importe1'),
+      throwsA(isA<DeviceOfOtherAccountException>()),
+    );
+    await expectLater(
+      auth.checkInvite(code),
+      throwsA(isA<DeviceOfOtherAccountException>()),
+    );
+    await expectLater(
+      auth.activate(code, 'Nouveau123'),
+      throwsA(isA<DeviceOfOtherAccountException>()),
+    );
+    // Le propriétaire se reconnecte normalement.
+    expect(
+      (await auth.signIn(ownerUsername, 'MotDePasse1')).fullName,
+      'Testeur Alice',
+    );
+  });
 
   test('code expiré', () async {
     final code = ActivationCodes.generate();

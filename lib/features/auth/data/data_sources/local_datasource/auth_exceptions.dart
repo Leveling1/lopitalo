@@ -12,6 +12,12 @@ class WrongCredentialsException implements Exception {
   final int? remaining;
 }
 
+/// Le téléphone est lié à un autre compte : un téléphone, un compte
+/// (docs/securite.md §6).
+class DeviceOfOtherAccountException implements Exception {
+  const DeviceOfOtherAccountException();
+}
+
 class AccountNotActivatedException implements Exception {
   const AccountNotActivatedException();
 }

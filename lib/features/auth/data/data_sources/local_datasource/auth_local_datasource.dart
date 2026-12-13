@@ -207,6 +207,8 @@ class AuthLocalDataSource {
   Future<InvitedAccount> checkInvite(String code) async {
     if (!await _ready()) throw const NotEnrolledException();
     final account = await _accountForCode(code);
+    // Prévenir avant que la personne choisisse un mot de passe.
+    await _checkBoundAccount(account.id);
     final session = await _accounts.buildSession(account.id);
     return InvitedAccount(
       initials: session.initials,
@@ -311,12 +313,15 @@ class AuthLocalDataSource {
     _current.clear();
   }
 
+  /// Un téléphone, un compte : seul le compte lié à cet appareil peut s'y
+  /// connecter ou s'y activer (docs/securite.md §6).
   Future<void> _checkBoundAccount(String accountId) async {
     final device = await (_db.select(
       _db.devices,
     )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
-    if (device == null || device.accountId != accountId) {
-      throw const WrongCredentialsException();
+    if (device == null) throw const WrongCredentialsException();
+    if (device.accountId != accountId) {
+      throw const DeviceOfOtherAccountException();
     }
   }
 

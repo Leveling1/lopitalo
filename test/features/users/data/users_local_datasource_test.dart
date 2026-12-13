@@ -70,6 +70,11 @@ void main() {
   test("nouveau code : l'ancien ne marche plus", () async {
     final first = await createNurse();
     final second = await s.users.issueCode(first.accountId);
+    // Simule le téléphone enrôlé pour Bob : un téléphone, un compte.
+    await s.t.manager.db.customStatement(
+      'UPDATE devices SET account_id=? WHERE id=?',
+      [first.accountId, s.t.context.value.deviceId],
+    );
     await expectLater(
       s.auth.checkInvite(first.code),
       throwsA(isA<InvalidInviteException>()),

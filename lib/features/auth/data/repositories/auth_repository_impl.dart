@@ -113,6 +113,11 @@ class AuthRepositoryImpl implements AuthRepository {
       'Identifiant ou mot de passe incorrect.',
       remainingAttempts: remaining,
     ),
+    DeviceOfOtherAccountException() => const PermissionFailure(
+      'Ce téléphone est lié à un autre compte. Chaque membre du personnel '
+      "utilise son propre téléphone : installez Lopitalo sur le sien, puis "
+      "activez son compte avec son code d'invitation.",
+    ),
     AccountNotActivatedException() => const CredentialsFailure(
       "Ce compte n'est pas encore activé : utilisez votre code d'activation.",
     ),
