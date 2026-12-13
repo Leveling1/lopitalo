@@ -151,7 +151,7 @@ class _DesktopStaff extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppDimens.space8),
-            StaffTable(staff: data.staff),
+            StaffTable(staff: data.staff, selectedId: data.selected.id),
             const SectionHeader(
               title: 'Comptes par rôle',
               meta: "rôles de l'établissement",

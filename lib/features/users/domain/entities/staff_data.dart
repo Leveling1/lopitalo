@@ -4,6 +4,9 @@ import 'package:lopitalo/core/enums/enums.dart';
 /// Membre du personnel.
 class StaffMember extends Equatable {
   const StaffMember({
+    required this.id,
+    required this.username,
+    required this.accountStatus,
     required this.initials,
     required this.name,
     required this.role,
@@ -13,6 +16,13 @@ class StaffMember extends Equatable {
     required this.line,
   });
 
+  final String id;
+
+  /// Identifiant de connexion (`HBE7K-gmbuyi`).
+  final String username;
+
+  /// État du compte : `pending`, `active` ou `disabled`.
+  final String accountStatus;
   final String initials;
   final String name;
   final String role;
@@ -23,8 +33,11 @@ class StaffMember extends Equatable {
   /// Rôle et services, sous le nom (« Infirmière · Chirurgie »).
   final String line;
 
+  bool get isPending => accountStatus == 'pending';
+  bool get isDisabled => accountStatus == 'disabled';
+
   @override
-  List<Object?> get props => [name, role, service, status];
+  List<Object?> get props => [id, name, role, service, status, accountStatus];
 }
 
 /// Tout ce qu'affichent les écrans du personnel.
@@ -41,21 +54,15 @@ class StaffData extends Equatable {
     required this.selectedFacts,
     required this.activityTitle,
     required this.activity,
-    required this.pending,
     required this.pendingTitle,
     required this.pendingDetail,
     required this.pendingFacts,
-    required this.newLastName,
-    required this.newFirstName,
-    required this.newPhone,
     required this.roles,
+    required this.roleIds,
     required this.role,
     required this.services,
+    required this.serviceIds,
     required this.service,
-    required this.code,
-    required this.codeHelp,
-    required this.codeValidity,
-    required this.codeValidityDetail,
     required this.rolesTable,
   });
 
@@ -66,37 +73,100 @@ class StaffData extends Equatable {
   final List<String> desktopFilters;
   final List<StaffMember> staff;
 
-  /// Membre affiché à droite (tablette, ordinateur).
+  /// Membre affiché (fiche, panneau de droite).
   final StaffMember selected;
   final String selectedStatus;
   final List<(String, String)> selectedFacts;
   final String activityTitle;
   final String activity;
 
-  /// Membre dont le compte est à activer.
-  final StaffMember pending;
+  /// État du compte du membre affiché (bandeau de la fiche).
   final String pendingTitle;
   final String pendingDetail;
   final List<(String, String, bool)> pendingFacts;
-  final String newLastName;
-  final String newFirstName;
-  final String newPhone;
 
   /// Rôles et services définis par l'établissement.
   final List<String> roles;
+  final List<String> roleIds;
+
+  /// Rôle proposé par défaut pour un nouveau compte.
   final int role;
   final List<String> services;
+  final List<String> serviceIds;
   final int service;
-
-  /// Code d'activation (« K7M », « 4QX »).
-  final (String, String) code;
-  final String codeHelp;
-  final String codeValidity;
-  final String codeValidityDetail;
 
   /// Rôle, comptes, à activer.
   final List<(String, int, int)> rolesTable;
 
+  /// Membre de la fiche (même membre que [selected]).
+  StaffMember get pending => selected;
+
   @override
-  List<Object?> get props => [establishment, staff, selected];
+  List<Object?> get props => [
+    establishment,
+    staff,
+    selected,
+    selectedFacts,
+    activity,
+    pendingDetail,
+    roles,
+    services,
+    rolesTable,
+  ];
+}
+
+/// Code d'activation qui vient d'être créé : montré une seule fois, jamais
+/// enregistré en clair (docs/securite.md §4.2).
+class IssuedCode extends Equatable {
+  const IssuedCode({
+    required this.accountId,
+    required this.name,
+    required this.firstName,
+    required this.username,
+    required this.code,
+    required this.expiresAt,
+    required this.validity,
+    required this.validityDetail,
+  });
+
+  final String accountId;
+  final String name;
+  final String firstName;
+  final String username;
+  final String code;
+  final DateTime expiresAt;
+
+  /// « Valable 7 jours », « jusqu'au 21/01 · usage unique ».
+  final String validity;
+  final String validityDetail;
+
+  /// Le code en deux blocs de trois (« K7M », « 4QX »).
+  (String, String) get halves => (code.substring(0, 3), code.substring(3));
+
+  @override
+  List<Object?> get props => [accountId, code, expiresAt];
+
+  /// Jamais de code dans un journal.
+  @override
+  bool get stringify => false;
+}
+
+/// Saisie de « Nouveau compte ».
+class NewStaff extends Equatable {
+  const NewStaff({
+    required this.lastName,
+    required this.firstName,
+    required this.phone,
+    required this.roleId,
+    required this.unitIds,
+  });
+
+  final String lastName;
+  final String firstName;
+  final String? phone;
+  final String roleId;
+  final Set<String> unitIds;
+
+  @override
+  List<Object?> get props => [lastName, firstName, phone, roleId, unitIds];
 }

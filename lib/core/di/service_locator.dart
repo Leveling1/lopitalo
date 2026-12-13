@@ -91,7 +91,7 @@ import 'package:lopitalo/features/users/data/data_sources/local_datasource/users
 import 'package:lopitalo/features/users/data/data_sources/remote_datasource/users_remote_datasource.dart';
 import 'package:lopitalo/features/users/data/repositories/users_repository_impl.dart';
 import 'package:lopitalo/features/users/domain/repositories/users_repository.dart';
-import 'package:lopitalo/features/users/domain/usecases/get_staff_data.dart';
+import 'package:lopitalo/features/users/domain/usecases/staff_usecases.dart';
 import 'package:lopitalo/features/users/presentation/bloc/users_bloc.dart';
 import 'package:lopitalo/features/vitals/data/data_sources/local_datasource/vitals_local_datasource.dart';
 import 'package:lopitalo/features/vitals/data/data_sources/remote_datasource/vitals_remote_datasource.dart';
@@ -173,7 +173,10 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => GetHandoverData(sl()));
   sl.registerLazySingleton(() => GetLabData(sl()));
   sl.registerLazySingleton(() => GetAlertsData(sl()));
-  sl.registerLazySingleton(() => GetStaffData(sl()));
+  sl.registerLazySingleton(() => GetStaffData(sl(), sl()));
+  sl.registerLazySingleton(() => CreateStaffAccount(sl(), sl()));
+  sl.registerLazySingleton(() => IssueActivationCode(sl(), sl()));
+  sl.registerLazySingleton(() => SetAccountSuspended(sl(), sl()));
   sl.registerLazySingleton(() => GetAuditData(sl()));
   sl.registerLazySingleton(() => GetSyncData(sl()));
   sl.registerLazySingleton(() => GetSettingsData(sl()));
@@ -200,7 +203,14 @@ Future<void> initDi() async {
   sl.registerFactory<HandoverBloc>(() => HandoverBloc(sl()));
   sl.registerFactory<LabBloc>(() => LabBloc(sl()));
   sl.registerFactory<AlertsBloc>(() => AlertsBloc(sl()));
-  sl.registerFactory<UsersBloc>(() => UsersBloc(sl()));
+  sl.registerFactory<UsersBloc>(
+    () => UsersBloc(
+      getStaffData: sl(),
+      createAccount: sl(),
+      issueCode: sl(),
+      setSuspended: sl(),
+    ),
+  );
   sl.registerFactory<AuditBloc>(() => AuditBloc(sl()));
   sl.registerFactory<SyncBloc>(() => SyncBloc(sl()));
   sl.registerFactory<SettingsBloc>(() => SettingsBloc(sl()));
@@ -279,7 +289,9 @@ Future<void> initDi() async {
   sl.registerLazySingleton<AlertsRemoteDataSource>(
     () => AlertsRemoteDataSourceImpl(),
   );
-  sl.registerLazySingleton<UsersLocalDataSource>(() => UsersLocalDataSource());
+  sl.registerLazySingleton<UsersLocalDataSource>(
+    () => UsersLocalDataSource(manager: sl(), writer: sl(), sessions: sl()),
+  );
   sl.registerLazySingleton<UsersRemoteDataSource>(
     () => UsersRemoteDataSourceImpl(),
   );

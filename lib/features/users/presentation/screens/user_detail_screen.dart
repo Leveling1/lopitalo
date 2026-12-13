@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -12,6 +13,8 @@ import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
+import 'package:lopitalo/features/users/presentation/bloc/users_bloc.dart';
+import 'package:lopitalo/features/users/presentation/widgets/users_action_listener.dart';
 import 'package:lopitalo/features/users/presentation/widgets/users_builder.dart';
 
 /// Fiche d'un membre : état du compte, infos, actions.
@@ -20,76 +23,83 @@ class UserDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return UsersBuilder(
-      builder: (context, data) {
-        final m = data.pending;
-        return AppPage(
-          topBar: AppTopBar(
-            title: m.name,
-            subtitle: m.line,
-            leading: TopBarLeading.back,
-            actions: [
-              AppIconButton(
-                icon: AppIcons.moreVertical,
-                label: 'Plus',
-                onPressed: () {},
-              ),
-            ],
-          ),
-          body: CenteredContent(
-            child: ListView(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(AppDimens.space16),
-                  child: AlarmBanner(
-                    tone: AlarmTone.watch,
-                    icon: AppIcons.clock,
-                    title: data.pendingTitle,
-                    subtitle: data.pendingDetail,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimens.space16,
-                  ),
-                  child: KeyValueList(
-                    items: [
-                      for (final (k, v, mono) in data.pendingFacts)
-                        KeyValue(k, v, mono: mono),
-                    ],
-                  ),
-                ),
-                const SectionHeader(title: 'Actions'),
-                DividedColumn(
-                  children: [
-                    _Action(
-                      icon: AppIcons.qrCode,
-                      label: "Montrer le code d'activation",
-                      onTap: () => context.push(AppRoutes.userActivation),
-                    ),
-                    _Action(
-                      icon: AppIcons.edit,
-                      label: 'Modifier le rôle et les services',
-                      onTap: () => context.push(AppRoutes.userNew),
-                    ),
-                    _Action(
-                      icon: AppIcons.sync,
-                      label: "Renvoyer l'invitation",
-                      onTap: () {},
-                    ),
-                    _Action(
-                      icon: AppIcons.lock,
-                      label: 'Suspendre le compte',
-                      danger: true,
-                      onTap: () {},
-                    ),
-                  ],
+    void send(UsersEvent e) => context.read<UsersBloc>().add(e);
+    return UsersActionListener(
+      onSuccess: (state) {
+        if (state.issued?.accountId == state.selectedId) {
+          context.push(AppRoutes.userActivation);
+        }
+      },
+      child: UsersBuilder(
+        builder: (context, data) {
+          final m = data.pending;
+          return AppPage(
+            topBar: AppTopBar(
+              title: m.name,
+              subtitle: m.line,
+              leading: TopBarLeading.back,
+              actions: [
+                AppIconButton(
+                  icon: AppIcons.moreVertical,
+                  label: 'Plus',
+                  onPressed: () {},
                 ),
               ],
             ),
-          ),
-        );
-      },
+            body: CenteredContent(
+              child: ListView(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(AppDimens.space16),
+                    child: AlarmBanner(
+                      tone: m.isPending ? AlarmTone.watch : AlarmTone.soft,
+                      icon: AppIcons.clock,
+                      title: data.pendingTitle,
+                      subtitle: data.pendingDetail,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimens.space16,
+                    ),
+                    child: KeyValueList(
+                      items: [
+                        for (final (k, v, mono) in data.pendingFacts)
+                          KeyValue(k, v, mono: mono),
+                      ],
+                    ),
+                  ),
+                  const SectionHeader(title: 'Actions'),
+                  DividedColumn(
+                    children: [
+                      _Action(
+                        icon: AppIcons.qrCode,
+                        label: m.isPending
+                            ? "Créer un nouveau code d'activation"
+                            : 'Réinitialiser le mot de passe',
+                        onTap: () => send(const UsersCodeIssued()),
+                      ),
+                      _Action(
+                        icon: AppIcons.edit,
+                        label: 'Modifier le rôle et les services',
+                        onTap: () => context.push(AppRoutes.userNew),
+                      ),
+                      _Action(
+                        icon: AppIcons.lock,
+                        label: m.isDisabled
+                            ? 'Réactiver le compte'
+                            : 'Suspendre le compte',
+                        danger: !m.isDisabled,
+                        onTap: () => send(const UsersSuspensionToggled()),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

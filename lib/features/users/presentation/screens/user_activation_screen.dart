@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -9,78 +10,85 @@ import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/core/widgets/surfaces/qr_card.dart';
-import 'package:lopitalo/features/users/presentation/widgets/users_builder.dart';
+import 'package:lopitalo/features/users/domain/entities/staff_data.dart';
+import 'package:lopitalo/features/users/presentation/bloc/users_bloc.dart';
 
-/// Code d'activation à montrer en personne ou à envoyer.
+/// Code d'activation à montrer en personne ou à envoyer. Il n'est affiché
+/// qu'ici, une seule fois : la base n'en garde que l'empreinte.
 class UserActivationScreen extends StatelessWidget {
   const UserActivationScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    return UsersBuilder(
-      builder: (context, data) => AppPage(
-        topBar: AppTopBar(
-          title: "Code d'activation",
-          subtitle: data.pending.name,
-          leading: TopBarLeading.close,
-        ),
-        footer: FormFooter(
-          children: [
-            AppButton(
-              label: 'Envoyer par SMS',
-              icon: AppIcons.share,
-              style: AppButtonStyle.secondary,
-              onPressed: () {},
-            ),
-          ],
-        ),
-        body: CenteredContent(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimens.space16,
-              vertical: AppDimens.space20,
-            ),
+    return BlocSelector<UsersBloc, UsersState, IssuedCode?>(
+      selector: (s) => s.issued,
+      builder: (context, issued) {
+        if (issued == null) return const AppPage(body: SizedBox.shrink());
+        final (first, second) = issued.halves;
+        return AppPage(
+          topBar: AppTopBar(
+            title: "Code d'activation",
+            subtitle: issued.name,
+            leading: TopBarLeading.close,
+          ),
+          footer: FormFooter(
             children: [
-              QrCard(
-                children: [
-                  Semantics(
-                    label: "Code d'activation ${data.code.$1} ${data.code.$2}",
-                    excludeSemantics: true,
-                    child: Text(
-                      '${data.code.$1} · ${data.code.$2}',
-                      style: t.activationCode,
-                    ),
-                  ),
-                  Text(
-                    data.codeHelp,
-                    textAlign: TextAlign.center,
-                    style: t.subtitle,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppDimens.space16),
-              AppCard(
-                child: Row(
-                  children: [
-                    AppIcon(AppIcons.clock, color: context.palette.ink),
-                    const SizedBox(width: AppDimens.space12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(data.codeValidity, style: t.item),
-                          Text(data.codeValidityDetail, style: t.subtitle),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              AppButton(
+                label: 'Envoyer par SMS',
+                icon: AppIcons.share,
+                style: AppButtonStyle.secondary,
+                // L'envoi par SMS passera par le serveur.
+                onPressed: null,
               ),
             ],
           ),
-        ),
-      ),
+          body: CenteredContent(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimens.space16,
+                vertical: AppDimens.space20,
+              ),
+              children: [
+                QrCard(
+                  children: [
+                    Semantics(
+                      label: "Code d'activation $first $second",
+                      excludeSemantics: true,
+                      child: Text('$first · $second', style: t.activationCode),
+                    ),
+                    Text(
+                      '${issued.firstName} tape ces 6 caractères dans « Rejoindre '
+                      'un établissement », puis « Code d\'invitation ». '
+                      'Identifiant : ${issued.username}.',
+                      textAlign: TextAlign.center,
+                      style: t.subtitle,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimens.space16),
+                AppCard(
+                  child: Row(
+                    children: [
+                      AppIcon(AppIcons.clock, color: context.palette.ink),
+                      const SizedBox(width: AppDimens.space12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(issued.validity, style: t.item),
+                            Text(issued.validityDetail, style: t.subtitle),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

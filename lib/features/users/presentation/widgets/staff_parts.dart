@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -12,6 +13,7 @@ import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/data/status_dot.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/features/users/domain/entities/staff_data.dart';
+import 'package:lopitalo/features/users/presentation/bloc/users_bloc.dart';
 
 /// Membre du personnel : nom, rôle et services, état du compte.
 class MemberRow extends StatelessWidget {
@@ -38,7 +40,10 @@ class MemberRow extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
     ),
     trailing: StatusDot(label: member.status, tone: member.tone),
-    onTap: () => context.push(AppRoutes.userDetail),
+    onTap: () {
+      context.read<UsersBloc>().add(UsersMemberSelected(member.id));
+      context.push(AppRoutes.userDetail);
+    },
   );
 }
 
@@ -119,9 +124,12 @@ class MemberDetail extends StatelessWidget {
           const SizedBox(width: AppDimens.space12),
           Expanded(
             child: AppButton(
-              label: 'Suspendre',
-              style: AppButtonStyle.danger,
-              onPressed: () {},
+              label: m.isDisabled ? 'Réactiver' : 'Suspendre',
+              style: m.isDisabled
+                  ? AppButtonStyle.secondary
+                  : AppButtonStyle.danger,
+              onPressed: () =>
+                  context.read<UsersBloc>().add(const UsersSuspensionToggled()),
             ),
           ),
         ],
@@ -141,9 +149,12 @@ class MemberDetail extends StatelessWidget {
 
 /// Personnel en tableau (ordinateur).
 class StaffTable extends StatelessWidget {
-  const StaffTable({super.key, required this.staff});
+  const StaffTable({super.key, required this.staff, this.selectedId});
 
   final List<StaffMember> staff;
+
+  /// Membre surligné (affiché à droite).
+  final String? selectedId;
 
   @override
   Widget build(BuildContext context) => AppTable(
@@ -154,7 +165,7 @@ class StaffTable extends StatelessWidget {
       AppTableColumn('État', flex: 1),
     ],
     rows: [
-      for (final (i, m) in staff.indexed)
+      for (final m in staff)
         AppTableRow(
           [
             Row(
@@ -168,8 +179,8 @@ class StaffTable extends StatelessWidget {
             AppTableText(m.service),
             StatusDot(label: m.status, tone: m.tone),
           ],
-          highlighted: i == 0,
-          onTap: () {},
+          highlighted: m.id == selectedId,
+          onTap: () => context.read<UsersBloc>().add(UsersMemberSelected(m.id)),
         ),
     ],
   );
