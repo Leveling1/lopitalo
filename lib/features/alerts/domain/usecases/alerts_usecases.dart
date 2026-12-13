@@ -130,10 +130,17 @@ class SetAlertRule extends _AlertsUseCase<Unit, AlertSetting> {
 
   @override
   Future<Either<Failure, Unit>> call(AlertSetting setting) async {
-    final denied = current.deniedUnless({Permissions.alarmsManage});
+    final denied = current.deniedUnless(
+      setting.deviceLocal
+          ? {Permissions.patientRead, Permissions.labRead}
+          : {Permissions.alarmsManage},
+    );
     if (denied != null) return Left(denied);
     if (setting.locked || setting.id.isEmpty) {
       return const Left(ValidationFailure('Ce réglage ne peut pas changer.'));
+    }
+    if (setting.deviceLocal) {
+      return repository.setDeviceSetting(setting.id, !setting.value);
     }
     return repository.setRule(setting.id, !setting.value);
   }

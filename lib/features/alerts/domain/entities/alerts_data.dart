@@ -74,6 +74,7 @@ class AlertSetting extends Equatable {
     this.id = '',
     this.value = true,
     this.locked = false,
+    this.deviceLocal = false,
   });
 
   /// Règle d'alerte (`alert_rules.id`) ; vide pour un réglage du téléphone.
@@ -83,8 +84,11 @@ class AlertSetting extends Equatable {
   final bool value;
   final bool locked;
 
+  /// Préférence commune aux comptes de ce téléphone, jamais synchronisée.
+  final bool deviceLocal;
+
   @override
-  List<Object?> get props => [id, label, value, locked];
+  List<Object?> get props => [id, label, value, locked, deviceLocal];
 }
 
 /// Détail d'une alerte : tout son contexte.
@@ -213,5 +217,6 @@ class AlertsData extends Equatable {
     openAdmissionId,
     newWhenTimes,
     settings,
+    soundSettings,
   ];
 }

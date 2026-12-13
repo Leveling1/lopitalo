@@ -162,6 +162,36 @@ void main() {
     );
   });
 
+  test('sons : conservés sur l’appareil sans journal synchronisé', () async {
+    final db = s.t.manager.db;
+    final before = (await db.select(db.ops).get()).length;
+    expect(
+      (await alerts.readData()).soundSettings.every((x) => x.value),
+      isTrue,
+    );
+    await alerts.setDeviceSetting('vibrate', false);
+    await alerts.setDeviceSetting('sound_in_silent', false);
+    final reopened = alertsSource(s);
+    expect(
+      (await reopened.readData()).soundSettings.every((x) => !x.value),
+      isTrue,
+    );
+    // Même après un changement de session, la préférence reste celle du téléphone.
+    s.current.clear();
+    expect(
+      (await reopened.readData()).soundSettings.every((x) => !x.value),
+      isTrue,
+    );
+    await reopened.setDeviceSetting('vibrate', true);
+    expect((await reopened.readData()).soundSettings.first.value, isTrue);
+    expect((await db.select(db.ops).get()).length, before);
+    expect(await db.select(db.notifications).get(), hasLength(2));
+    await expectLater(
+      reopened.setDeviceSetting('inconnu', false),
+      throwsA(isA<AlertActionException>()),
+    );
+  });
+
   test('sans dossier ouvert : rappel refusé', () async {
     await expectLater(
       alerts.createReminder(

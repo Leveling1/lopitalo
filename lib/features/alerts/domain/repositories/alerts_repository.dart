@@ -32,6 +32,9 @@ abstract class AlertsRepository {
     required ReminderRecipient recipient,
   });
 
+  /// Préférence locale de son ou de vibration de cet appareil.
+  Future<Either<Failure, Unit>> setDeviceSetting(String key, bool enabled);
+
   /// Active ou coupe une règle d'alerte de l'établissement.
   Future<Either<Failure, Unit>> setRule(String ruleId, bool enabled);
 }

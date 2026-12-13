@@ -52,6 +52,10 @@ class AlertsRepositoryImpl implements AlertsRepository {
   Future<Either<Failure, Unit>> setRule(String ruleId, bool enabled) =>
       _run(() => _local.setRule(ruleId, enabled));
 
+  @override
+  Future<Either<Failure, Unit>> setDeviceSetting(String key, bool enabled) =>
+      _run(() => _local.setDeviceSetting(key, enabled));
+
   static Future<Either<Failure, Unit>> _run(Future<void> Function() run) =>
       _guard(() async {
         await run();

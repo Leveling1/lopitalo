@@ -82,6 +82,21 @@ void main() {
     expect(bloc.state.draft.text, isEmpty);
   });
 
+  test('interrupteurs son et vibration : état local actualisé', () async {
+    bloc.add(const AlertsRequested());
+    var loaded = await next((s) => s.status == LoadStatus.success);
+    for (final id in ['vibrate', 'sound_in_silent']) {
+      final setting = loaded.data!.soundSettings.firstWhere((s) => s.id == id);
+      bloc.add(AlertRuleToggled(setting));
+      loaded = await next(
+        (s) =>
+            s.actionStatus == LoadStatus.success &&
+            s.data!.soundSettings.firstWhere((x) => x.id == id).value == false,
+      );
+    }
+    expect(loaded.data!.soundSettings.every((s) => !s.value), isTrue);
+  });
+
   test('règle verrouillée : refusée', () async {
     bloc.add(const AlertsRequested());
     final loaded = await next((x) => x.status == LoadStatus.success);

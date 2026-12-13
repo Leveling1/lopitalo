@@ -49,6 +49,11 @@ class AlertsLocalDataSource {
   /// Types des lignes de `notifications` tenues par les alertes.
   static const _handled = 'alert_handled';
   static const _snoozed = 'alert_snoozed';
+  static const _deviceSetting = 'device_alert_setting';
+  static const _deviceLabels = {
+    'vibrate': 'Vibrer',
+    'sound_in_silent': 'Son même en mode silencieux',
+  };
 
   /// Résultats signalés : ceux des dernières 24 h.
   static const _resultWindow = Duration(hours: 24);
@@ -63,6 +68,9 @@ class AlertsLocalDataSource {
 
   Future<AlertsData> readData([String? selectedId]) async {
     final now = _now();
+    final deviceSettings = await (_db.select(
+      _db.notifications,
+    )..where((n) => n.type.equals(_deviceSetting))).get();
     final rules = await (_db.select(
       _db.alertRules,
     )..where((r) => r.deletedAt.isNull())).get();
@@ -154,9 +162,20 @@ class AlertsLocalDataSource {
           locked: true,
         ),
       ],
-      soundSettings: const [
-        AlertSetting('Vibrer', null),
-        AlertSetting('Son même en mode silencieux', null),
+      soundSettings: [
+        for (final entry in _deviceLabels.entries)
+          AlertSetting(
+            entry.value,
+            null,
+            id: entry.key,
+            deviceLocal: true,
+            value:
+                deviceSettings
+                    .where((s) => s.refId == entry.key)
+                    .firstOrNull
+                    ?.body !=
+                'false',
+          ),
       ],
     );
   }
@@ -681,6 +700,28 @@ class AlertsLocalDataSource {
       'recipient_account_id': recipient == ReminderRecipient.me ? _me : null,
       'recipient_role_id': roles.firstOrNull,
     });
+    _context.notify(ClinicalChange.data);
+  }
+
+  /// Table strictement locale : aucune opération dans `ops`.
+  /// L'identifiant ne dépend pas du compte connecté.
+  Future<void> setDeviceSetting(String key, bool enabled) async {
+    if (!_deviceLabels.containsKey(key)) {
+      throw const AlertActionException('Réglage de cet appareil inconnu.');
+    }
+    await _db
+        .into(_db.notifications)
+        .insertOnConflictUpdate(
+          NotificationsCompanion.insert(
+            id: '$_deviceSetting:$key',
+            accountId: '',
+            type: _deviceSetting,
+            refId: Value(key),
+            title: _deviceLabels[key]!,
+            body: '$enabled',
+            createdAt: _now().toUtc(),
+          ),
+        );
     _context.notify(ClinicalChange.data);
   }
 
