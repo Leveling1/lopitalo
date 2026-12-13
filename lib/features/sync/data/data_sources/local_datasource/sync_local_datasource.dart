@@ -14,10 +14,15 @@ class SyncLocalDataSource {
     required this.manager,
     required this.context,
     this.writer,
+    this.backendId = const String.fromEnvironment(
+      'SYNC_BACKEND_ID',
+      defaultValue: 'supabase',
+    ),
   });
   final DatabaseManager manager;
   final DeviceContextHolder context;
   final LocalWriter? writer;
+  final String backendId;
 
   Stream<void> watch() {
     final db = manager.db;
@@ -30,6 +35,8 @@ class SyncLocalDataSource {
             db.syncPeers,
             db.devices,
             db.fieldVersions,
+            db.backendSyncReceipts,
+            db.backendSyncCheckpoints,
           },
         )
         .watch()
@@ -61,8 +68,10 @@ class SyncLocalDataSource {
     };
     final pending = await db
         .customSelect(
-          'SELECT table_name, COUNT(*) AS n FROM ops WHERE establishment_id=? AND server_received_at IS NULL GROUP BY table_name ORDER BY table_name',
-          variables: [Variable(id)],
+          'SELECT table_name, COUNT(*) AS n FROM ops o WHERE establishment_id=? AND NOT EXISTS '
+          '(SELECT 1 FROM backend_sync_receipts r WHERE r.backend_id=? AND r.operation_id=o.id) '
+          'GROUP BY table_name ORDER BY table_name',
+          variables: [Variable(id), Variable(backendId)],
         )
         .get();
     const labels = {
@@ -119,13 +128,25 @@ class SyncLocalDataSource {
     )..where((e) => e.id.equals(id))).getSingle();
     final conflicts = await SyncConflictStore(db, context).read();
     final last = peers.where((p) => p.transport != 'server').firstOrNull;
-    final server = peers.where((p) => p.transport == 'server').firstOrNull;
     final versions = conflicts.firstOrNull?.versions ?? <ConflictVersion>[];
+    final checkpoint =
+        await (db.select(db.backendSyncCheckpoints)..where(
+              (s) =>
+                  s.backendId.equals(backendId) &
+                  s.establishmentId.equals(id) &
+                  s.deviceId.equals(own.deviceId),
+            ))
+            .getSingleOrNull();
+    final serverDetail =
+        checkpoint?.lastError ??
+        (checkpoint?.lastSuccessAt == null
+            ? 'Envoi automatique au serveur dès qu’une connexion est disponible.'
+            : 'Dernier échange serveur : ${checkpoint!.lastSuccessAt!.toLocal()}.');
     return SyncData(
       stateTitle: kIsWeb ? 'Partage local indisponible' : 'Partage local',
       stateTitleDesktop: 'Synchronisation locale',
       stateDetail:
-          '${kIsWeb ? "Le partage local nécessite un téléphone." : "Connectez les téléphones au même Wi-Fi, même sans internet."} Dernier échange avec le serveur : ${server == null ? "jamais" : server.lastExchangeAt.toLocal()}.',
+          '${kIsWeb ? "Le partage local nécessite un téléphone." : "Connectez les téléphones au même Wi-Fi, même sans internet."} $serverDetail',
       pendingCount: total,
       pending: counts,
       pendingSummary: '$total modifications en attente du serveur',

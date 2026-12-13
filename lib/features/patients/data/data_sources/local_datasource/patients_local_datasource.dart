@@ -1,5 +1,7 @@
 import 'package:lopitalo/features/ward/domain/entities/location_order.dart';
 import 'patient_transmissions_reader.dart';
+import 'pediatric_admission_store.dart';
+import 'package:lopitalo/core/database/services/surveillance_profile_store.dart';
 import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 import 'package:drift/drift.dart';
@@ -89,10 +91,9 @@ class PatientsLocalDataSource {
                       : a.admittedAt;
                   return a.deletedAt.isNull() &
                       a.unitId.equals(u.id) &
-                      (filter.period.isEmpty
-                          ? a.dischargedAt.isNull()
-                          : date.isBiggerOrEqualValue(start.toUtc()) &
-                                date.isSmallerThanValue(end.toUtc()));
+                      a.dischargedAt.isNull() &
+                      date.isBiggerOrEqualValue(start.toUtc()) &
+                      date.isSmallerThanValue(end.toUtc());
                 })
                 ..orderBy([(a) => OrderingTerm.desc(a.admittedAt)]))
               .get();
@@ -190,6 +191,7 @@ class PatientsLocalDataSource {
               ..orderBy([(x) => OrderingTerm.asc(x.sortOrder)]))
             .get();
     return PatientFile(
+      admissionDetails: await PediatricAdmissionStore(_db, _writer).details(p),
       archived: a.dischargedAt != null,
       priorityId: a.priorityLevelId,
       priorityLevels:
@@ -200,6 +202,7 @@ class PatientsLocalDataSource {
           a.dischargedAt == null &&
               (_current.valueOrNull?.can(Permissions.patientAdmit) ?? false)
           ? PatientEditInput(
+              allowUnknownSex: p.sex == null,
               admissionId: a.id,
               lastName: p.lastName,
               firstName: p.firstName,
@@ -387,7 +390,9 @@ class PatientsLocalDataSource {
           )..where((r) => r.id.equals(bed.roomId))).getSingleOrNull();
     final levels = await _levels();
     final account = _current.valueOrNull;
+    final profile = await SurveillanceProfileStore(_db, _writer).forUnit(unit);
     return AdmissionDraft(
+      pediatric: profile.pediatricAdmission,
       bedId: bed?.id,
       serviceId: unit?.id ?? '',
       bed: bed?.label ?? '—',
@@ -549,11 +554,26 @@ class PatientsLocalDataSource {
         'provisional_number': provisional,
         'last_name': input.lastName.trim(),
         'first_name': input.firstName.trim(),
-        'sex': _sexCodes[input.sex.clamp(0, _sexCodes.length - 1)],
-        'birth_date': age == null ? null : DateTime.utc(now.year - age),
-        'birth_date_estimated': age != null,
+        'sex': input.sex < 0
+            ? null
+            : _sexCodes[input.sex.clamp(0, _sexCodes.length - 1)],
+        'birth_date': input.birthDate == null
+            ? (age == null ? null : DateTime.utc(now.year - age))
+            : DateTime.utc(
+                input.birthDate!.year,
+                input.birthDate!.month,
+                input.birthDate!.day,
+              ),
+        'birth_date_estimated': input.birthDate == null && age != null,
+        'contact_name': input.pediatric?.contactName.trim(),
         'contact_phone': input.contactPhone,
       });
+      if (input.pediatric != null) {
+        await PediatricAdmissionStore(
+          _db,
+          _writer,
+        ).save(patientId, unit, input.pediatric!);
+      }
       if (input.history.trim().isNotEmpty) {
         await _writer.insert('medical_history', {
           'patient_id': patientId,
@@ -711,7 +731,7 @@ class PatientsLocalDataSource {
       await _writer.update('patients', stay.patient.id, {
         'last_name': input.lastName.trim(),
         'first_name': input.firstName.trim(),
-        'sex': _sexCodes[input.sex],
+        'sex': input.sex < 0 ? null : _sexCodes[input.sex],
         'contact_phone': input.contactPhone,
         if (ageChanged) ...{
           'birth_date': DateTime.utc(now.year - int.parse(input.age.trim())),

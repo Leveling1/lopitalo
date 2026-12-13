@@ -16,6 +16,7 @@ import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart'
 import 'package:lopitalo/features/patients/presentation/widgets/file_parts.dart';
 
 import 'clinical_followup_view.dart';
+import 'admission_details.dart';
 
 /// Dernière note de transmission.
 class LastNote extends StatelessWidget {
@@ -78,6 +79,7 @@ class FileTabBody extends StatelessWidget {
         ),
         LastReading(file: file),
         ClinicalFollowupSummary(file: file),
+        AdmissionDetails(details: file.admissionDetails),
       ],
       1 => [
         LastReading(file: file),
@@ -174,6 +176,7 @@ class FilePanes extends StatelessWidget {
           children: [
             LastReading(file: file),
             ClinicalFollowupSummary(file: file),
+            AdmissionDetails(details: file.admissionDetails),
             FileExams(
               file: file,
               onRequest: file.archived || !context.allows(AppAction.requestExam)

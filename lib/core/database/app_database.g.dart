@@ -37822,6 +37822,828 @@ class NotificationsCompanion extends UpdateCompanion<NotificationRow> {
   }
 }
 
+class $BackendSyncReceiptsTable extends BackendSyncReceipts
+    with TableInfo<$BackendSyncReceiptsTable, BackendSyncReceipt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BackendSyncReceiptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _backendIdMeta = const VerificationMeta(
+    'backendId',
+  );
+  @override
+  late final GeneratedColumn<String> backendId = GeneratedColumn<String>(
+    'backend_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _operationIdMeta = const VerificationMeta(
+    'operationId',
+  );
+  @override
+  late final GeneratedColumn<String> operationId = GeneratedColumn<String>(
+    'operation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _receivedAtMeta = const VerificationMeta(
+    'receivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> receivedAt = GeneratedColumn<DateTime>(
+    'received_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [backendId, operationId, receivedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'backend_sync_receipts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BackendSyncReceipt> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('backend_id')) {
+      context.handle(
+        _backendIdMeta,
+        backendId.isAcceptableOrUnknown(data['backend_id']!, _backendIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_backendIdMeta);
+    }
+    if (data.containsKey('operation_id')) {
+      context.handle(
+        _operationIdMeta,
+        operationId.isAcceptableOrUnknown(
+          data['operation_id']!,
+          _operationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_operationIdMeta);
+    }
+    if (data.containsKey('received_at')) {
+      context.handle(
+        _receivedAtMeta,
+        receivedAt.isAcceptableOrUnknown(data['received_at']!, _receivedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_receivedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {backendId, operationId};
+  @override
+  BackendSyncReceipt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BackendSyncReceipt(
+      backendId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}backend_id'],
+      )!,
+      operationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}operation_id'],
+      )!,
+      receivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}received_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BackendSyncReceiptsTable createAlias(String alias) {
+    return $BackendSyncReceiptsTable(attachedDatabase, alias);
+  }
+}
+
+class BackendSyncReceipt extends DataClass
+    implements Insertable<BackendSyncReceipt> {
+  final String backendId;
+  final String operationId;
+  final DateTime receivedAt;
+  const BackendSyncReceipt({
+    required this.backendId,
+    required this.operationId,
+    required this.receivedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['backend_id'] = Variable<String>(backendId);
+    map['operation_id'] = Variable<String>(operationId);
+    map['received_at'] = Variable<DateTime>(receivedAt);
+    return map;
+  }
+
+  BackendSyncReceiptsCompanion toCompanion(bool nullToAbsent) {
+    return BackendSyncReceiptsCompanion(
+      backendId: Value(backendId),
+      operationId: Value(operationId),
+      receivedAt: Value(receivedAt),
+    );
+  }
+
+  factory BackendSyncReceipt.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BackendSyncReceipt(
+      backendId: serializer.fromJson<String>(json['backendId']),
+      operationId: serializer.fromJson<String>(json['operationId']),
+      receivedAt: serializer.fromJson<DateTime>(json['receivedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'backendId': serializer.toJson<String>(backendId),
+      'operationId': serializer.toJson<String>(operationId),
+      'receivedAt': serializer.toJson<DateTime>(receivedAt),
+    };
+  }
+
+  BackendSyncReceipt copyWith({
+    String? backendId,
+    String? operationId,
+    DateTime? receivedAt,
+  }) => BackendSyncReceipt(
+    backendId: backendId ?? this.backendId,
+    operationId: operationId ?? this.operationId,
+    receivedAt: receivedAt ?? this.receivedAt,
+  );
+  BackendSyncReceipt copyWithCompanion(BackendSyncReceiptsCompanion data) {
+    return BackendSyncReceipt(
+      backendId: data.backendId.present ? data.backendId.value : this.backendId,
+      operationId: data.operationId.present
+          ? data.operationId.value
+          : this.operationId,
+      receivedAt: data.receivedAt.present
+          ? data.receivedAt.value
+          : this.receivedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BackendSyncReceipt(')
+          ..write('backendId: $backendId, ')
+          ..write('operationId: $operationId, ')
+          ..write('receivedAt: $receivedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(backendId, operationId, receivedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BackendSyncReceipt &&
+          other.backendId == this.backendId &&
+          other.operationId == this.operationId &&
+          other.receivedAt == this.receivedAt);
+}
+
+class BackendSyncReceiptsCompanion extends UpdateCompanion<BackendSyncReceipt> {
+  final Value<String> backendId;
+  final Value<String> operationId;
+  final Value<DateTime> receivedAt;
+  final Value<int> rowid;
+  const BackendSyncReceiptsCompanion({
+    this.backendId = const Value.absent(),
+    this.operationId = const Value.absent(),
+    this.receivedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BackendSyncReceiptsCompanion.insert({
+    required String backendId,
+    required String operationId,
+    required DateTime receivedAt,
+    this.rowid = const Value.absent(),
+  }) : backendId = Value(backendId),
+       operationId = Value(operationId),
+       receivedAt = Value(receivedAt);
+  static Insertable<BackendSyncReceipt> custom({
+    Expression<String>? backendId,
+    Expression<String>? operationId,
+    Expression<DateTime>? receivedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (backendId != null) 'backend_id': backendId,
+      if (operationId != null) 'operation_id': operationId,
+      if (receivedAt != null) 'received_at': receivedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BackendSyncReceiptsCompanion copyWith({
+    Value<String>? backendId,
+    Value<String>? operationId,
+    Value<DateTime>? receivedAt,
+    Value<int>? rowid,
+  }) {
+    return BackendSyncReceiptsCompanion(
+      backendId: backendId ?? this.backendId,
+      operationId: operationId ?? this.operationId,
+      receivedAt: receivedAt ?? this.receivedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (backendId.present) {
+      map['backend_id'] = Variable<String>(backendId.value);
+    }
+    if (operationId.present) {
+      map['operation_id'] = Variable<String>(operationId.value);
+    }
+    if (receivedAt.present) {
+      map['received_at'] = Variable<DateTime>(receivedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BackendSyncReceiptsCompanion(')
+          ..write('backendId: $backendId, ')
+          ..write('operationId: $operationId, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BackendSyncCheckpointsTable extends BackendSyncCheckpoints
+    with TableInfo<$BackendSyncCheckpointsTable, BackendSyncCheckpoint> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BackendSyncCheckpointsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _backendIdMeta = const VerificationMeta(
+    'backendId',
+  );
+  @override
+  late final GeneratedColumn<String> backendId = GeneratedColumn<String>(
+    'backend_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _establishmentIdMeta = const VerificationMeta(
+    'establishmentId',
+  );
+  @override
+  late final GeneratedColumn<String> establishmentId = GeneratedColumn<String>(
+    'establishment_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cursorMeta = const VerificationMeta('cursor');
+  @override
+  late final GeneratedColumn<String> cursor = GeneratedColumn<String>(
+    'cursor',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _leaseOwnerMeta = const VerificationMeta(
+    'leaseOwner',
+  );
+  @override
+  late final GeneratedColumn<String> leaseOwner = GeneratedColumn<String>(
+    'lease_owner',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _leaseUntilMeta = const VerificationMeta(
+    'leaseUntil',
+  );
+  @override
+  late final GeneratedColumn<DateTime> leaseUntil = GeneratedColumn<DateTime>(
+    'lease_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSuccessAtMeta = const VerificationMeta(
+    'lastSuccessAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastSuccessAt =
+      GeneratedColumn<DateTime>(
+        'last_success_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    backendId,
+    establishmentId,
+    deviceId,
+    cursor,
+    leaseOwner,
+    leaseUntil,
+    lastSuccessAt,
+    lastError,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'backend_sync_checkpoints';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BackendSyncCheckpoint> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('backend_id')) {
+      context.handle(
+        _backendIdMeta,
+        backendId.isAcceptableOrUnknown(data['backend_id']!, _backendIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_backendIdMeta);
+    }
+    if (data.containsKey('establishment_id')) {
+      context.handle(
+        _establishmentIdMeta,
+        establishmentId.isAcceptableOrUnknown(
+          data['establishment_id']!,
+          _establishmentIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_establishmentIdMeta);
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('cursor')) {
+      context.handle(
+        _cursorMeta,
+        cursor.isAcceptableOrUnknown(data['cursor']!, _cursorMeta),
+      );
+    }
+    if (data.containsKey('lease_owner')) {
+      context.handle(
+        _leaseOwnerMeta,
+        leaseOwner.isAcceptableOrUnknown(data['lease_owner']!, _leaseOwnerMeta),
+      );
+    }
+    if (data.containsKey('lease_until')) {
+      context.handle(
+        _leaseUntilMeta,
+        leaseUntil.isAcceptableOrUnknown(data['lease_until']!, _leaseUntilMeta),
+      );
+    }
+    if (data.containsKey('last_success_at')) {
+      context.handle(
+        _lastSuccessAtMeta,
+        lastSuccessAt.isAcceptableOrUnknown(
+          data['last_success_at']!,
+          _lastSuccessAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {
+    backendId,
+    establishmentId,
+    deviceId,
+  };
+  @override
+  BackendSyncCheckpoint map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BackendSyncCheckpoint(
+      backendId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}backend_id'],
+      )!,
+      establishmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}establishment_id'],
+      )!,
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+      cursor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cursor'],
+      ),
+      leaseOwner: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lease_owner'],
+      ),
+      leaseUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}lease_until'],
+      ),
+      lastSuccessAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_success_at'],
+      ),
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+    );
+  }
+
+  @override
+  $BackendSyncCheckpointsTable createAlias(String alias) {
+    return $BackendSyncCheckpointsTable(attachedDatabase, alias);
+  }
+}
+
+class BackendSyncCheckpoint extends DataClass
+    implements Insertable<BackendSyncCheckpoint> {
+  final String backendId;
+  final String establishmentId;
+  final String deviceId;
+  final String? cursor;
+  final String? leaseOwner;
+  final DateTime? leaseUntil;
+  final DateTime? lastSuccessAt;
+  final String? lastError;
+  const BackendSyncCheckpoint({
+    required this.backendId,
+    required this.establishmentId,
+    required this.deviceId,
+    this.cursor,
+    this.leaseOwner,
+    this.leaseUntil,
+    this.lastSuccessAt,
+    this.lastError,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['backend_id'] = Variable<String>(backendId);
+    map['establishment_id'] = Variable<String>(establishmentId);
+    map['device_id'] = Variable<String>(deviceId);
+    if (!nullToAbsent || cursor != null) {
+      map['cursor'] = Variable<String>(cursor);
+    }
+    if (!nullToAbsent || leaseOwner != null) {
+      map['lease_owner'] = Variable<String>(leaseOwner);
+    }
+    if (!nullToAbsent || leaseUntil != null) {
+      map['lease_until'] = Variable<DateTime>(leaseUntil);
+    }
+    if (!nullToAbsent || lastSuccessAt != null) {
+      map['last_success_at'] = Variable<DateTime>(lastSuccessAt);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    return map;
+  }
+
+  BackendSyncCheckpointsCompanion toCompanion(bool nullToAbsent) {
+    return BackendSyncCheckpointsCompanion(
+      backendId: Value(backendId),
+      establishmentId: Value(establishmentId),
+      deviceId: Value(deviceId),
+      cursor: cursor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cursor),
+      leaseOwner: leaseOwner == null && nullToAbsent
+          ? const Value.absent()
+          : Value(leaseOwner),
+      leaseUntil: leaseUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(leaseUntil),
+      lastSuccessAt: lastSuccessAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSuccessAt),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+    );
+  }
+
+  factory BackendSyncCheckpoint.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BackendSyncCheckpoint(
+      backendId: serializer.fromJson<String>(json['backendId']),
+      establishmentId: serializer.fromJson<String>(json['establishmentId']),
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      cursor: serializer.fromJson<String?>(json['cursor']),
+      leaseOwner: serializer.fromJson<String?>(json['leaseOwner']),
+      leaseUntil: serializer.fromJson<DateTime?>(json['leaseUntil']),
+      lastSuccessAt: serializer.fromJson<DateTime?>(json['lastSuccessAt']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'backendId': serializer.toJson<String>(backendId),
+      'establishmentId': serializer.toJson<String>(establishmentId),
+      'deviceId': serializer.toJson<String>(deviceId),
+      'cursor': serializer.toJson<String?>(cursor),
+      'leaseOwner': serializer.toJson<String?>(leaseOwner),
+      'leaseUntil': serializer.toJson<DateTime?>(leaseUntil),
+      'lastSuccessAt': serializer.toJson<DateTime?>(lastSuccessAt),
+      'lastError': serializer.toJson<String?>(lastError),
+    };
+  }
+
+  BackendSyncCheckpoint copyWith({
+    String? backendId,
+    String? establishmentId,
+    String? deviceId,
+    Value<String?> cursor = const Value.absent(),
+    Value<String?> leaseOwner = const Value.absent(),
+    Value<DateTime?> leaseUntil = const Value.absent(),
+    Value<DateTime?> lastSuccessAt = const Value.absent(),
+    Value<String?> lastError = const Value.absent(),
+  }) => BackendSyncCheckpoint(
+    backendId: backendId ?? this.backendId,
+    establishmentId: establishmentId ?? this.establishmentId,
+    deviceId: deviceId ?? this.deviceId,
+    cursor: cursor.present ? cursor.value : this.cursor,
+    leaseOwner: leaseOwner.present ? leaseOwner.value : this.leaseOwner,
+    leaseUntil: leaseUntil.present ? leaseUntil.value : this.leaseUntil,
+    lastSuccessAt: lastSuccessAt.present
+        ? lastSuccessAt.value
+        : this.lastSuccessAt,
+    lastError: lastError.present ? lastError.value : this.lastError,
+  );
+  BackendSyncCheckpoint copyWithCompanion(
+    BackendSyncCheckpointsCompanion data,
+  ) {
+    return BackendSyncCheckpoint(
+      backendId: data.backendId.present ? data.backendId.value : this.backendId,
+      establishmentId: data.establishmentId.present
+          ? data.establishmentId.value
+          : this.establishmentId,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+      leaseOwner: data.leaseOwner.present
+          ? data.leaseOwner.value
+          : this.leaseOwner,
+      leaseUntil: data.leaseUntil.present
+          ? data.leaseUntil.value
+          : this.leaseUntil,
+      lastSuccessAt: data.lastSuccessAt.present
+          ? data.lastSuccessAt.value
+          : this.lastSuccessAt,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BackendSyncCheckpoint(')
+          ..write('backendId: $backendId, ')
+          ..write('establishmentId: $establishmentId, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('cursor: $cursor, ')
+          ..write('leaseOwner: $leaseOwner, ')
+          ..write('leaseUntil: $leaseUntil, ')
+          ..write('lastSuccessAt: $lastSuccessAt, ')
+          ..write('lastError: $lastError')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    backendId,
+    establishmentId,
+    deviceId,
+    cursor,
+    leaseOwner,
+    leaseUntil,
+    lastSuccessAt,
+    lastError,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BackendSyncCheckpoint &&
+          other.backendId == this.backendId &&
+          other.establishmentId == this.establishmentId &&
+          other.deviceId == this.deviceId &&
+          other.cursor == this.cursor &&
+          other.leaseOwner == this.leaseOwner &&
+          other.leaseUntil == this.leaseUntil &&
+          other.lastSuccessAt == this.lastSuccessAt &&
+          other.lastError == this.lastError);
+}
+
+class BackendSyncCheckpointsCompanion
+    extends UpdateCompanion<BackendSyncCheckpoint> {
+  final Value<String> backendId;
+  final Value<String> establishmentId;
+  final Value<String> deviceId;
+  final Value<String?> cursor;
+  final Value<String?> leaseOwner;
+  final Value<DateTime?> leaseUntil;
+  final Value<DateTime?> lastSuccessAt;
+  final Value<String?> lastError;
+  final Value<int> rowid;
+  const BackendSyncCheckpointsCompanion({
+    this.backendId = const Value.absent(),
+    this.establishmentId = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.leaseOwner = const Value.absent(),
+    this.leaseUntil = const Value.absent(),
+    this.lastSuccessAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BackendSyncCheckpointsCompanion.insert({
+    required String backendId,
+    required String establishmentId,
+    required String deviceId,
+    this.cursor = const Value.absent(),
+    this.leaseOwner = const Value.absent(),
+    this.leaseUntil = const Value.absent(),
+    this.lastSuccessAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : backendId = Value(backendId),
+       establishmentId = Value(establishmentId),
+       deviceId = Value(deviceId);
+  static Insertable<BackendSyncCheckpoint> custom({
+    Expression<String>? backendId,
+    Expression<String>? establishmentId,
+    Expression<String>? deviceId,
+    Expression<String>? cursor,
+    Expression<String>? leaseOwner,
+    Expression<DateTime>? leaseUntil,
+    Expression<DateTime>? lastSuccessAt,
+    Expression<String>? lastError,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (backendId != null) 'backend_id': backendId,
+      if (establishmentId != null) 'establishment_id': establishmentId,
+      if (deviceId != null) 'device_id': deviceId,
+      if (cursor != null) 'cursor': cursor,
+      if (leaseOwner != null) 'lease_owner': leaseOwner,
+      if (leaseUntil != null) 'lease_until': leaseUntil,
+      if (lastSuccessAt != null) 'last_success_at': lastSuccessAt,
+      if (lastError != null) 'last_error': lastError,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BackendSyncCheckpointsCompanion copyWith({
+    Value<String>? backendId,
+    Value<String>? establishmentId,
+    Value<String>? deviceId,
+    Value<String?>? cursor,
+    Value<String?>? leaseOwner,
+    Value<DateTime?>? leaseUntil,
+    Value<DateTime?>? lastSuccessAt,
+    Value<String?>? lastError,
+    Value<int>? rowid,
+  }) {
+    return BackendSyncCheckpointsCompanion(
+      backendId: backendId ?? this.backendId,
+      establishmentId: establishmentId ?? this.establishmentId,
+      deviceId: deviceId ?? this.deviceId,
+      cursor: cursor ?? this.cursor,
+      leaseOwner: leaseOwner ?? this.leaseOwner,
+      leaseUntil: leaseUntil ?? this.leaseUntil,
+      lastSuccessAt: lastSuccessAt ?? this.lastSuccessAt,
+      lastError: lastError ?? this.lastError,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (backendId.present) {
+      map['backend_id'] = Variable<String>(backendId.value);
+    }
+    if (establishmentId.present) {
+      map['establishment_id'] = Variable<String>(establishmentId.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (cursor.present) {
+      map['cursor'] = Variable<String>(cursor.value);
+    }
+    if (leaseOwner.present) {
+      map['lease_owner'] = Variable<String>(leaseOwner.value);
+    }
+    if (leaseUntil.present) {
+      map['lease_until'] = Variable<DateTime>(leaseUntil.value);
+    }
+    if (lastSuccessAt.present) {
+      map['last_success_at'] = Variable<DateTime>(lastSuccessAt.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BackendSyncCheckpointsCompanion(')
+          ..write('backendId: $backendId, ')
+          ..write('establishmentId: $establishmentId, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('cursor: $cursor, ')
+          ..write('leaseOwner: $leaseOwner, ')
+          ..write('leaseUntil: $leaseUntil, ')
+          ..write('lastSuccessAt: $lastSuccessAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   late final $PermissionsTable permissions = $PermissionsTable(this);
@@ -37891,6 +38713,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ScheduledNotificationsTable scheduledNotifications =
       $ScheduledNotificationsTable(this);
   late final $NotificationsTable notifications = $NotificationsTable(this);
+  late final $BackendSyncReceiptsTable backendSyncReceipts =
+      $BackendSyncReceiptsTable(this);
+  late final $BackendSyncCheckpointsTable backendSyncCheckpoints =
+      $BackendSyncCheckpointsTable(this);
   late final Index patientsNameIdx = Index(
     'patients_name_idx',
     'CREATE INDEX patients_name_idx ON patients (last_name, first_name)',
@@ -38025,6 +38851,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncPeers,
     scheduledNotifications,
     notifications,
+    backendSyncReceipts,
+    backendSyncCheckpoints,
     patientsNameIdx,
     visitsPatientIdx,
     admissionsPatientIdx,

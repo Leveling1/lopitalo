@@ -150,3 +150,28 @@ class Notifications extends Table {
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
+
+/// Acquittements par backend : changer de serveur ne perd pas la file d'envoi.
+class BackendSyncReceipts extends Table {
+  TextColumn get backendId => text()();
+  TextColumn get operationId => text()();
+  DateTimeColumn get receivedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {backendId, operationId};
+}
+
+/// Curseur opaque, état et verrou partagés avec l'isolate d'arrière-plan.
+class BackendSyncCheckpoints extends Table {
+  TextColumn get backendId => text()();
+  TextColumn get establishmentId => text()();
+  TextColumn get deviceId => text()();
+  TextColumn get cursor => text().nullable()();
+  TextColumn get leaseOwner => text().nullable()();
+  DateTimeColumn get leaseUntil => dateTime().nullable()();
+  DateTimeColumn get lastSuccessAt => dateTime().nullable()();
+  TextColumn get lastError => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {backendId, establishmentId, deviceId};
+}

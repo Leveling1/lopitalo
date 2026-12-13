@@ -26,7 +26,11 @@ class GetVitalsData extends UseCase<VitalsData, NoParams> {
 
 /// Lecture d'un texte tapé : `38,6`, `135 / 85`. `null` si illisible.
 (double, double?)? parseVital(String text, {required bool pair}) {
-  double? number(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
+  double? number(String s) {
+    final value = double.tryParse(s.trim().replaceAll(',', '.'));
+    return value != null && value.isFinite ? value : null;
+  }
+
   final trimmed = text.trim();
   if (trimmed.isEmpty) return null;
   if (!pair) {

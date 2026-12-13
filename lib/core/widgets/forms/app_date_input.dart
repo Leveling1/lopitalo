@@ -10,7 +10,11 @@ class AppDateInput extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.firstDate,
+    this.lastDate,
   });
+  final DateTime? firstDate;
+  final DateTime? lastDate;
   final String label;
   final DateTime? value;
   final ValueChanged<DateTime?> onChanged;
@@ -32,8 +36,8 @@ class AppDateInput extends StatelessWidget {
           final selected = await showDatePicker(
             context: context,
             initialDate: value ?? today,
-            firstDate: today,
-            lastDate: DateTime(today.year + 10),
+            firstDate: firstDate ?? today,
+            lastDate: lastDate ?? DateTime(today.year + 10),
             helpText: label,
             cancelText: 'Annuler',
             confirmText: 'Choisir',

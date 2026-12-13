@@ -1,3 +1,8 @@
+import 'package:dartz/dartz.dart';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
+import 'package:lopitalo/core/errors/failure.dart';
+import 'package:lopitalo/core/usecases/usecase.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/session/session.dart';
@@ -23,7 +28,49 @@ class _Gate implements SessionGate {
   Future<bool> resumed() async => false;
 }
 
+class _Refresh extends UseCase<Session, NoParams> {
+  Either<Failure, Session> result;
+  _Refresh(this.result);
+  @override
+  Future<Either<Failure, Session>> call(NoParams params) async => result;
+}
+
 void main() {
+  test(
+    'les droits synchronisés actualisent la session, une suspension la ferme',
+    () async {
+      const initial = Session(
+        workspace: WorkspaceKind.care,
+        initials: 'TF',
+        fullName: 'Test Fictif',
+        roleLabel: 'Ancien rôle',
+        serviceName: 'Service fictif',
+        establishmentName: 'Établissement fictif',
+      );
+      final changes = ClinicalContext();
+      final refresh = _Refresh(
+        Right(initial.withService('Autre service fictif')),
+      );
+      final cubit = SessionCubit(
+        _Gate(),
+        refresh: refresh,
+        watch: WatchClinicalChanges(changes),
+      );
+      addTearDown(cubit.close);
+      cubit.open(initial);
+      final updated = cubit.stream.firstWhere(
+        (s) => s?.serviceName == 'Autre service fictif',
+      );
+      changes.notify(ClinicalChange.access);
+      await updated;
+      refresh.result = Left(AuthorizationFailure());
+      final closed = cubit.stream.firstWhere((s) => s == null);
+      changes.notify(ClinicalChange.access);
+      await closed;
+      expect(cubit.state, isNull);
+    },
+  );
+
   test(
     'service déjà choisi : actualise la session sans sélectionner par nom',
     () async {

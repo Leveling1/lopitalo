@@ -80,3 +80,20 @@ Les dossiers et séjours gardent leurs identifiants, leurs liens et leur histori
 Le changement de priorité dans le suivi demande `notes.write` et
 `patient.admit`. Les séjours terminés ou hors périmètre ne sont pas modifiables.
 Aucune migration ni dépendance supplémentaire.
+
+### Admission pédiatrique
+
+Un service dont le profil active `pediatric_admission` affiche en plus : date de
+naissance exacte, parent/accompagnant, téléphone de l’accompagnant, terme de
+naissance (SA), poids de naissance (kg), alimentation/allaitement, statut vaccinal
+et état nutritionnel/observations. Le sexe peut rester « Non renseigné ». Une date
+de naissance remplace l’âge en années ; si elle est inconnue, l’âge reste utilisable.
+Les données de naissance numériques sont facultatives, positives et acceptent la
+virgule décimale. Une date future est refusée.
+
+La date exacte et le contact utilisent les colonnes existantes de `patients`.
+Les cinq autres rubriques sont structurées dans `custom_fields` (cible `patient`,
+clés `pediatric.*`, association au service) et `custom_field_values`. Toute
+l’admission est enregistrée dans la transaction locale existante et le journal de
+synchronisation. Le résumé du dossier affiche les informations renseignées, y
+compris après transfert ou sortie. Aucun changement du schéma n’est nécessaire.

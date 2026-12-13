@@ -1,4 +1,5 @@
 import 'package:lopitalo/core/widgets/forms/app_date_input.dart';
+import 'admission_pediatric_fields.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:flutter/widgets.dart';
@@ -114,12 +115,12 @@ class AdmissionIdentity extends StatelessWidget {
       ),
       AppField(
         label: 'Sexe',
-        required: true,
+        required: !draft.pediatric,
         child: SegmentedControl(
-          labels: draft.sexes,
-          selected: fields.sex ?? -1,
+          labels: [...draft.sexes, if (draft.pediatric) 'Non renseigné'],
+          selected: fields.sex ?? (draft.pediatric ? draft.sexes.length : -1),
           onChanged: (i) {
-            fields.sex = i;
+            fields.sex = i == draft.sexes.length ? null : i;
             onChanged();
           },
         ),
@@ -127,7 +128,8 @@ class AdmissionIdentity extends StatelessWidget {
       TwoColumns(
         left: AppField(
           label: 'Âge',
-          required: true,
+          hint: draft.pediatric ? 'Si la date de naissance est inconnue' : null,
+          required: !draft.pediatric,
           child: AppInput(
             initialValue: fields.age,
             onChanged: (v) => fields.age = v,
@@ -146,12 +148,17 @@ class AdmissionIdentity extends StatelessWidget {
         ),
       ),
       AppField(
-        label: "Téléphone d'un proche",
+        label: draft.pediatric
+            ? "Téléphone de l’accompagnant"
+            : "Téléphone d'un proche",
         child: AppPhoneInput(
+          initialValue: fields.contactPhone,
           placeholder: 'Facultatif',
           onChanged: (p) => fields.contactPhone = p?.international,
         ),
       ),
+      if (draft.pediatric)
+        AdmissionPediatricFields(fields: fields, onChanged: onChanged),
     ],
   );
 }

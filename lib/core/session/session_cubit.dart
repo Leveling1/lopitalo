@@ -1,3 +1,7 @@
+import 'dart:async';
+import '../clinical/clinical_context.dart';
+import '../usecases/usecase.dart';
+import '../usecases/watch_clinical_changes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'session.dart';
@@ -8,7 +12,50 @@ import 'session_gate.dart';
 /// `null` tant que personne n'est connecté. La feature `auth` l'ouvre après la
 /// connexion ; « Verrouiller » et « Déconnexion » la ferment.
 class SessionCubit extends Cubit<Session?> {
-  SessionCubit(this._gate) : super(null);
+  SessionCubit(
+    this._gate, {
+    UseCase<Session, NoParams>? refresh,
+    WatchClinicalChanges? watch,
+  }) : _refresh = refresh,
+       super(null) {
+    _changes = watch
+        ?.call({ClinicalChange.access})
+        .listen((_) => unawaited(refreshSession()));
+  }
+
+  final UseCase<Session, NoParams>? _refresh;
+  StreamSubscription<ClinicalChange>? _changes;
+  bool _refreshing = false;
+  bool _refreshAgain = false;
+
+  Future<void> refreshSession() async {
+    if (state == null || _refresh == null || isClosed) return;
+    if (_refreshing) {
+      _refreshAgain = true;
+      return;
+    }
+    _refreshing = true;
+    try {
+      do {
+        _refreshAgain = false;
+        final original = state;
+        final result = await _refresh(NoParams());
+        if (isClosed || !identical(state, original)) return;
+        await result.fold((_) => signOut(), (session) async {
+          emit(session);
+          await _gate.opened();
+        });
+      } while (_refreshAgain && state != null && !isClosed);
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    await _changes?.cancel();
+    return super.close();
+  }
 
   final SessionGate _gate;
 
@@ -52,6 +99,7 @@ class SessionCubit extends Cubit<Session?> {
     if (state == null) return false;
     final locked = await _gate.resumed();
     if (locked) emit(null);
-    return locked;
+    if (!locked) await refreshSession();
+    return locked || state == null;
   }
 }

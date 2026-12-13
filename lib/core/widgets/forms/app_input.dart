@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../animations/app_motion.dart';
@@ -108,13 +108,10 @@ class _AppInputState extends State<AppInput> {
 
   /// « Suivant » du clavier : champ suivant, ou clavier fermé au dernier.
   void _next() {
-    final scope = _focus.enclosingScope;
     final policy =
         FocusTraversalGroup.maybeOf(context) ?? ReadingOrderTraversalPolicy();
-    final order = scope == null
-        ? const <FocusNode>[]
-        : policy.sortDescendants(scope.traversalDescendants, _focus).toList();
-    if (order.isEmpty || identical(order.last, _focus)) {
+    final last = policy.findLastFocus(_focus, ignoreCurrentFocus: true);
+    if (identical(last, _focus)) {
       _focus.unfocus();
     } else {
       _focus.nextFocus();

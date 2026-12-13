@@ -77,9 +77,10 @@ class OperationVerifier {
     return device;
   }
 
-  Future<void> verify(SyncOperation op) async {
+  Future<void> verify(SyncOperation op, {bool trustedServer = false}) async {
     if (op.establishmentId != establishmentId ||
-        op.schemaVersion != AppDatabase.currentSchemaVersion ||
+        op.schemaVersion < 1 ||
+        op.schemaVersion > AppDatabase.currentSchemaVersion ||
         !permissions.containsKey(op.table) ||
         op.id.isEmpty ||
         op.rowId.isEmpty ||
@@ -97,7 +98,14 @@ class OperationVerifier {
             now().millisecondsSinceEpoch + HlcClock.maxDrift.inMilliseconds) {
       throw StateError('Horodatage invalide.');
     }
-    final origin = await device(op.deviceId);
+    final origin = trustedServer
+        ? await (db.select(db.devices)..where(
+                (d) =>
+                    d.id.equals(op.deviceId) &
+                    d.establishmentId.equals(establishmentId),
+              ))
+              .getSingle()
+        : await device(op.deviceId);
     if (origin.accountId == null || origin.accountId != op.accountId) {
       throw StateError('Auteur différent du compte lié à l’appareil.');
     }
@@ -135,6 +143,7 @@ class OperationVerifier {
         op.action != 'insert') {
       throw StateError('Table en ajout seul.');
     }
+    if (trustedServer) return;
     final directory = AccountDirectoryAdapter(db);
     var permission = permissions[op.table]!;
     if (op.table == 'exam_request_events' &&

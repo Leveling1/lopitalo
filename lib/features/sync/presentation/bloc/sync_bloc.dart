@@ -58,6 +58,7 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
   StreamSubscription<void>? _activity;
   Timer? _refreshTimer;
   bool _localStarted = false;
+  bool _closing = false;
   int _localRun = 0;
 
   Future<void> _onResolve(
@@ -85,18 +86,19 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
   }
 
   Future<void> _observe() async {
-    if (_activity != null || watchActivity == null) return;
+    if (_closing || _activity != null || watchActivity == null) return;
     final result = await watchActivity!(NoParams());
+    if (_closing) return;
     result.fold((_) {}, (stream) {
       _activity = stream.listen(
         (_) {
           _refreshTimer?.cancel();
           _refreshTimer = Timer(const Duration(milliseconds: 100), () {
-            if (!isClosed) add(const SyncRequested());
+            if (!isClosed && !_closing) add(const SyncRequested());
           });
         },
         onError: (Object _) {
-          if (!isClosed) add(const SyncRequested());
+          if (!isClosed && !_closing) add(const SyncRequested());
         },
       );
     });
@@ -177,6 +179,7 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
 
   @override
   Future<void> close() async {
+    _closing = true;
     _qrTimer?.cancel();
     _refreshTimer?.cancel();
     await _activity?.cancel();
@@ -189,13 +192,15 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
     SyncRequested event,
     Emitter<SyncState> emit,
   ) async {
-    if (state.status == LoadStatus.loading) return;
+    if (_closing || state.status == LoadStatus.loading) return;
     emit(state.copyWith(status: LoadStatus.loading));
     final result = await _getSyncData(NoParams());
+    if (_closing) return;
     if (!_localStarted && result.isRight()) {
       final local = await runLocal?.call(
         const LocalSyncParams(LocalSyncAction.start),
       );
+      if (_closing) return;
       local?.fold(
         (failure) => emit(state.copyWith(message: failure.message)),
         (_) => _localStarted = true,

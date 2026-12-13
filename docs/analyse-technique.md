@@ -97,7 +97,7 @@ Les limites des gardes sont lues dans `care.day_shift_start_hour` / `care.night_
 
 ### Limites à connaître
 - **Si aucun téléphone ne se croise, rien ne circule.** Aucun système sans matériel ne règle ça. L'accusé de réception rend ce problème visible.
-- **Échanges en arrière-plan** : aucun service de premier plan Android ni ordonnanceur iOS n’est raccordé. Ne pas promettre d’échange écran éteint ; le partage actuel est décrit dans [partage-local.md](partage-local.md).
+- **Échanges en arrière-plan** : le journal serveur utilise WorkManager sur Android et BGTaskScheduler sur iOS, sous réserve de la cadence et des restrictions du système. Le partage entre téléphones reste lié au processus actif. Voir [synchronisation-backend.md](synchronisation-backend.md) et [partage-local.md](partage-local.md).
 - **Rappels système toutes les 10 min (à implémenter)** : il faudra l'autorisation d'alarmes exactes sur Android 12+ (`SCHEDULE_EXACT_ALARM`). Certaines marques (Tecno, Infinix, Xiaomi…) tuent les applis en arrière-plan : il faudra un guide de réglage.
 - **Données par téléphone** : un service avec 62 lits, c'est quelques Mo par an. Ça tient sans problème.
 
@@ -175,3 +175,7 @@ La base web attend encore `web/sqlite3mc.wasm`. Les essais de partage et de prot
 6. **Parc de téléphones** : proportion d'iPhone ? Marques Android les plus courantes (Tecno, Infinix, Samsung…) ? Ça décide entre le moyen A et B, et les réglages de batterie.
 7. **Wi-Fi sans internet** : y a-t-il déjà un routeur ou une box à l'hôpital, même sans abonnement ? Ce serait la meilleure solution pour le moyen A, sans aucun achat.
 8. **Équipes de garde** : faut-il gérer les gardes (qui est de garde, pour savoir qui notifier) dès la V1 ?
+
+## Synchronisation serveur indépendante du fournisseur
+
+Le moteur serveur utilise le contrat Dart pur `SyncBackend` et le protocole Lopitalo version 1. Son adaptateur Supabase est confiné au datasource distant de `sync`. SQLite conserve les opérations, reçus par backend, curseurs et baux entre isolates ; seules les opérations acquittées quittent la file d'envoi. Le schéma local 3 ajoute deux tables exclusivement locales sans invalider les opérations des schémas précédents. Le flux serveur utilise une séquence de réception transactionnelle plutôt que les HLC pour sa pagination. Le protocole, les contrôles et les limites d'exécution native sont décrits dans [synchronisation-backend.md](synchronisation-backend.md).

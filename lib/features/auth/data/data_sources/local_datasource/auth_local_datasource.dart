@@ -118,8 +118,19 @@ class AuthLocalDataSource {
   }
 
   /// Session ouverte (après [readStartPoint] → `home`).
-  Future<Session> currentSession() =>
-      _accounts.buildSession(_current.value.accountId);
+  Future<Session> currentSession() async {
+    final accountId = _current.value.accountId;
+    await _checkDeviceRevoked();
+    final account = await _accounts.findById(accountId);
+    if (account == null ||
+        account.status != 'active' ||
+        account.deletedAt != null) {
+      _current.clear();
+      throw const AccountDisabledException();
+    }
+    _current.value = await _accounts.loadAccount(accountId);
+    return _accounts.buildSession(accountId);
+  }
 
   Future<Session> signIn(String identifier, String password) async {
     if (!await _ready()) throw const NotEnrolledException();

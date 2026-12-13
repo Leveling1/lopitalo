@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'clinical_followup.dart';
+import 'pediatric_admission.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 
 /// Constante relevée et son interprétation.
@@ -59,6 +60,7 @@ class Stay extends Equatable {
 class PatientFile extends Equatable {
   const PatientFile({
     this.archived = false,
+    this.admissionDetails = const [],
     this.editInput,
     this.priorityLevels = const [],
     this.priorityId,
@@ -89,6 +91,7 @@ class PatientFile extends Equatable {
     required this.dischargeDate,
   });
 
+  final List<(String, String)> admissionDetails;
   final PatientEditInput? editInput;
   final List<PriorityLevel> priorityLevels;
   final String? priorityId;
@@ -128,6 +131,7 @@ class PatientFile extends Equatable {
   @override
   List<Object?> get props => [
     archived,
+    admissionDetails,
     editInput,
     priorityLevels,
     priorityId,
@@ -255,6 +259,7 @@ class ArchivedStay extends Equatable {
 class AdmissionDraft extends Equatable {
   const AdmissionDraft({
     this.serviceId = '',
+    this.pediatric = false,
     required this.bedId,
     required this.bed,
     required this.bedPlace,
@@ -270,6 +275,7 @@ class AdmissionDraft extends Equatable {
     required this.doctor,
   });
 
+  final bool pediatric;
   final String serviceId;
 
   /// `null` : plus aucun lit libre dans le service.
@@ -291,6 +297,7 @@ class AdmissionDraft extends Equatable {
   @override
   List<Object?> get props => [
     serviceId,
+    pediatric,
     bedId,
     bed,
     bedPlace,
@@ -367,8 +374,12 @@ class NewAdmission extends Equatable {
     required this.contactPhone,
     required this.levelIndex,
     this.plannedDischargeAt,
+    this.birthDate,
+    this.pediatric,
   });
 
+  final DateTime? birthDate;
+  final PediatricAdmission? pediatric;
   final String lastName;
   final String firstName;
 
@@ -399,6 +410,8 @@ class NewAdmission extends Equatable {
     contactPhone,
     levelIndex,
     plannedDischargeAt,
+    birthDate,
+    pediatric,
   ];
 }
 
@@ -423,6 +436,7 @@ class PatientTransmission extends Equatable {
 /// Identité et motif modifiables sans créer un nouveau séjour.
 class PatientEditInput extends Equatable {
   const PatientEditInput({
+    this.allowUnknownSex = false,
     required this.admissionId,
     required this.lastName,
     required this.firstName,
@@ -431,6 +445,7 @@ class PatientEditInput extends Equatable {
     required this.contactPhone,
     required this.reason,
   });
+  final bool allowUnknownSex;
   final String admissionId;
   final String lastName;
   final String firstName;
@@ -442,6 +457,7 @@ class PatientEditInput extends Equatable {
   bool? get stringify => false;
   @override
   List<Object?> get props => [
+    allowUnknownSex,
     admissionId,
     lastName,
     firstName,

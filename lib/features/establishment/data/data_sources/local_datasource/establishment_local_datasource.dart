@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/database/services/surveillance_profile_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/registration_codec.dart';
 import '../../../domain/entities/registration_draft.dart';
@@ -199,6 +200,12 @@ class EstablishmentLocalDataSource {
         'short_name': _blank(service.shortName) ?? service.name.trim(),
         'sort_order': i,
       });
+      if (!service.technical) {
+        final unit = await (_manager.db.select(
+          _manager.db.units,
+        )..where((u) => u.id.equals(unitId))).getSingle();
+        await SurveillanceProfileStore(_manager.db, _writer).forUnit(unit);
+      }
       if (service.technical) technical ??= unitId;
       for (var r = 0; r < service.rooms.length; r++) {
         final room = service.rooms[r];

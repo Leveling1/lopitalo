@@ -45,6 +45,7 @@ class JournalStore {
     rowId: r.rowId,
     action: r.action,
     changes: Map<String, Object?>.from(jsonDecode(r.changesJson) as Map),
+    canonicalChangesJson: r.changesJson,
     schemaVersion: r.schemaVersion,
     signature: r.signature,
   );
@@ -52,6 +53,7 @@ class JournalStore {
   Future<int> receive(
     List<SyncOperation> operations, {
     bool completeSuffix = false,
+    bool trustedServer = false,
   }) => db.transaction(() async {
     final verifier = OperationVerifier(db, establishmentId);
     final ordered = [...operations]
@@ -68,7 +70,7 @@ class JournalStore {
           throw StateError('Identifiant d’opération réutilisé.');
         }
       } else {
-        await verifier.verify(op);
+        await verifier.verify(op, trustedServer: trustedServer);
         final sameClock =
             await (db.select(db.ops)..where(
                   (o) => o.deviceId.equals(op.deviceId) & o.hlc.equals(op.hlc),
@@ -77,7 +79,7 @@ class JournalStore {
         if (sameClock != null) {
           throw StateError('Horodatage d’origine réutilisé.');
         }
-        await _merge(op);
+        await _merge(op, allowSnapshotInsert: trustedServer);
         await db
             .into(db.ops)
             .insert(
@@ -120,7 +122,10 @@ class JournalStore {
     return applied;
   });
 
-  Future<void> _merge(SyncOperation op) async {
+  Future<void> _merge(
+    SyncOperation op, {
+    bool allowSnapshotInsert = false,
+  }) async {
     final info = db.allTables.firstWhere((t) => t.actualTableName == op.table);
     final row = await db
         .customSelect(
@@ -134,7 +139,7 @@ class JournalStore {
     if (row == null && op.action != 'insert') {
       throw StateError('Création manquante : rééchanger le journal complet.');
     }
-    if (row != null && op.action == 'insert') {
+    if (row != null && op.action == 'insert' && !allowSnapshotInsert) {
       throw StateError('Ligne en ajout seul déjà présente.');
     }
     final changes = <String, Object?>{};
@@ -147,8 +152,17 @@ class JournalStore {
                     v.field.equals(field),
               ))
               .getSingleOrNull();
-      if (version == null ||
-          Hlc.parse(op.hlc).compareTo(Hlc.parse(version.hlc)) > 0) {
+      final baseline =
+          allowSnapshotInsert && row != null && op.action == 'insert'
+          ? row.data['updated_at'] as String?
+          : null;
+      final previous =
+          version?.hlc ??
+          (baseline != null && !baseline.startsWith('bootstrap:')
+              ? baseline
+              : null);
+      if (previous == null ||
+          Hlc.parse(op.hlc).compareTo(Hlc.parse(previous)) > 0) {
         changes[field] = op.changes[field];
         await db
             .into(db.fieldVersions)
@@ -166,7 +180,7 @@ class JournalStore {
         (row == null ||
             Hlc.parse(
                   op.hlc,
-                ).compareTo(Hlc.parse(row.data['updated_at'] as String)) >
+                ).compareTo(_rowClock(row.data['updated_at'] as String)) >
                 0)) {
       changes.addAll({
         'updated_at': op.hlc,
@@ -194,6 +208,9 @@ class JournalStore {
       );
     }
   }
+
+  static Hlc _rowClock(String value) =>
+      value.startsWith('bootstrap:') ? const Hlc(0, 0, '') : Hlc.parse(value);
 
   /// Copie initiale autorisée par le MD, avec journal et versions de champs.
   Future<Map<String, Object?>> snapshot() => db.transaction(() async {

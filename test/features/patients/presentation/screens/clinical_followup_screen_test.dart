@@ -52,11 +52,13 @@ void main() {
       tester.view.physicalSize = size;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        BlocProvider.value(
-          value: bloc,
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const PatientFileScreen(),
+        withSession(
+          BlocProvider.value(
+            value: bloc,
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const PatientFileScreen(),
+            ),
           ),
         ),
       );

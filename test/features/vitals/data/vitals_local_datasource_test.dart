@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/core/clinical/surveillance_profile.dart';
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
@@ -13,6 +15,18 @@ void main() {
 
   setUp(() async {
     s = await ClinicStack.create();
+    // Les tests du catalogue complet utilisent le profil de médecine interne.
+    final unit = (await s.reader.activeUnit())!;
+    final db = s.t.manager.db;
+    final setting =
+        await (db.select(db.establishmentSettings)
+              ..where((x) => x.key.equals('clinical.surveillance.${unit.id}')))
+            .getSingle();
+    await s.t.writer.update('establishment_settings', setting.id, {
+      'value_json': jsonEncode({
+        'vital_codes': SurveillanceProfile.internalMedicine.vitalCodes,
+      }),
+    });
     source = VitalsLocalDataSource(
       manager: s.t.manager,
       writer: s.t.writer,
@@ -35,9 +49,9 @@ void main() {
     expect(s.clinical.admissionId, admission);
     var data = await source.readData();
     expect(data.readingCount, 0);
-    expect(data.inputs.first.code, 'temp');
+    expect(data.inputs.first.code, 'bp');
     expect(data.inputs.map((f) => f.code), isNot(contains('pain')));
-    expect(data.painEnabled, isTrue);
+    expect(data.painEnabled, isFalse);
 
     final changes = <ClinicalChange>[];
     final sub = s.clinical.changes.listen(changes.add);

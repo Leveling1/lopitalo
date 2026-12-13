@@ -3,6 +3,7 @@ import 'package:lopitalo/features/patients/domain/usecases/validate_admission_st
 import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/errors/app_failures.dart';
 import '../entities/clinical_followup.dart';
+import '../entities/pediatric_admission.dart';
 import 'package:equatable/equatable.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/permission_check.dart';
@@ -163,6 +164,7 @@ class UpdatePatient extends UseCase<Unit, PatientEditInput> {
       history: '',
       contactPhone: input.contactPhone,
       levelIndex: 0,
+      pediatric: input.allowUnknownSex ? const PediatricAdmission() : null,
     );
     for (final step in [0, 1]) {
       final result = await ValidateAdmissionStep()(

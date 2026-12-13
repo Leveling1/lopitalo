@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/security/device_keys.dart';
@@ -42,9 +41,18 @@ void main() {
         true,
       );
       final db = a.t.manager.db;
-      await (db.update(db.ops)..where((o) => o.rowId.equals(id))).write(
-        OpsCompanion(serverReceivedAt: Value(DateTime.now())),
-      );
+      final acknowledged = await (db.select(
+        db.ops,
+      )..where((o) => o.rowId.equals(id))).getSingle();
+      await db
+          .into(db.backendSyncReceipts)
+          .insert(
+            BackendSyncReceiptsCompanion.insert(
+              backendId: 'supabase',
+              operationId: acknowledged.id,
+              receivedAt: DateTime.now(),
+            ),
+          );
       expect(
         (await a.datasource.readSyncData()).pendingCount,
         before.pendingCount,

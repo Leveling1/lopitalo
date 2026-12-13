@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:lopitalo/features/sync/data/background/backend_sync_scheduler.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +17,7 @@ Future<void> main() async {
   await initDi();
   Bloc.observer = MyBlocObserver();
   runApp(const MyApp());
+  unawaited(sl<BackendSyncScheduler>().start());
 }
 
 Stream<LicenseEntry> _fontLicenses() async* {

@@ -1,3 +1,10 @@
+import 'package:lopitalo/features/sync/data/backend/sync_backend_factory.dart';
+import 'package:lopitalo/core/sync/backend_credentials.dart';
+import 'package:lopitalo/features/sync/data/background/backend_sync_scheduler.dart';
+import 'package:lopitalo/features/sync/data/repositories/backend_sync_repository_impl.dart';
+import 'package:lopitalo/features/sync/domain/repositories/backend_sync_repository.dart';
+import 'package:lopitalo/features/sync/domain/repositories/sync_backend.dart';
+import 'package:lopitalo/features/sync/domain/usecases/run_backend_sync.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/lab_result_notification_gateway.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/lab_result_notifications_local_datasource.dart';
 import 'package:lopitalo/features/alerts/data/repositories/lab_result_notifications_repository_impl.dart';
@@ -156,6 +163,24 @@ Future<void> initDi() async {
   sl.registerLazySingleton<SecretStore>(DeviceSecretStore.new);
   sl.registerLazySingleton(() => DatabaseManager(sl()));
   sl.registerLazySingleton(() => DeviceKeys(sl()));
+  sl.registerLazySingleton(() => BackendCredentials(sl(), sl()));
+  sl.registerLazySingleton<SyncBackend>(
+    () => createSyncBackend(keys: sl(), credentials: sl()),
+  );
+  sl.registerLazySingleton<BackendSyncRepository>(
+    () => BackendSyncRepositoryImpl(
+      manager: sl(),
+      context: sl(),
+      backend: sl(),
+      clinical: sl(),
+      writer: sl(),
+    ),
+  );
+  sl.registerLazySingleton(() => RunBackendSync(sl()));
+  sl.registerLazySingleton(
+    () => BackendSyncScheduler(sl(), sl(), sl(), sl()),
+    dispose: (scheduler) => scheduler.stop(),
+  );
   sl.registerLazySingleton(DeviceContextHolder.new);
   sl.registerLazySingleton(CurrentAccountHolder.new);
   sl.registerLazySingleton(PasswordHasher.new);
@@ -325,7 +350,9 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => SaveShiftHours(sl(), sl()));
 
   /* =============================BLOC=================================== */
-  sl.registerFactory<SessionCubit>(() => SessionCubit(sl()));
+  sl.registerFactory<SessionCubit>(
+    () => SessionCubit(sl(), refresh: sl<GetCurrentSession>(), watch: sl()),
+  );
   sl.registerFactory<OnboardingBloc>(() => OnboardingBloc(sl()));
   sl.registerFactory<AuthBloc>(
     () => AuthBloc(
@@ -504,7 +531,7 @@ Future<void> initDi() async {
   );
   sl.registerLazySingleton(() => InviteClaimStore(sl(), sl()));
   sl.registerLazySingleton<StaffInviteRemoteDataSource>(
-    StaffInviteRemoteDataSourceImpl.new,
+    () => StaffInviteRemoteDataSourceImpl(credentials: sl()),
   );
   sl.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(),
@@ -628,7 +655,7 @@ Future<void> initDi() async {
     () => SyncLocalDataSource(manager: sl(), context: sl(), writer: sl()),
   );
   sl.registerLazySingleton<SyncRemoteDataSource>(
-    () => SyncRemoteDataSourceImpl(),
+    () => SyncRemoteDataSourceImpl(keys: sl(), credentials: sl()),
   );
   sl.registerLazySingleton<SettingsLocalDataSource>(
     () => SettingsLocalDataSource(

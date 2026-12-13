@@ -48,7 +48,10 @@ void main() {
 
     bloc.add(const VitalInputChanged('temp', '39'));
     final typed = await next((x) => x.entries['temp'] == '39');
-    expect(typed.data!.inputs.first.alert, isTrue);
+    expect(
+      typed.data!.inputs.firstWhere((f) => f.code == 'temp').alert,
+      isTrue,
+    );
 
     bloc.add(const VitalsSubmitted());
     final saved = await next((x) => x.submitStatus == LoadStatus.success);

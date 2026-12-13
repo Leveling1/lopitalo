@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/database/services/account_directory.dart';
@@ -64,6 +65,18 @@ void main() {
     );
   });
   tearDown(() async => t.dispose());
+
+  test('une session relue refuse un compte suspendu reçu du serveur', () async {
+    await auth.currentSession();
+    await t.manager.db.customUpdate(
+      "UPDATE accounts SET status='disabled' WHERE id=?",
+      variables: [Variable(t.context.value.accountId!)],
+    );
+    await expectLater(
+      auth.currentSession(),
+      throwsA(isA<AccountDisabledException>()),
+    );
+  });
 
   test('après l’inscription, la session est ouverte', () async {
     expect(await auth.readStartPoint(), StartPoint.home);

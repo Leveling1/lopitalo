@@ -16,6 +16,13 @@ create temporary table staff_invitation_fixture(payload jsonb, account_id uuid, 
 do $$
 declare d jsonb := public.get_owner_bootstrap(); a jsonb; staff_id uuid:=gen_random_uuid(); role_id text;
 begin
+  -- L'amorçage propriétaire contient aussi le clinique depuis son extension.
+  -- Une invitation n'en publie que l'organisation, comme le client réel.
+  d := jsonb_set(d,'{tables}',(select jsonb_object_agg(key,value) from jsonb_each(d->'tables')
+    where key=any(array['establishments','establishment_settings','establishment_modules',
+      'units','rooms','beds','accounts','roles','role_permissions','account_roles','account_units',
+      'priority_levels','admission_statuses','visit_types','vital_parameters','vital_normal_ranges',
+      'exam_types','exam_parameters','alert_rules','custom_fields'])));
   a := d->'tables'->'accounts'->0;
   a := a || jsonb_build_object('id',staff_id,'username','FICTIF-invite','is_owner',false,'status','pending',
     'last_name','Fictif','first_name','Invitation','deleted_at',null);
@@ -111,6 +118,13 @@ begin
   assert public.check_staff_invitation('NOPE12')->>'error'='rate_limited';
   update private.invitation_rate_limits set window_start=now()-interval '2 minutes';
   assert public.check_staff_invitation('FICT15')->>'identifier'='FICTIF-invite';
+  -- Le nouveau protocole lie le reçu à la clé, y compris après réémission.
+  request := gen_random_uuid();
+  assert public.claim_staff_invitation('FICT15',request,encode(decode(repeat('01',32),'hex'),'base64'))->>'account_id'=expected::text;
+  assert public.claim_staff_invitation('FICT15',request,encode(decode(repeat('02',32),'hex'),'base64'))->>'error'='used';
+  perform public.publish_staff_invitation('FICT16',now()+interval '7 days',d);
+  assert (select sync_public_key from private.staff_invitations where account_id=expected) is null;
+  assert public.claim_staff_invitation('FICT16',gen_random_uuid(),encode(decode(repeat('02',32),'hex'),'base64'))->>'account_id'=expected::text;
 end $$;
 select 'staff invitation checks passed' as result;
 rollback;

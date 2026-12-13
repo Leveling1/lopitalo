@@ -16,6 +16,9 @@ enum ClinicalChange {
 
   /// Nouvelle saisie (relevé, admission, examen, transmission…).
   data,
+
+  /// Les droits et la session doivent refléter la copie reçue du serveur.
+  access,
 }
 
 /// Service affiché et dossier ouvert, partagés par les features cliniques.

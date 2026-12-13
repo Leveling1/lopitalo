@@ -35,14 +35,15 @@ void main() {
       bloc.stream.firstWhere(test);
 
   test(
-    'les admissions du jour incluent les sorties et gardent le filtre après relecture',
+    'les admissions du jour excluent les sorties et gardent le filtre après relecture',
     () async {
       final source = patientsSource(s);
       final yesterday = DateTime.now().subtract(const Duration(days: 1));
       final oldId = await source.admit(fakeAdmission());
       await s.t.writer.update('admissions', oldId, {'admitted_at': yesterday});
+      final endedId = await source.admit(fakeAdmission());
+      await source.discharge(endedId, 'Sorti');
       final todayId = await source.admit(fakeAdmission());
-      await source.discharge(todayId, 'Sorti');
       bloc.add(
         PatientsRequested(
           scope: PatientScope(hospital: true, period: 'admissions'),
@@ -65,13 +66,17 @@ void main() {
             x.data!.listTitle == 'Sorties d’aujourd’hui',
       );
       expect(out.data!.archives, hasLength(1));
+      expect(out.data!.patients, isEmpty);
       bloc.add(PatientsRequested(scope: PatientScope()));
       final all = await next(
         (x) =>
             x.status == LoadStatus.success &&
             x.data!.service != 'Tout l’hôpital',
       );
-      expect(all.data!.patients.map((p) => p.admissionId), [oldId]);
+      expect(
+        all.data!.patients.map((p) => p.admissionId),
+        unorderedEquals([oldId, todayId]),
+      );
     },
   );
 

@@ -1,0 +1,5 @@
+# La fonction authentifie chaque enveloppe par la clé Ed25519 enrôlée.
+# Un JWT Supabase n'est nécessaire que pour enrôler le propriétaire.
+[functions.sync]
+verify_jwt = false
+entrypoint = "./functions/sync/index.ts"

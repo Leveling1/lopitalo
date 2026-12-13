@@ -75,13 +75,15 @@ part 'app_database.g.dart';
     SyncPeers,
     ScheduledNotifications,
     Notifications,
+    BackendSyncReceipts,
+    BackendSyncCheckpoints,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   /// Version du schéma, aussi écrite dans chaque modification du journal.
-  static const int currentSchemaVersion = 2;
+  static const int currentSchemaVersion = 3;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -95,6 +97,8 @@ class AppDatabase extends _$AppDatabase {
     'sync_peers',
     'scheduled_notifications',
     'notifications',
+    'backend_sync_receipts',
+    'backend_sync_checkpoints',
   };
 
   /// Tables en ajout seul : on ajoute des lignes, on ne les modifie jamais.
@@ -113,6 +117,10 @@ class AppDatabase extends _$AppDatabase {
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.addColumn(localSession, localSession.textSize);
+      if (from < 3) {
+        await m.createTable(backendSyncReceipts);
+        await m.createTable(backendSyncCheckpoints);
+      }
     },
     beforeOpen: (details) async {
       // Les clés étrangères ne sont pas imposées sur l'appareil : avec la

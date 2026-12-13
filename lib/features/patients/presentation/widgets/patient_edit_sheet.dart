@@ -76,11 +76,15 @@ class _PatientEditSheetState extends State<PatientEditSheet> {
             ),
             AppField(
               label: 'Sexe',
-              required: true,
+              required: !widget.input.allowUnknownSex,
               child: SegmentedControl(
-                labels: const ['Homme', 'Femme'],
-                selected: _sex,
-                onChanged: (v) => setState(() => _sex = v),
+                labels: [
+                  'Homme',
+                  'Femme',
+                  if (widget.input.allowUnknownSex) 'Non renseigné',
+                ],
+                selected: _sex < 0 && widget.input.allowUnknownSex ? 2 : _sex,
+                onChanged: (v) => setState(() => _sex = v == 2 ? -1 : v),
               ),
             ),
             AppField(

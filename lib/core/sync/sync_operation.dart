@@ -20,7 +20,8 @@ class SyncOperation {
     required this.changes,
     required this.schemaVersion,
     required this.signature,
-  });
+    String? canonicalChangesJson,
+  }) : _canonicalChangesJson = canonicalChangesJson;
 
   final String id;
   final String establishmentId;
@@ -39,6 +40,8 @@ class SyncOperation {
 
   /// Signature Ed25519 de l'appareil, en base64.
   final String signature;
+
+  final String? _canonicalChangesJson;
 
   static const actionInsert = 'insert';
   static const actionUpdate = 'update';
@@ -77,7 +80,7 @@ class SyncOperation {
     return jsonEncode({for (final k in keys) k: changes[k]});
   }
 
-  String get changesJson => encodeChanges(changes);
+  String get changesJson => _canonicalChangesJson ?? encodeChanges(changes);
 
   List<int> get bytesToSign => signedBytes(
     id: id,
@@ -102,21 +105,49 @@ class SyncOperation {
     'row_id': rowId,
     'action': action,
     'changes': changes,
+    'changes_json': changesJson,
     'schema_version': schemaVersion,
     'signature': signature,
   };
 
-  factory SyncOperation.fromJson(Map<String, Object?> json) => SyncOperation(
-    id: json['id']! as String,
-    establishmentId: json['establishment_id']! as String,
-    hlc: json['hlc']! as String,
-    deviceId: json['device_id']! as String,
-    accountId: json['account_id'] as String?,
-    table: json['table']! as String,
-    rowId: json['row_id']! as String,
-    action: json['action']! as String,
-    changes: Map<String, Object?>.from(json['changes']! as Map),
-    schemaVersion: json['schema_version']! as int,
-    signature: json['signature']! as String,
-  );
+  factory SyncOperation.fromJson(Map<String, Object?> json) {
+    final supplied = Map<String, Object?>.from(json['changes']! as Map);
+    final changes = json['changes_json'] is String
+        ? Map<String, Object?>.from(
+            jsonDecode(json['changes_json']! as String) as Map,
+          )
+        : supplied;
+    if (!_sameValue(supplied, changes)) {
+      throw const FormatException('Valeurs différentes du contenu signé.');
+    }
+    return SyncOperation(
+      id: json['id']! as String,
+      establishmentId: json['establishment_id']! as String,
+      hlc: json['hlc']! as String,
+      deviceId: json['device_id']! as String,
+      accountId: json['account_id'] as String?,
+      table: json['table']! as String,
+      rowId: json['row_id']! as String,
+      action: json['action']! as String,
+      changes: changes,
+      canonicalChangesJson: json['changes_json'] as String?,
+      schemaVersion: json['schema_version']! as int,
+      signature: json['signature']! as String,
+    );
+  }
+
+  static bool _sameValue(Object? a, Object? b) {
+    if (a is Map && b is Map) {
+      return a.length == b.length &&
+          a.keys.every((k) => b.containsKey(k) && _sameValue(a[k], b[k]));
+    }
+    if (a is List && b is List) {
+      return a.length == b.length &&
+          List.generate(
+            a.length,
+            (i) => i,
+          ).every((i) => _sameValue(a[i], b[i]));
+    }
+    return a == b;
+  }
 }

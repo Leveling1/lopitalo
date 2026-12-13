@@ -1,9 +1,41 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/features/patients/domain/entities/pediatric_admission.dart';
 import 'package:lopitalo/features/patients/domain/usecases/validate_admission_step.dart';
 
 import '../../patients_test_stack.dart';
 
 void main() {
+  test('pédiatrie : date exacte sans âge et sexe inconnu acceptés', () async {
+    final validate = ValidateAdmissionStep(now: () => DateTime(2026, 12, 13));
+    expect(
+      (await validate(
+        AdmissionStepParams(
+          0,
+          fakeAdmission(
+            age: '',
+            sex: -1,
+            birthDate: DateTime(2026, 12, 1),
+            pediatric: const PediatricAdmission(
+              gestationalAge: '38',
+              birthWeight: '3,2',
+            ),
+          ),
+        ),
+      )).isRight(),
+      isTrue,
+    );
+  });
+  test('pédiatrie : date future et mesures illisibles refusées', () async {
+    final validate = ValidateAdmissionStep(now: () => DateTime(2026, 12, 13));
+    for (final input in [
+      fakeAdmission(birthDate: DateTime(2026, 12, 14)),
+      fakeAdmission(pediatric: const PediatricAdmission(birthWeight: 'NaN')),
+      fakeAdmission(pediatric: const PediatricAdmission(birthWeight: '-1')),
+      fakeAdmission(pediatric: const PediatricAdmission(gestationalAge: 'abc')),
+    ]) {
+      expect((await validate(AdmissionStepParams(0, input))).isLeft(), isTrue);
+    }
+  });
   test('sortie facultative, date du jour acceptée et passé refusé', () async {
     final now = DateTime(2026, 12, 13, 14);
     final validate = ValidateAdmissionStep(now: () => now);

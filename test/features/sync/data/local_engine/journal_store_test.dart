@@ -74,7 +74,9 @@ void main() {
       {'schema_version': 999},
     ]) {
       await expectLater(
-        verifier.verify(SyncOperation.fromJson({...op.toJson(), ...change})),
+        () => verifier.verify(
+          SyncOperation.fromJson({...op.toJson(), ...change}),
+        ),
         throwsA(anything),
       );
     }

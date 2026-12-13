@@ -73,6 +73,11 @@ void main() {
     expect(current.value.wholeEstablishment, isTrue);
 
     expect(await db.select(db.units).get(), hasLength(5));
+    final gynecology = await (db.select(
+      db.units,
+    )..where((u) => u.name.equals('Gynéco-obstétrique'))).getSingle();
+    expect(gynecology.kind, 'care');
+    expect(gynecology.shortName, 'Gynéco-obst.');
     expect(await db.select(db.beds).get(), hasLength(2));
     expect(await db.select(db.roles).get(), hasLength(5));
     expect(await db.select(db.vitalParameters).get(), isNotEmpty);

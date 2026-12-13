@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/sync/backend_credentials.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:lopitalo/core/errors/exeptions.dart';
 import '../../models/owner_bootstrap.dart';
@@ -10,8 +11,10 @@ abstract class StaffInviteRemoteDataSource {
 }
 
 class StaffInviteRemoteDataSourceImpl implements StaffInviteRemoteDataSource {
-  StaffInviteRemoteDataSourceImpl({SupabaseClient? client}) : _client = client;
+  StaffInviteRemoteDataSourceImpl({SupabaseClient? client, this.credentials})
+    : _client = client;
   final SupabaseClient? _client;
+  final BackendCredentials? credentials;
 
   Future<Map<String, dynamic>> _call(
     String method,
@@ -91,11 +94,16 @@ class StaffInviteRemoteDataSourceImpl implements StaffInviteRemoteDataSource {
   }
 
   @override
-  Future<OwnerBootstrap> claim(String code, String requestId) async =>
-      OwnerBootstrap.fromJson(
-        await _call('claim_staff_invitation', {
-          'p_code': code,
-          'p_request_id': requestId,
-        }),
-      );
+  Future<OwnerBootstrap> claim(String code, String requestId) async {
+    final result = OwnerBootstrap.fromJson(
+      await _call('claim_staff_invitation', {
+        'p_code': code,
+        'p_request_id': requestId,
+        if (credentials != null)
+          'p_public_key': await credentials!.keys.publicKey(),
+      }),
+    );
+    await credentials?.saveClaim(result.accountId, requestId);
+    return result;
+  }
 }

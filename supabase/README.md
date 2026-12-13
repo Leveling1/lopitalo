@@ -18,20 +18,17 @@ L’opération d’amorçage et sa correction sont décrites dans [l’inscripti
 
 Le test `tests/registration_checks.sql` vérifie cette création dans une transaction annulée.
 
-## Accès fermé avant la synchronisation
+## Accès direct fermé aux clients
 
 RLS est activé sur les 42 tables. Les droits de `anon`, `authenticated` et `PUBLIC` sont retirés. Une politique restrictive sur chaque table d'établissement vérifie le claim signé de premier niveau `establishment_id` du jeton ; aucune politique permissive n'est installée. Les appels clients sont donc refusés, même avec ce claim.
 
-L'ouverture des accès demandera une migration dédiée après la mise en place de l'émission et de la validation des jetons d'appareil, de la révocation, des permissions par rôle et du périmètre des unités. Ne pas ouvrir simplement toutes les lignes aux utilisateurs authentifiés. Le catalogue de plateforme reste géré côté serveur.
+La synchronisation passe par une fonction Edge qui vérifie les signatures Ed25519 des appareils, puis des RPC réservés au rôle serveur. Les accès directs restent fermés ; aucun droit général n'est ajouté pour les utilisateurs authentifiés. Le catalogue de plateforme reste géré côté serveur.
 
-## Travail restant pour la synchronisation
+## Synchronisation du journal
 
-Cette migration crée le stockage, sans implémenter le protocole : vérification des signatures, fusion champ par champ, contrôle des permissions, journalisation des opérations et attribution atomique du numéro définitif par établissement restent à réaliser. Les numéros provisoires et définitifs ont déjà leurs contraintes d'unicité.
+La migration `20261213190610_backend_sync.sql` ajoute le flux paginé privé, la fusion champ par champ, les acquittements idempotents, les contrôles de droits et de services, l'enrôlement serveur des appareils et l'attribution atomique du numéro de dossier. La fonction Edge `functions/sync` vérifie chaque signature, sans exposer la clé de service au client. Les tables métier gardent leurs accès directs fermés. La procédure de déploiement et les limites sont dans [synchronisation-backend.md](../docs/synchronisation-backend.md).
 
-Deux points du modèle doivent être précisés avant ce développement :
-
-- `bed_assignments` est marqué en ajout seul, mais comporte `ended_at` : définir comment clôturer une affectation sans modifier une ligne.
-- `custom_field_values.target_id` est polymorphe : seul `field_id` possède une clé étrangère. Le service de synchronisation devra vérifier la cible et son établissement selon `custom_fields.target`.
+`bed_assignments` reste en ajout seul : cette implémentation n'introduit aucune mise à jour de `ended_at`. Les champs personnalisés vérifient leur cible polymorphe et son établissement.
 
 ## Vérifications
 

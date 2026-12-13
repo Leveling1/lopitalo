@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:lopitalo/core/database/services/surveillance_profile_store.dart';
 
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -54,35 +55,35 @@ class VitalsLocalDataSource {
   }
 
   Future<List<VitalParameterRow>> _parameters() async {
-    // Complète aussi les catalogues installés avant l'ajout de la diurèse.
-    // Une désactivation explicite (archivage/suppression) reste respectée.
+    // Complète les anciens catalogues, sans réactiver un paramètre archivé.
     await _writer.transaction(() async {
-      final existing = await (_db.select(
-        _db.vitalParameters,
-      )..where((p) => p.code.equals('diuresis'))).get();
-      if (existing.isNotEmpty) return;
-      final parameters = await _db.select(_db.vitalParameters).get();
-      final order = parameters.fold<int>(
-        -1,
-        (n, p) => math.max(n, p.sortOrder),
-      );
-      await _writer.insert(
-        'vital_parameters',
-        {
-          'code': 'diuresis',
-          'name': 'Diurèse',
-          'short_name': 'Diurèse',
-          'unit': 'mL/h',
-          'value_type': 'number',
-          'decimals': 0,
-          'show_chart': true,
-          'sort_order': order + 1,
-        },
-        id: const Uuid().v5(
-          Namespace.url.value,
-          'lopitalo/${_current.value.establishmentId}/vital/diuresis',
-        ),
-      );
+      final existing = await _db.select(_db.vitalParameters).get();
+      var order = existing.fold<int>(-1, (n, p) => math.max(n, p.sortOrder));
+      for (final (code, name, unit, decimals) in const [
+        ('diuresis', 'Diurèse', 'mL/h', 0),
+        ('height', 'Taille', 'cm', 1),
+        ('muac', 'Périmètre brachial', 'cm', 1),
+        ('head_circumference', 'Périmètre crânien', 'cm', 1),
+      ]) {
+        if (existing.any((p) => p.code == code)) continue;
+        await _writer.insert(
+          'vital_parameters',
+          {
+            'code': code,
+            'name': name,
+            'short_name': name,
+            'unit': unit,
+            'value_type': 'number',
+            'decimals': decimals,
+            'show_chart': true,
+            'sort_order': ++order,
+          },
+          id: const Uuid().v5(
+            Namespace.url.value,
+            'lopitalo/${_current.value.establishmentId}/vital/$code',
+          ),
+        );
+      }
     });
     return (_db.select(_db.vitalParameters)
           ..where((p) => p.deletedAt.isNull() & p.archivedAt.isNull())
@@ -95,6 +96,19 @@ class VitalsLocalDataSource {
     final patient = await _patient();
     final stay = await _reader.openStayOf(patient.id);
     final parameters = await _parameters();
+    final unit = stay == null
+        ? null
+        : await (_db.select(_db.units)
+                ..where((u) => u.id.equals(stay.admission.unitId)))
+              .getSingleOrNull();
+    final profile = await SurveillanceProfileStore(_db, _writer).forUnit(unit);
+    final codes = profile.vitalCodes;
+    final inputs = codes == null
+        ? parameters
+        : [
+            for (final code in codes)
+              ...parameters.where((p) => p.code == code),
+          ];
     final ranges = {
       for (final p in parameters) p.id: await _reader.rangeFor(p, patient, now),
     };
@@ -112,7 +126,7 @@ class VitalsLocalDataSource {
     final charted = [
       for (final p in parameters)
         if (p.valueType != 'scale' &&
-            (p.showChart ||
+            ((inputs.contains(p) && p.showChart) ||
                 values.values.any(
                   (reading) => reading.any((v) => v.parameter.id == p.id),
                 )))
@@ -146,7 +160,7 @@ class VitalsLocalDataSource {
       times: [for (final r in recent) _stamp(r.takenAt)],
       periods: const ['24 h', '48 h', 'Séjour'],
       inputs: [
-        for (final p in parameters)
+        for (final p in inputs)
           if (p.valueType == 'number' || p.valueType == 'pair')
             VitalInputField(
               p.name,
@@ -159,7 +173,9 @@ class VitalsLocalDataSource {
             ),
       ],
       pain: lastPain?.value.valueNum?.round() ?? 0,
-      painEnabled: painParam != null,
+      painEnabled:
+          painParam != null &&
+          (codes == null || codes.contains(painParam.code)),
       lastPressure: pressure == null
           ? '—'
           : '${pressure.text} ${pressure.parameter.unit ?? ''}'.trim(),

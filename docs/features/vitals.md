@@ -23,3 +23,31 @@
 **Dépend de** : `patients`. **Utilisée par** : `handover` (dernier relevé), `alerts` (patient vu).
 
 Les paramètres et normes sont lus dans le catalogue local. L’ordre de départ est température, pouls, tension, SpO₂, fréquence respiratoire, glycémie, douleur, poids, diurèse (`vital_parameters.sort_order`). La diurèse complète aussi les catalogues existants lorsqu’elle est absente, sans réactiver un paramètre archivé ou supprimé. Aucune norme de diurèse n’est ajoutée par défaut. Tous les paramètres numériques configurés pour les courbes, ainsi que ceux présents dans les relevés chargés, sont consultables dans les courbes et l’historique. Sur téléphone, les puces donnent accès à toutes ces courbes. Les use cases interprètent les valeurs et valident la saisie ; le datasource écrit via `LocalWriter` puis annonce `ClinicalChange.data`. Les états vides demandent d’ouvrir un dossier. Les libellés de lecture restent au féminin (« Normale », y compris pour le pouls), écart visuel recensé dans le suivi.
+
+### Surveillance par service
+
+Les champs du nouveau relevé suivent le **service du séjour ouvert**, indépendamment
+du service affiché dans la navigation :
+
+| Profil | Constantes proposées |
+| --- | --- |
+| Chirurgie | TA systolique/diastolique, pouls, fréquence respiratoire, température, SpO₂ |
+| Gynéco-obstétrique | Mêmes constantes que Chirurgie |
+| Médecine interne | Chirurgie + glycémie, poids, diurèse |
+| Pédiatrie | Médecine interne + taille, périmètre brachial, périmètre crânien |
+
+La tension reste un paramètre à deux valeurs. Taille et périmètres sont en cm et
+acceptent les décimales ; aucune nouvelle norme clinique n’est inventée.
+Les anciens catalogues sont complétés sans réactiver les paramètres archivés ou
+supprimés. Les mesures antérieures restent consultables après changement de profil,
+même si leur paramètre n’est plus proposé à la saisie.
+
+La configuration synchronisable est dans `establishment_settings`, clé
+`clinical.surveillance.<unitId>`, valeur JSON : `vital_codes` (liste ordonnée ou
+`null` pour le catalogue global) et `pediatric_admission` (booléen). Cette
+configuration est modifiable dans les données de paramétrage ; aucun nouvel écran
+de réglage n’est ajouté. Le modèle HGR initialise les profils des services ci-dessus ;
+les installations existantes reçoivent la même association à la première lecture.
+Les noms ne servent qu’à cet amorçage. Ensuite le profil dépend de l’identifiant du
+service et survit à son renommage. Une autre unité conserve le catalogue global ou
+peut recevoir sa propre liste de paramètres.

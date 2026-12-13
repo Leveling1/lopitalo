@@ -123,6 +123,42 @@ void main() {
     const Size(834, 1194),
     const Size(1440, 1000),
   ]) {
+    testWidgets('informations pédiatriques et date de naissance sur $size', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final units = await stack.reader.careUnits();
+        stack.clinical.unitId = units
+            .firstWhere((u) => u.name == 'Pédiatrie')
+            .id;
+        patients.add(const PatientsRequested());
+        await patients.stream.firstWhere(
+          (state) =>
+              state.status == LoadStatus.success &&
+              state.data!.admission.pediatric,
+        );
+      });
+      await show(tester, size);
+      expect(find.text('Non renseigné'), findsOneWidget);
+      expect(find.text('Date de naissance'), findsOneWidget);
+      expect(find.text('Parent / accompagnant'), findsOneWidget);
+      expect(find.text('Téléphone de l’accompagnant'), findsOneWidget);
+      expect(find.text('Terme de naissance'), findsOneWidget);
+      expect(find.text('Poids de naissance'), findsOneWidget);
+      expect(find.text('Statut vaccinal'), findsOneWidget);
+      await enter(tester, 0, 'Enfant fictif');
+      await enter(tester, 1, 'Test');
+      await tap(tester, 'Choisir une date');
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(picker.firstDate.year, 1900);
+      await tap(tester, 'Choisir');
+      await tap(tester, 'Suivant');
+      expect(find.text('Étape 2 sur 3 · Motif'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('validation et contenu des trois étapes sur $size', (
       tester,
     ) async {
