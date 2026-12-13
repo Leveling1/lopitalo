@@ -9,6 +9,10 @@ import 'package:lopitalo/features/users/domain/repositories/users_repository.dar
 import 'package:lopitalo/features/users/domain/usecases/staff_usecases.dart';
 
 class _Repo implements UsersRepository {
+  @override
+  Future<Either<Failure, IssuedCode>> publishInvitation(
+    IssuedCode issued,
+  ) async => Right(issued);
   int calls = 0;
 
   @override

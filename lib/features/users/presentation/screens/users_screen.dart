@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/users_bloc.dart';
+import '../widgets/staff_filters.dart';
+import 'user_search_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -6,7 +10,6 @@ import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/buttons/app_fab.dart';
 import 'package:lopitalo/core/widgets/buttons/app_icon_button.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
-import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
@@ -32,6 +35,7 @@ class UsersScreen extends StatelessWidget {
               ? '${data.establishment} · ${data.accountCount} comptes'
               : '${data.accountCount} comptes',
           searchHint: 'Rechercher une personne',
+          onSearch: () => UserSearchScreen.open(context),
           serviceSelector: false,
           account: false,
           actions: [
@@ -44,14 +48,18 @@ class UsersScreen extends StatelessWidget {
           ],
         ),
         body: switch (layout) {
-          AppLayout.phone => ListView(
-            children: [
-              _Filters(labels: data.filters, extra: true),
-              const SectionHeader(
-                title: 'Par nom',
-                meta: 'actifs, à activer, suspendus',
+          AppLayout.phone => CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: _Filters(labels: data.filters, extra: true),
               ),
-              MemberList(staff: data.staff),
+              const SliverToBoxAdapter(
+                child: SectionHeader(
+                  title: 'Par nom',
+                  meta: 'actifs, à activer, suspendus',
+                ),
+              ),
+              const FilteredStaffList(),
             ],
           ),
           AppLayout.tablet => Stack(
@@ -61,10 +69,12 @@ class UsersScreen extends StatelessWidget {
                   Pane(
                     width: AppDimens.staffPaneWidth,
                     divider: PaneDivider.right,
-                    child: ListView(
-                      children: [
-                        _Filters(labels: data.tabletFilters),
-                        MemberList(staff: data.staff, highlightFirst: true),
+                    child: CustomScrollView(
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: _Filters(labels: data.tabletFilters),
+                        ),
+                        const FilteredStaffList(highlightFirst: true),
                       ],
                     ),
                   ),
@@ -103,25 +113,7 @@ class _Filters extends StatelessWidget {
       AppDimens.space16,
       extra ? AppDimens.space0 : AppDimens.space4,
     ),
-    child: _Chips(labels: labels, extra: extra),
-  );
-}
-
-class _Chips extends StatelessWidget {
-  const _Chips({required this.labels, this.extra = true});
-
-  final List<String> labels;
-  final bool extra;
-
-  @override
-  Widget build(BuildContext context) => ChipWrap(
-    children: [
-      for (final (i, l) in labels.indexed) AppChip(label: l, selected: i == 0),
-      if (extra) ...[
-        const AppChip(label: 'Rôle', icon: AppIcons.filter),
-        const AppChip(label: 'Service'),
-      ],
-    ],
+    child: StaffFilters(labels: labels),
   );
 }
 
@@ -142,7 +134,7 @@ class _DesktopStaff extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(child: _Chips(labels: data.desktopFilters)),
+                Expanded(child: StaffFilters(labels: data.desktopFilters)),
                 AppButton(
                   label: 'Nouveau compte',
                   icon: AppIcons.add,
@@ -151,7 +143,12 @@ class _DesktopStaff extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppDimens.space8),
-            StaffTable(staff: data.staff, selectedId: data.selected.id),
+            BlocBuilder<UsersBloc, UsersState>(
+              builder: (context, state) => StaffTable(
+                staff: state.visibleStaff,
+                selectedId: data.selected.id,
+              ),
+            ),
             const SectionHeader(
               title: 'Comptes par rôle',
               meta: "rôles de l'établissement",

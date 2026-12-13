@@ -141,4 +141,81 @@ void main() {
     expect(plan.rooms.last.name, 'Salle Z');
     expect(plan.rooms.last.summary, '2 lits · Z1 à Z2');
   });
+  test(
+    'modification : identité et occupation conservées, retrait occupé refusé',
+    () async {
+      var room = (await ward.readPlan()).rooms.first;
+      final firstId = room.beds.first.bedId;
+      final lastId = room.beds.last.bedId;
+      s.clinical.bedId = lastId;
+      await patientsSource(s).admit(fakeAdmission());
+      final before = await ward.readPlan();
+      await expectLater(
+        ward.updateRoom(room.id, 'Salle Z', 'Z', ['Z1']),
+        throwsA(isA<WardActionException>()),
+      );
+      expect((await ward.readPlan()).rooms, before.rooms);
+      await ward.updateRoom(room.id, 'Salle Z', 'Z', [
+        for (var i = 1; i <= room.beds.length + 1; i++) 'Z$i',
+      ]);
+      room = (await ward.readPlan()).rooms.first;
+      expect(room.beds.first.bedId, firstId);
+      expect(
+        room.beds.firstWhere((b) => b.bedId == lastId).state,
+        BedState.occupied,
+      );
+      await expectLater(
+        ward.deleteRoom(room.id),
+        throwsA(isA<WardActionException>()),
+      );
+    },
+  );
+
+  test(
+    'suppression logique des lits : historique et journal conservés',
+    () async {
+      final room = (await ward.readPlan()).rooms.first;
+      s.clinical.bedId = room.beds.last.bedId;
+      await ward.deleteRoom(room.id);
+      expect(
+        (await ward.readPlan()).rooms.any((r) => r.id == room.id),
+        isFalse,
+      );
+      expect(s.clinical.bedId, isNull);
+      final stored = await s.t.manager.db.select(s.t.manager.db.rooms).get();
+      expect(stored.firstWhere((r) => r.id == room.id).deletedAt, isNotNull);
+      final beds = await s.t.manager.db.select(s.t.manager.db.beds).get();
+      expect(
+        beds
+            .where((b) => b.roomId == room.id)
+            .every((b) => b.deletedAt != null),
+        isTrue,
+      );
+      final ops = await s.t.manager.db.select(s.t.manager.db.ops).get();
+      expect(
+        ops.any((o) => o.rowId == room.id && o.action == 'delete'),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'salle hors du service affiché : modification et suppression refusées',
+    () async {
+      final room = (await ward.readPlan()).rooms.first;
+      final other = await s.t.writer.insert('units', {
+        'name': 'Autre service fictif',
+        'kind': 'care',
+      });
+      await ward.selectService(other);
+      await expectLater(
+        ward.updateRoom(room.id, 'Salle Z', 'Z', ['Z1']),
+        throwsA(isA<WardActionException>()),
+      );
+      await expectLater(
+        ward.deleteRoom(room.id),
+        throwsA(isA<WardActionException>()),
+      );
+    },
+  );
 }

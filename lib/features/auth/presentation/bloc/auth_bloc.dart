@@ -42,6 +42,23 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthStartRequested>(_onStart);
     on<AuthSignInRequested>(_onSignIn);
     on<AuthInviteSubmitted>(_onInvite);
+    on<AuthInviteChanged>((event, emit) async {
+      _inviteRun++;
+      _inviteCode = event.code;
+      emit(
+        state.copyWith(
+          data: state.data?.withInvite(null),
+          inviteStatus: LoadStatus.initial,
+          actionFailure: () => null,
+        ),
+      );
+      if (event.code.length == CheckInviteCode.codeLength) {
+        await _onInvite(AuthInviteSubmitted(event.code), emit);
+      }
+    });
+    on<AuthInviteRetried>(
+      (event, emit) => _onInvite(AuthInviteSubmitted(_inviteCode), emit),
+    );
     on<AuthNewPasswordChanged>(_onNewPassword);
     on<AuthActivationRequested>(_onActivate);
     on<AuthUnlockRequested>(_onUnlock);
@@ -54,6 +71,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final CheckInviteCode _checkInvite;
   final ActivateAccount _activate;
   final UnlockSession _unlock;
+  int _inviteRun = 0;
+  String _inviteCode = '';
 
   Future<void> _onRequested(
     AuthRequested event,
@@ -65,7 +84,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     result.fold(
       (failure) =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
-      (data) => emit(state.copyWith(status: LoadStatus.success, data: data)),
+      (data) => emit(
+        state.copyWith(
+          status: LoadStatus.success,
+          data: data.withInvite(state.data?.invitedAccount),
+        ),
+      ),
     );
   }
 
@@ -99,13 +123,23 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthInviteSubmitted event,
     Emitter<AuthState> emit,
   ) async {
+    final run = ++_inviteRun;
+    _inviteCode = event.code;
     emit(
       state.copyWith(
+        data: state.data?.withInvite(null),
         inviteStatus: LoadStatus.loading,
         actionFailure: () => null,
       ),
     );
+    if (state.data == null) {
+      final access = await _getAccessContext(NoParams());
+      if (run != _inviteRun) return;
+      final data = access.toOption().toNullable();
+      if (data != null) emit(state.copyWith(data: data));
+    }
     final result = await _checkInvite(event.code);
+    if (run != _inviteRun) return;
     result.fold(
       (failure) => emit(
         state.copyWith(

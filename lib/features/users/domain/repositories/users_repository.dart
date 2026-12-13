@@ -13,5 +13,7 @@ abstract class UsersRepository {
   /// Nouveau code : compte pas encore activé, ou mot de passe oublié.
   Future<Either<Failure, IssuedCode>> issueCode(String accountId);
 
+  Future<Either<Failure, IssuedCode>> publishInvitation(IssuedCode issued);
+
   Future<Either<Failure, Unit>> setSuspended(String accountId, bool suspended);
 }

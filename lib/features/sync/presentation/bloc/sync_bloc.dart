@@ -1,6 +1,7 @@
 import '../../domain/usecases/resolve_sync_conflict.dart';
 import '../../domain/entities/sync_conflict.dart';
 import 'dart:async';
+import 'package:lopitalo/core/security/invitation_qr.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:lopitalo/features/sync/domain/usecases/run_local_sync.dart';
@@ -27,7 +28,14 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
   }) : super(const SyncState()) {
     on<SyncRequested>(_onRequested);
     on<SyncScanOpened>((event, emit) async {
-      emit(state.copyWith(complete: false, enrolled: false, message: ''));
+      emit(
+        state.copyWith(
+          complete: false,
+          enrolled: false,
+          message: '',
+          clearInvitation: true,
+        ),
+      );
       await runLocal?.call(const LocalSyncParams(LocalSyncAction.resetScan));
     });
     on<LocalSyncRequested>(_onLocal);
@@ -101,6 +109,20 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
     LocalSyncRequested event,
     Emitter<SyncState> emit,
   ) async {
+    if (event.action == LocalSyncAction.importQr) {
+      final code = InvitationQr.code(event.value ?? '');
+      if (code != null) {
+        emit(
+          state.copyWith(
+            invitationCode: code,
+            complete: true,
+            enrolled: false,
+            busy: false,
+          ),
+        );
+        return;
+      }
+    }
     final runner = runLocal;
     if ((state.busy && event.action != LocalSyncAction.stop) ||
         runner == null) {

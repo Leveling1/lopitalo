@@ -25,4 +25,15 @@ abstract class WardRepository {
 
   /// Ajoute une salle et ses lits au service affiché.
   Future<Either<Failure, Unit>> addRoom(String name, List<String> beds);
+
+  /// Modifie la salle sans changer l'identité des lits conservés.
+  Future<Either<Failure, Unit>> updateRoom(
+    String roomId,
+    String name,
+    String prefix,
+    List<String> beds,
+  );
+
+  /// Supprime logiquement une salle vide et ses lits.
+  Future<Either<Failure, Unit>> deleteRoom(String roomId);
 }

@@ -1,0 +1,241 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/access/permissions.dart';
+import 'package:lopitalo/core/database/services/account_directory.dart';
+import 'package:lopitalo/core/database/services/local_session_store.dart';
+import 'package:lopitalo/core/errors/exeptions.dart';
+import 'package:lopitalo/core/errors/failure.dart';
+import 'package:lopitalo/core/security/device_lock.dart';
+import 'package:lopitalo/core/security/password_hasher.dart';
+import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_local_datasource.dart';
+import 'package:lopitalo/features/auth/data/data_sources/local_datasource/invite_claim_store.dart';
+import 'package:lopitalo/features/auth/data/data_sources/remote_datasource/auth_remote_datasource.dart';
+import 'package:lopitalo/features/auth/data/data_sources/remote_datasource/staff_invite_remote_datasource.dart';
+import 'package:lopitalo/features/auth/data/models/owner_bootstrap.dart';
+import 'package:lopitalo/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
+import '../../../core/database/test_database.dart';
+import 'owner_bootstrap_fixture.dart';
+
+const _staffId = '00000000-0000-0000-0000-000000000006';
+const _roleId = '00000000-0000-0000-0000-000000000007';
+const _preview = InvitedAccount(
+  initials: 'FI',
+  fullName: 'Fictif Invitation',
+  roleLabel: 'Rôle fictif',
+  serviceName: 'Service fictif',
+  identifier: 'FICTIF-invite',
+  inviteCode: 'FICT12',
+  establishment: EstablishmentRef(name: 'Établissement fictif', place: 'Test'),
+);
+
+Map<String, dynamic> _snapshot() {
+  final json = fakeOwnerBootstrapJson();
+  json['account_id'] = _staffId;
+  final tables = json['tables'] as Map;
+  final account = (tables['accounts'] as List).single as Map<String, dynamic>;
+  account.addAll({
+    'id': _staffId,
+    'username': 'FICTIF-invite',
+    'is_owner': false,
+    'email': null,
+    'auth_provider_id': null,
+    'activation_attempts': 0,
+  });
+  Map<String, dynamic> row(String id) => {
+    'id': id,
+    'establishment_id': fakeEstablishmentId,
+    'created_at': '2026-12-01T00:00:00Z',
+    'updated_at': 'test:invitation',
+    'deleted_at': null,
+  };
+  tables['roles'] = [
+    {
+      ...row(_roleId),
+      'name': 'Rôle fictif',
+      'scope': 'own_units',
+      'is_system': false,
+    },
+  ];
+  tables['account_roles'] = [
+    {
+      ...row('00000000-0000-0000-0000-000000000008'),
+      'account_id': _staffId,
+      'role_id': _roleId,
+    },
+  ];
+  tables['role_permissions'] = [
+    {
+      ...row('00000000-0000-0000-0000-000000000009'),
+      'role_id': _roleId,
+      'permission_code': Permissions.patientRead,
+    },
+  ];
+  return json;
+}
+
+class _Owner implements AuthRemoteDataSource {
+  @override
+  Future<OwnerBootstrap> signInOwner(String email, String password) =>
+      throw StateError('Aucun accès propriétaire attendu.');
+}
+
+class _Invite implements StaffInviteRemoteDataSource {
+  int checks = 0;
+  int claims = 0;
+  bool offline = false;
+  Map<String, dynamic> json = _snapshot();
+  final List<String> requestIds = [];
+  @override
+  Future<InvitedAccount> check(String code) async {
+    checks++;
+    if (offline)
+      throw ConnectionExeption(
+        message: 'Internet nécessaire à la première activation.',
+      );
+    return _preview;
+  }
+
+  @override
+  Future<OwnerBootstrap> claim(String code, String requestId) async {
+    claims++;
+    requestIds.add(requestId);
+    if (offline) throw ConnectionExeption(message: 'Réponse interrompue.');
+    return OwnerBootstrap.fromJson(json);
+  }
+}
+
+class _Lock implements DeviceLock {
+  @override
+  Future<DeviceLockResult> unlock(String reason) async =>
+      DeviceLockResult.success;
+}
+
+void main() {
+  late TestDatabase t;
+  late CurrentAccountHolder current;
+  late AuthLocalDataSource local;
+  late _Invite remote;
+  late AuthRepositoryImpl repo;
+  AuthRepositoryImpl repository() => AuthRepositoryImpl(
+    local,
+    _Owner(),
+    platform: 'android',
+    invites: remote,
+    claims: InviteClaimStore(t.secrets, t.keys),
+  );
+  setUp(() async {
+    t = await TestDatabase.create();
+    await t.manager.destroy();
+    await t.keys.destroy();
+    t.context.clear();
+    current = CurrentAccountHolder();
+    local = AuthLocalDataSource(
+      manager: t.manager,
+      keys: t.keys,
+      writer: t.writer,
+      sessions: LocalSessionStore(t.manager, t.context),
+      accounts: AccountDirectory(t.manager),
+      current: current,
+      context: t.context,
+      hasher: const PasswordHasher(params: Argon2Params.fastForTests),
+      deviceLock: _Lock(),
+    );
+    remote = _Invite();
+    repo = repository();
+  });
+  tearDown(() => t.dispose());
+
+  test(
+    'premier code : prévisualisation distante sans rattachement prématuré',
+    () async {
+      final checked = await repo.checkInvite('FICT12');
+      expect(checked.getOrElse(() => throw StateError('échec')), _preview);
+      expect(t.context.hasValue, isFalse);
+      expect(await t.manager.exists(), isFalse);
+    },
+  );
+
+  test(
+    'activation : même établissement, seuls les droits attribués, puis connexion hors ligne',
+    () async {
+      final activated = await repo.activate('FICT12', 'Fictif12345');
+      expect(activated.isRight(), isTrue, reason: activated.toString());
+      expect(t.context.value.establishmentId, fakeEstablishmentId);
+      expect(t.context.value.accountId, _staffId);
+      expect(current.value.isOwner, isFalse);
+      expect(current.value.can(Permissions.patientRead), isTrue);
+      expect(current.value.can(Permissions.usersManage), isFalse);
+      final db = t.manager.db;
+      expect(
+        (await db.select(db.accounts).getSingle()).username,
+        'FICTIF-invite',
+      );
+      expect((await db.select(db.devices).getSingle()).accountId, _staffId);
+      await local.signOut();
+      await t.manager.close();
+      t.context.clear();
+      current.clear();
+      remote.offline = true;
+      final offline = await repo.signIn('FICTIF-invite', 'Fictif12345');
+      expect(offline.isRight(), isTrue);
+      expect(remote.claims, 1);
+      expect(remote.checks, 0);
+    },
+  );
+
+  test(
+    'hors ligne : erreur exploitable, aucun rattachement ni base installée',
+    () async {
+      remote.offline = true;
+      final result = await repo.checkInvite('FICT12');
+      expect(result.swap().toOption().toNullable(), isA<ConnectionFailure>());
+      expect(t.context.hasValue, isFalse);
+      expect(await t.manager.exists(), isFalse);
+    },
+  );
+
+  test(
+    'réponse perdue : conserve le même identifiant secret après redémarrage',
+    () async {
+      remote.offline = true;
+      expect((await repo.activate('FICT12', 'Fictif12345')).isLeft(), isTrue);
+      repo = repository();
+      remote.offline = false;
+      expect((await repo.activate('FICT12', 'Fictif12345')).isRight(), isTrue);
+      expect(remote.requestIds[0], remote.requestIds[1]);
+    },
+  );
+
+  test(
+    'l’effacement de sécurité empêche de reprendre une ancienne activation',
+    () async {
+      final claims = InviteClaimStore(t.secrets, t.keys);
+      final original = await claims.requestId('FICT12');
+      expect(await claims.requestId('FICT12'), original);
+      await t.keys.destroy();
+      expect(await claims.requestId('FICT12'), isNot(original));
+      await claims.complete('FICT12');
+      expect(await claims.requestId('FICT12'), isNot(original));
+    },
+  );
+
+  test('copie sans rôle : refus sans créer de rôle administrateur', () async {
+    (remote.json['tables'] as Map)['account_roles'] = <Map<String, dynamic>>[];
+    expect((await repo.activate('FICT12', 'Fictif12345')).isLeft(), isTrue);
+    expect(t.context.hasValue, isFalse);
+    expect(await t.manager.db.select(t.manager.db.accounts).get(), isEmpty);
+  });
+
+  test(
+    'copie d’un autre établissement : transaction entièrement annulée',
+    () async {
+      ((remote.json['tables'] as Map)['units'] as List)
+              .first['establishment_id'] =
+          'autre';
+      expect((await repo.activate('FICT12', 'Fictif12345')).isLeft(), isTrue);
+      expect(t.context.hasValue, isFalse);
+      expect(await t.manager.db.select(t.manager.db.accounts).get(), isEmpty);
+    },
+  );
+}

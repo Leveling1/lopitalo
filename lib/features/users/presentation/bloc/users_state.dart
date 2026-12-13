@@ -2,6 +2,11 @@ part of 'users_bloc.dart';
 
 class UsersState extends Equatable {
   const UsersState({
+    this.query = '',
+    this.staffStatus = StaffStatusFilter.all,
+    this.role = '',
+    this.service = '',
+    this.visibleStaff = const [],
     this.status = LoadStatus.initial,
     this.data,
     this.failure,
@@ -11,6 +16,11 @@ class UsersState extends Equatable {
     this.actionFailure,
   });
 
+  final String query;
+  final StaffStatusFilter staffStatus;
+  final String role;
+  final String service;
+  final List<StaffMember> visibleStaff;
   final LoadStatus status;
   final StaffData? data;
   final Failure? failure;
@@ -24,6 +34,11 @@ class UsersState extends Equatable {
   final Failure? actionFailure;
 
   UsersState copyWith({
+    String? query,
+    StaffStatusFilter? staffStatus,
+    String? role,
+    String? service,
+    List<StaffMember>? visibleStaff,
     LoadStatus? status,
     StaffData? data,
     Failure? failure,
@@ -32,6 +47,11 @@ class UsersState extends Equatable {
     LoadStatus? actionStatus,
     Failure? Function()? actionFailure,
   }) => UsersState(
+    query: query ?? this.query,
+    staffStatus: staffStatus ?? this.staffStatus,
+    role: role ?? this.role,
+    service: service ?? this.service,
+    visibleStaff: visibleStaff ?? this.visibleStaff,
     status: status ?? this.status,
     data: data ?? this.data,
     failure: failure ?? this.failure,
@@ -43,6 +63,11 @@ class UsersState extends Equatable {
 
   @override
   List<Object?> get props => [
+    query,
+    staffStatus,
+    role,
+    service,
+    visibleStaff,
     status,
     data,
     failure,

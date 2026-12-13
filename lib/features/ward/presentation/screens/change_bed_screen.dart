@@ -30,6 +30,8 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final forAdmission =
+        GoRouterState.of(context).uri.queryParameters['mode'] == 'admission';
     return BlocListener<WardBloc, WardState>(
       listenWhen: (a, b) => a.actionStatus != b.actionStatus,
       listener: (context, state) {
@@ -49,17 +51,28 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
           return AppPage(
             topBar: AppTopBar(
               title: 'Changer de lit',
-              subtitle:
-                  '${data.transferPatient} · actuellement ${data.transferFrom}',
+              subtitle: forAdmission
+                  ? data.service
+                  : '${data.transferPatient} · actuellement ${data.transferFrom}',
               leading: TopBarLeading.back,
             ),
             footer: FormFooter(
               children: [
                 AppButton(
-                  label: bed.isEmpty ? 'Aucun lit libre' : 'Transférer en $bed',
-                  onPressed: () => context.read<WardBloc>().add(
-                    WardBedChanged(bed, _reason),
-                  ),
+                  label: bed.isEmpty
+                      ? 'Aucun lit libre'
+                      : forAdmission
+                      ? 'Choisir le lit $bed'
+                      : 'Transférer en $bed',
+                  onPressed: bed.isEmpty
+                      ? null
+                      : () => context.read<WardBloc>().add(
+                          WardBedChanged(
+                            bed,
+                            _reason,
+                            forAdmission: forAdmission,
+                          ),
+                        ),
                 ),
               ],
             ),
@@ -85,25 +98,27 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
                       ],
                     ),
                   ),
-                  const SectionHeader(title: 'Motif'),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppDimens.space16,
-                      AppDimens.space0,
-                      AppDimens.space16,
-                      AppDimens.space16,
+                  if (!forAdmission) ...[
+                    const SectionHeader(title: 'Motif'),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppDimens.space16,
+                        AppDimens.space0,
+                        AppDimens.space16,
+                        AppDimens.space16,
+                      ),
+                      child: ChipWrap(
+                        children: [
+                          for (var i = 0; i < data.transferReasons.length; i++)
+                            AppChip(
+                              label: data.transferReasons[i],
+                              selected: i == _reason,
+                              onTap: () => setState(() => _reason = i),
+                            ),
+                        ],
+                      ),
                     ),
-                    child: ChipWrap(
-                      children: [
-                        for (var i = 0; i < data.transferReasons.length; i++)
-                          AppChip(
-                            label: data.transferReasons[i],
-                            selected: i == _reason,
-                            onTap: () => setState(() => _reason = i),
-                          ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),

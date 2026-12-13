@@ -75,27 +75,27 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
   Future<void> _load(Emitter<PatientsState> emit) async {
     emit(state.copyWith(status: LoadStatus.loading));
     final result = await _getPatientsData(NoParams());
-    result.fold(
-      (failure) =>
+    await result.fold<Future<void>>(
+      (failure) async =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
-      (data) => emit(
-        state.copyWith(
-          status: LoadStatus.success,
-          data: data,
-          selectedId: data.selected?.admissionId,
-          results: _filter(data.patients),
-        ),
-      ),
+      (data) async {
+        emit(
+          state.copyWith(
+            status: LoadStatus.success,
+            data: data,
+            selectedId: data.selected?.admissionId,
+          ),
+        );
+        await _onSearchChanged(PatientsSearchChanged(state.query), emit);
+      },
     );
   }
-
-  List<PatientRow>? _filter(List<PatientRow> patients) =>
-      state.query.isEmpty ? null : state.results;
 
   Future<void> _onSearchChanged(
     PatientsSearchChanged event,
     Emitter<PatientsState> emit,
   ) async {
+    emit(state.copyWith(query: event.query));
     final data = state.data;
     if (data == null) return;
     final result = await _searchPatients(

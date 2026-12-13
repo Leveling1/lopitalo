@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:lopitalo/features/sync/domain/repositories/local_sync_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/errors/failure.dart';
@@ -30,6 +31,27 @@ void main() {
   tearDown(() async {
     await stack.dispose();
   });
+  test(
+    'QR invitation : prépare le code sans moteur de partage local',
+    () async {
+      final bloc = _bloc(Right(sample));
+      bloc.add(
+        const LocalSyncRequested(
+          LocalSyncAction.importQr,
+          value: '{"kind":"lopitalo.invite.v1","code":"FICT12"}',
+        ),
+      );
+      final state = await bloc.stream.firstWhere((s) => s.complete);
+      expect(state.invitationCode, 'FICT12');
+      expect(state.enrolled, isFalse);
+      bloc.add(const SyncScanOpened());
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.invitationCode, isNull);
+      expect(bloc.state.complete, isFalse);
+      await bloc.close();
+    },
+  );
+
   test("commence à l'état initial", () {
     final bloc = _bloc(Right(sample));
     expect(bloc.state.status, LoadStatus.initial);

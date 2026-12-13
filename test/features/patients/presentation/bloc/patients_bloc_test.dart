@@ -51,6 +51,38 @@ void main() {
     expect(out.data!.patients, isEmpty);
   });
 
+  for (final input in [fakeAdmission(age: ''), fakeAdmission(sex: -1)]) {
+    test(
+      'admission finale incomplète : rien n’est écrit ${input.props}',
+      () async {
+        bloc.add(const PatientsRequested());
+        await next((x) => x.status == LoadStatus.success);
+        bloc.add(PatientAdmitted(input));
+        await next((x) => x.actionStatus == LoadStatus.failure);
+        final db = s.t.manager.db;
+        expect(await db.select(db.patients).get(), isEmpty);
+        expect(await db.select(db.admissions).get(), isEmpty);
+      },
+    );
+  }
+
+  test('recalcule la recherche après admission et sortie', () async {
+    bloc.add(const PatientsRequested());
+    await next((s) => s.status == LoadStatus.success);
+    bloc.add(const PatientsSearchChanged('testeur'));
+    await next((s) => s.query == 'testeur');
+    expect(bloc.state.results, isEmpty);
+    bloc.add(PatientAdmitted(fakeAdmission()));
+    final admitted = await next((s) => s.actionStatus == LoadStatus.success);
+    expect(admitted.results, hasLength(1));
+    bloc.add(const PatientDischarged('Sorti'));
+    final discharged = await next(
+      (s) => s.actionStatus == LoadStatus.success && s.data!.patients.isEmpty,
+    );
+    expect(discharged.query, 'testeur');
+    expect(discharged.results, isEmpty);
+  });
+
   test('nom manquant : message, rien n’est écrit', () async {
     bloc.add(const PatientsRequested());
     await next((x) => x.status == LoadStatus.success);

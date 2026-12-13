@@ -100,6 +100,8 @@ class WardLocalDataSource {
       final used = wardBeds.where((x) => x.state == BedState.occupied).length;
       wardRooms.add(
         WardRoom(
+          id: room.id,
+          prefix: room.prefix ?? '',
           name: room.name,
           occupancy: '$used sur ${wardBeds.length}',
           beds: wardBeds,
@@ -142,6 +144,7 @@ class WardLocalDataSource {
       transferTo: (chosenFree ?? free.firstOrNull)?.bed ?? '',
       transferReasons: _reasons,
       newRoom: WardRoom(
+        prefix: prefix,
         name: 'Salle $prefix',
         occupancy: '',
         beds: [
@@ -379,6 +382,72 @@ class WardLocalDataSource {
           'sort_order': i,
         });
       }
+    });
+    _context.notify(ClinicalChange.data);
+  }
+
+  Future<RoomRow> _editableRoom(String roomId) async {
+    final unit = await _reader.activeUnit();
+    final room = unit == null
+        ? null
+        : (await _rooms(unit.id)).where((r) => r.id == roomId).firstOrNull;
+    if (room == null) {
+      throw const WardActionException('Cette salle est indisponible.');
+    }
+    return room;
+  }
+
+  Future<void> _ensureEmpty(List<BedRow> beds, String unitId) async {
+    final ids = beds.map((b) => b.id).toSet();
+    final stays = await _reader.openStays(unitId);
+    if (stays.any((s) => ids.contains(s.bed?.id))) {
+      throw const WardActionException(
+        'Déplacez les patients avant de supprimer un lit occupé ou sa salle.',
+      );
+    }
+  }
+
+  Future<void> updateRoom(
+    String roomId,
+    String name,
+    String prefix,
+    List<String> labels,
+  ) async {
+    await _writer.transaction(() async {
+      final room = await _editableRoom(roomId);
+      final beds = await _beds(roomId);
+      final removed = beds.skip(labels.length).toList();
+      await _ensureEmpty(removed, room.unitId);
+      await _writer.update('rooms', roomId, {'name': name, 'prefix': prefix});
+      for (final (i, label) in labels.indexed) {
+        if (i < beds.length) {
+          await _writer.update('beds', beds[i].id, {'label': label});
+        } else {
+          await _writer.insert('beds', {
+            'room_id': roomId,
+            'label': label,
+            'sort_order': i,
+          });
+        }
+      }
+      for (final bed in removed) {
+        await _writer.delete('beds', bed.id);
+      }
+      if (removed.any((b) => b.id == _context.bedId)) _context.bedId = null;
+    });
+    _context.notify(ClinicalChange.data);
+  }
+
+  Future<void> deleteRoom(String roomId) async {
+    await _writer.transaction(() async {
+      final room = await _editableRoom(roomId);
+      final beds = await _beds(roomId);
+      await _ensureEmpty(beds, room.unitId);
+      for (final bed in beds) {
+        await _writer.delete('beds', bed.id);
+      }
+      await _writer.delete('rooms', roomId);
+      if (beds.any((b) => b.id == _context.bedId)) _context.bedId = null;
     });
     _context.notify(ClinicalChange.data);
   }

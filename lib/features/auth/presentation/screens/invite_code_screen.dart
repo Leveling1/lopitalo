@@ -21,8 +21,20 @@ import 'package:lopitalo/features/auth/presentation/widgets/access_builder.dart'
 
 /// Code d'invitation : le code montre l'établissement et la personne avant
 /// d'aller plus loin.
-class InviteCodeScreen extends StatelessWidget {
-  const InviteCodeScreen({super.key});
+class InviteCodeScreen extends StatefulWidget {
+  const InviteCodeScreen({super.key, this.initialCode = ''});
+  final String initialCode;
+
+  @override
+  State<InviteCodeScreen> createState() => _InviteCodeScreenState();
+}
+
+class _InviteCodeScreenState extends State<InviteCodeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<AuthBloc>().add(AuthInviteChanged(widget.initialCode));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +60,7 @@ class InviteCodeScreen extends StatelessWidget {
       body: AccessBuilder(
         builder: (context, data) {
           final account = data.invitedAccount;
-          final establishment = data.establishment;
+          final establishment = account?.establishment ?? data.establishment;
           return CenteredContent(
             child: ListView(
               children: [
@@ -66,17 +78,39 @@ class InviteCodeScreen extends StatelessWidget {
                           : null,
                       builder: (context, error) => AppField(
                         label: "Code reçu de l'administrateur",
-                        hint: error ?? 'Majuscules et chiffres, sans espace.',
+                        hint:
+                            error ??
+                            (data.establishment == null
+                                ? 'Connectez ce téléphone à Internet pour la première activation.'
+                                : 'Majuscules et chiffres, sans espace.'),
                         error: error != null,
                         child: OtpField(
-                          initialValue: account?.inviteCode ?? '',
-                          onCompleted: (code) => context.read<AuthBloc>().add(
-                            AuthInviteSubmitted(code),
+                          initialValue: widget.initialCode,
+                          onChanged: (code) => context.read<AuthBloc>().add(
+                            AuthInviteChanged(code),
                           ),
                         ),
                       ),
                     ),
                   ],
+                ),
+                BlocBuilder<AuthBloc, AuthState>(
+                  buildWhen: (a, b) => a.inviteStatus != b.inviteStatus,
+                  builder: (context, state) =>
+                      state.inviteStatus == LoadStatus.failure
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppDimens.space16,
+                          ),
+                          child: AppButton(
+                            label: 'Réessayer',
+                            style: AppButtonStyle.secondary,
+                            onPressed: () => context.read<AuthBloc>().add(
+                              const AuthInviteRetried(),
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
                 if (account != null) ...[
                   const SectionHeader(title: 'Compte trouvé'),

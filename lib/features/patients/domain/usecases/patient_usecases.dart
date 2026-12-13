@@ -1,9 +1,9 @@
+import 'package:lopitalo/features/patients/domain/usecases/validate_admission_step.dart';
 import 'package:dartz/dartz.dart';
 import 'package:equatable/equatable.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/permission_check.dart';
 import 'package:lopitalo/core/access/permissions.dart';
-import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
@@ -50,21 +50,12 @@ class AdmitPatient extends UseCase<String, NewAdmission> {
   Future<Either<Failure, String>> call(NewAdmission admission) async {
     final denied = _current.deniedUnless({Permissions.patientAdmit});
     if (denied != null) return Left(denied);
-    if (admission.lastName.trim().isEmpty ||
-        admission.firstName.trim().isEmpty) {
-      return const Left(ValidationFailure('Indiquez le nom et le prénom.'));
-    }
-    final age = admission.age.trim();
-    if (age.isNotEmpty) {
-      final years = int.tryParse(age);
-      if (years == null || years < 0 || years > 130) {
-        return const Left(ValidationFailure("L'âge n'est pas valable."));
-      }
-    }
-    if (admission.reason.trim().isEmpty) {
-      return const Left(
-        ValidationFailure("Indiquez le motif d'hospitalisation."),
+    for (final step in [0, 1]) {
+      final result = await ValidateAdmissionStep()(
+        AdmissionStepParams(step, admission),
       );
+      final failure = result.fold((failure) => failure, (_) => null);
+      if (failure != null) return Left(failure);
     }
     return _repository.admit(admission);
   }

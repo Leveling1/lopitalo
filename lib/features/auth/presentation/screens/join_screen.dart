@@ -52,7 +52,8 @@ class JoinScreen extends StatelessWidget {
                   OptionCard(
                     icon: AppIcons.qrCode,
                     title: 'Scanner son QR code',
-                    subtitle: 'Recommandé · marche sans réseau',
+                    subtitle:
+                        'Invitation en ligne ou enrôlement sur le même Wi-Fi',
                     recommended: true,
                     onTap: () => context.push(AppRoutes.syncScan),
                   ),

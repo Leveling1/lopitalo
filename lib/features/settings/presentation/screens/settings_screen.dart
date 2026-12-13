@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/core/routes/app_routes.dart';
 import '../bloc/settings_bloc.dart';
 import '../widgets/settings_feedback.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -37,6 +38,7 @@ class SettingsScreen extends StatelessWidget {
           serviceSelector: false,
           account: false,
           leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
+          onLeading: layout.isPhone ? () => context.go(AppRoutes.home) : null,
         ),
         body: switch (layout) {
           AppLayout.phone => ListView(

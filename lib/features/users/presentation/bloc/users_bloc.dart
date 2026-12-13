@@ -1,4 +1,6 @@
 import 'package:dartz/dartz.dart' show Either;
+import 'package:lopitalo/core/bloc/debounce.dart';
+import 'package:lopitalo/features/users/domain/usecases/filter_staff.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/enums/enums.dart';
@@ -16,11 +18,28 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
     required CreateStaffAccount createAccount,
     required IssueActivationCode issueCode,
     required SetAccountSuspended setSuspended,
+    PublishStaffInvitation? publishInvitation,
   }) : _getStaffData = getStaffData,
        _createAccount = createAccount,
        _issueCode = issueCode,
        _setSuspended = setSuspended,
        super(const UsersState()) {
+    on<UsersInvitationPublished>((e, emit) async {
+      final issued = state.issued;
+      if (issued != null && publishInvitation != null) {
+        await _issue(emit, () => publishInvitation(issued));
+      }
+    });
+    on<UsersSearchChanged>((e, emit) async {
+      emit(state.copyWith(query: e.query));
+      await _filter(emit);
+    }, transformer: debounce());
+    on<UsersFiltersChanged>((e, emit) async {
+      emit(
+        state.copyWith(staffStatus: e.status, role: e.role, service: e.service),
+      );
+      await _filter(emit);
+    });
     on<UsersRequested>((e, emit) => _load(emit));
     on<UsersMemberSelected>((e, emit) => _load(emit, selectedId: e.accountId));
     on<UsersAccountCreated>(
@@ -39,10 +58,33 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
     final id = selectedId ?? state.selectedId;
     emit(state.copyWith(status: LoadStatus.loading, selectedId: id));
     final result = await _getStaffData(id);
-    result.fold(
-      (failure) =>
+    await result.fold<Future<void>>(
+      (failure) async =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
-      (data) => emit(state.copyWith(status: LoadStatus.success, data: data)),
+      (data) async {
+        emit(state.copyWith(status: LoadStatus.success, data: data));
+        await _filter(emit);
+      },
+    );
+  }
+
+  final FilterStaff _filterStaff = FilterStaff();
+
+  Future<void> _filter(Emitter<UsersState> emit) async {
+    final data = state.data;
+    if (data == null) return;
+    final result = await _filterStaff(
+      FilterStaffParams(
+        staff: data.staff,
+        query: state.query,
+        status: state.staffStatus,
+        role: state.role,
+        service: state.service,
+      ),
+    );
+    result.fold(
+      (failure) => emit(state.copyWith(failure: failure)),
+      (members) => emit(state.copyWith(visibleStaff: members)),
     );
   }
 

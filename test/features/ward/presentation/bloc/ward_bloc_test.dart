@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/ward/domain/usecases/manage_ward_rooms.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
@@ -25,6 +26,8 @@ void main() {
       changeBed: ChangeBed(r, s.current),
       setAvailable: SetBedAvailable(r, s.current),
       addRoom: AddWardRoom(r, s.current),
+      updateRoom: UpdateWardRoom(r, s.current),
+      deleteRoom: DeleteWardRoom(r, s.current),
       watch: WatchClinicalChanges(s.clinical),
     );
   });
@@ -35,6 +38,47 @@ void main() {
 
   Future<WardState> next(bool Function(WardState) test) =>
       bloc.stream.firstWhere(test);
+
+  test('recherche un service et conserve la requête au rechargement', () async {
+    bloc.add(const WardRequested());
+    final loaded = await next(
+      (s) => s.status == LoadStatus.success && s.visibleServices.isNotEmpty,
+    );
+    final name = loaded.visibleServices.first.name;
+    bloc.add(WardServicesSearchChanged(name.toUpperCase()));
+    final found = await next((s) => s.serviceQuery == name.toUpperCase());
+    expect(found.visibleServices.first.name, name);
+    bloc.add(const WardServicesSearchChanged('introuvable'));
+    await next(
+      (s) => s.serviceQuery == 'introuvable' && s.visibleServices.isEmpty,
+    );
+    bloc.add(const WardRequested());
+    final reloaded = await next((s) => s.status == LoadStatus.success);
+    expect(reloaded.visibleServices, isEmpty);
+    bloc.add(const WardServicesSearchChanged(''));
+    final all = await next(
+      (s) => s.serviceQuery.isEmpty && s.visibleServices.isNotEmpty,
+    );
+    expect(all.visibleServices, all.data!.services);
+  });
+
+  for (final existing in [false, true]) {
+    test('choix avant admission, dossier déjà ouvert : $existing', () async {
+      if (existing) await patientsSource(s).admit(fakeAdmission());
+      final previousAdmission = s.clinical.admissionId;
+      bloc.add(const WardRequested());
+      final loaded = await next((x) => x.status == LoadStatus.success);
+      final bed = loaded.data!.transferBeds.last;
+      bloc.add(WardBedChanged(bed.bed, 0, forAdmission: true));
+      await next((x) => x.actionStatus == LoadStatus.success);
+      expect(s.clinical.bedId, bed.bedId);
+      expect(s.clinical.admissionId, previousAdmission);
+      final source = patientsSource(s);
+      expect((await source.readData(null)).admission.bedId, bed.bedId);
+      final id = await source.admit(fakeAdmission());
+      expect((await source.readData(id)).selected!.bed, bed.bed);
+    });
+  }
 
   test("une admission ailleurs met le plan à jour", () async {
     bloc.add(const WardRequested());
@@ -91,4 +135,22 @@ void main() {
     final failed = await next((x) => x.actionStatus == LoadStatus.failure);
     expect(failed.actionFailure!.message, contains('occupé'));
   });
+  test(
+    'modification et suppression : plan actualisé et erreur affichable',
+    () async {
+      bloc.add(const WardRequested());
+      final loaded = await next((s) => s.status == LoadStatus.success);
+      final room = loaded.data!.rooms.first;
+      bloc.add(WardRoomUpdated(EditWardRoomParams(room.id, 'Salle Z', 'Z', 2)));
+      final updated = await next((s) => s.actionStatus == LoadStatus.success);
+      expect(updated.data!.rooms.first.name, 'Salle Z');
+      bloc.add(WardRoomUpdated(EditWardRoomParams(room.id, '', 'Z', 2)));
+      final failed = await next((s) => s.actionStatus == LoadStatus.failure);
+      expect(failed.actionFailure!.message, contains('nom'));
+      bloc.add(WardRoomDeleted(room.id));
+      final deleted = await next((s) => s.actionStatus == LoadStatus.success);
+      expect(deleted.actionFailure, isNull);
+      expect(deleted.data!.rooms.any((r) => r.id == room.id), isFalse);
+    },
+  );
 }

@@ -59,7 +59,12 @@ class _SyncScanScreenState extends State<SyncScanScreen>
     listenWhen: (a, b) => a.complete != b.complete,
     listener: (context, state) {
       if (state.complete) {
-        if (state.enrolled) {
+        if (state.invitationCode != null) {
+          context.pushReplacement(
+            AppRoutes.invite,
+            extra: state.invitationCode,
+          );
+        } else if (state.enrolled) {
           context.go(AppRoutes.auth);
         } else {
           context.pop();

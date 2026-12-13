@@ -15,7 +15,7 @@ class AdmissionFields {
   NewAdmission toAdmission(AdmissionDraft draft) => NewAdmission(
     lastName: lastName,
     firstName: firstName,
-    sex: sex ?? draft.sex,
+    sex: sex ?? -1,
     age: age,
     reason: reason,
     history: history,

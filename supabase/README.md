@@ -46,3 +46,7 @@ Après optimisation des politiques, l'audit de performance ne relève que des in
 `get_owner_bootstrap()` authentifie le propriétaire actif avec e-mail confirmé et vérifie que son établissement est actif. Le serveur déduit l’établissement de `auth.uid()` ; aucun identifiant d’établissement ni nom de table ne vient du client. La fonction privée utilise des droits contrôlés pour cette lecture, avec une façade publique `SECURITY INVOKER`. Les accès directs aux tables restent fermés.
 
 La copie contient l’organisation et les paramètres, ainsi que le seul compte propriétaire, sans empreinte de mot de passe ni code d’activation. Aucun dossier clinique, clé ou jeton d’appareil n’est renvoyé. Le client conserve les UUID, installe la copie localement dans une transaction et calcule son empreinte Argon2id pour les connexions hors ligne suivantes. Les tests `tests/owner_bootstrap_checks.sql` utilisent uniquement des données fictives dans une transaction annulée.
+
+## Première activation du personnel
+
+Les migrations d’invitation ajoutent une publication contrôlée par le propriétaire, une prévisualisation du compte et une consommation atomique du code sur un appareil neuf. Les tables d’invitations restent privées et les tables métier gardent leurs accès fermés. Le protocole, ses limites et les vérifications sont décrits dans [activation-personnel.md](../docs/activation-personnel.md). Les tests `tests/staff_invitation_checks.sql` sont exécutés avec des données fictives dans une transaction annulée.

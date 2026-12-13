@@ -5,6 +5,7 @@ import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/data/app_tag.dart';
+import 'package:lopitalo/core/widgets/buttons/link_prompt.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
@@ -75,7 +76,12 @@ class _PhoneLogin extends StatelessWidget {
                 establishmentName: establishmentName,
                 initialIdentifier: identifier,
                 onSubmit: (id, pw) => _signIn(context, id, pw),
-                onChangeEstablishment: () => context.push(AppRoutes.join),
+                onChangeEstablishment: () => context.push(AppRoutes.access),
+                footer: LinkPrompt(
+                  question: 'Nouvel établissement ?',
+                  label: 'Inscrire mon établissement',
+                  onPressed: () => context.push(AppRoutes.register),
+                ),
               ),
             ),
           ),

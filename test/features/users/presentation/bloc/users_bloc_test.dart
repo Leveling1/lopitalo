@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/features/users/domain/usecases/filter_staff.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/features/users/domain/entities/staff_data.dart';
 import 'package:lopitalo/features/users/domain/usecases/staff_usecases.dart';
@@ -55,6 +56,61 @@ void main() {
     expect(created.issued!.code, hasLength(6));
     expect(created.data!.selected.id, created.issued!.accountId);
   });
+
+  test(
+    'recherche et filtres combinés restent appliqués après rechargement',
+    () async {
+      bloc.add(const UsersRequested());
+      final loaded = await next((s) => s.status == LoadStatus.success);
+      final role = loaded.data!.roles[1];
+      bloc.add(
+        UsersAccountCreated(
+          NewStaff(
+            lastName: 'Fictif',
+            firstName: 'Élodie',
+            phone: null,
+            roleId: loaded.data!.roleIds[1],
+            unitIds: {loaded.data!.serviceIds.first},
+          ),
+        ),
+      );
+      await next((s) => s.visibleStaff.length == 2);
+      bloc.add(const UsersSearchChanged('elodie'));
+      final searched = await next(
+        (s) => s.query == 'elodie' && s.visibleStaff.length == 1,
+      );
+      expect(searched.visibleStaff.single.name, contains('Élodie'));
+      bloc.add(
+        UsersFiltersChanged(
+          status: StaffStatusFilter.pending,
+          role: role,
+          service: loaded.data!.services.first,
+        ),
+      );
+      await next((s) => s.role == role && s.visibleStaff.length == 1);
+      bloc.add(const UsersRequested());
+      final reloaded = await next((s) => s.status == LoadStatus.success);
+      expect(reloaded.query, 'elodie');
+      expect(reloaded.visibleStaff.single.isPending, isTrue);
+      bloc.add(const UsersFiltersChanged(status: StaffStatusFilter.disabled));
+      await next(
+        (s) =>
+            s.staffStatus == StaffStatusFilter.disabled &&
+            s.visibleStaff.isEmpty,
+      );
+      bloc.add(const UsersSearchChanged(''));
+      await next((s) => s.query.isEmpty);
+      bloc.add(
+        const UsersFiltersChanged(
+          status: StaffStatusFilter.all,
+          role: '',
+          service: '',
+        ),
+      );
+      final all = await next((s) => s.visibleStaff.length == 2);
+      expect(all.visibleStaff, all.data!.staff);
+    },
+  );
 
   test('refuse de suspendre son propre compte', () async {
     bloc.add(const UsersRequested());

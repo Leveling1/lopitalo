@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:equatable/equatable.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 
@@ -14,6 +15,8 @@ class StaffMember extends Equatable {
     required this.status,
     required this.tone,
     required this.line,
+    this.roleNames = const [],
+    this.serviceNames = const [],
   });
 
   final String id;
@@ -26,6 +29,8 @@ class StaffMember extends Equatable {
   final String initials;
   final String name;
   final String role;
+  final List<String> roleNames;
+  final List<String> serviceNames;
   final String service;
   final String status;
   final StatusTone tone;
@@ -37,7 +42,16 @@ class StaffMember extends Equatable {
   bool get isDisabled => accountStatus == 'disabled';
 
   @override
-  List<Object?> get props => [id, name, role, service, status, accountStatus];
+  List<Object?> get props => [
+    id,
+    name,
+    role,
+    service,
+    status,
+    accountStatus,
+    roleNames,
+    serviceNames,
+  ];
 }
 
 /// Tout ce qu'affichent les écrans du personnel.
@@ -127,6 +141,8 @@ class IssuedCode extends Equatable {
     required this.expiresAt,
     required this.validity,
     required this.validityDetail,
+    this.publicationError,
+    this.published = false,
   });
 
   final String accountId;
@@ -139,12 +155,37 @@ class IssuedCode extends Equatable {
   /// « Valable 7 jours », « jusqu'au 21/01 · usage unique ».
   final String validity;
   final String validityDetail;
+  final bool published;
+  final String? publicationError;
+
+  String get qrPayload =>
+      jsonEncode({'kind': 'lopitalo.invite.v1', 'code': code});
+
+  IssuedCode withPublication({required bool published, String? error}) =>
+      IssuedCode(
+        accountId: accountId,
+        name: name,
+        firstName: firstName,
+        username: username,
+        code: code,
+        expiresAt: expiresAt,
+        validity: validity,
+        validityDetail: validityDetail,
+        published: published,
+        publicationError: error,
+      );
 
   /// Le code en deux blocs de trois (« K7M », « 4QX »).
   (String, String) get halves => (code.substring(0, 3), code.substring(3));
 
   @override
-  List<Object?> get props => [accountId, code, expiresAt];
+  List<Object?> get props => [
+    accountId,
+    code,
+    expiresAt,
+    published,
+    publicationError,
+  ];
 
   /// Jamais de code dans un journal.
   @override

@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'package:lopitalo/core/bloc/debounce.dart';
+import 'package:lopitalo/features/ward/domain/usecases/search_ward_services.dart';
+
+import 'package:lopitalo/features/ward/domain/usecases/manage_ward_rooms.dart';
 
 import 'package:dartz/dartz.dart' show Either, Unit;
 import 'package:equatable/equatable.dart';
@@ -24,6 +28,8 @@ class WardBloc extends Bloc<WardEvent, WardState> {
     required ChangeBed changeBed,
     required SetBedAvailable setAvailable,
     required AddWardRoom addRoom,
+    required UpdateWardRoom updateRoom,
+    required DeleteWardRoom deleteRoom,
     WatchClinicalChanges? watch,
   }) : _getWardPlan = getWardPlan,
        _selectBed = selectBed,
@@ -32,7 +38,13 @@ class WardBloc extends Bloc<WardEvent, WardState> {
        _changeBed = changeBed,
        _setAvailable = setAvailable,
        _addRoom = addRoom,
+       _updateRoom = updateRoom,
+       _deleteRoom = deleteRoom,
        super(const WardState()) {
+    on<WardServicesSearchChanged>((e, emit) async {
+      emit(state.copyWith(serviceQuery: e.query));
+      await _searchServices(emit);
+    }, transformer: debounce());
     on<WardRequested>((e, emit) {
       if (e.reset) emit(const WardState());
       return _load(emit);
@@ -67,8 +79,13 @@ class WardBloc extends Bloc<WardEvent, WardState> {
       (e, emit) => _act(emit, () => _setAvailable(e.bed)),
     );
     on<WardRoomAdded>(
-      (e, emit) => _act(emit, () => _addRoom(NewRoom(e.name, e.beds))),
+      (e, emit) => _act(
+        emit,
+        () => _addRoom(NewRoom.series(e.name, e.prefix, e.bedCount)),
+      ),
     );
+    on<WardRoomUpdated>((e, emit) => _act(emit, () => _updateRoom(e.params)));
+    on<WardRoomDeleted>((e, emit) => _act(emit, () => _deleteRoom(e.roomId)));
     _changes = watch
         ?.call({
           ClinicalChange.session,
@@ -86,15 +103,34 @@ class WardBloc extends Bloc<WardEvent, WardState> {
   final ChangeBed _changeBed;
   final SetBedAvailable _setAvailable;
   final AddWardRoom _addRoom;
+  final UpdateWardRoom _updateRoom;
+  final DeleteWardRoom _deleteRoom;
   StreamSubscription<ClinicalChange>? _changes;
 
   Future<void> _load(Emitter<WardState> emit) async {
     emit(state.copyWith(status: LoadStatus.loading));
     final result = await _getWardPlan(NoParams());
-    result.fold(
-      (failure) =>
+    await result.fold<Future<void>>(
+      (failure) async =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
-      (data) => emit(state.copyWith(status: LoadStatus.success, data: data)),
+      (data) async {
+        emit(state.copyWith(status: LoadStatus.success, data: data));
+        await _searchServices(emit);
+      },
+    );
+  }
+
+  final SearchWardServices _search = SearchWardServices();
+
+  Future<void> _searchServices(Emitter<WardState> emit) async {
+    final data = state.data;
+    if (data == null) return;
+    final result = await _search(
+      SearchWardServicesParams(data.services, state.serviceQuery),
+    );
+    result.fold(
+      (failure) => emit(state.copyWith(failure: failure)),
+      (services) => emit(state.copyWith(visibleServices: services)),
     );
   }
 
@@ -108,6 +144,10 @@ class WardBloc extends Bloc<WardEvent, WardState> {
         .where((b) => b.bed == event.bedLabel)
         .firstOrNull;
     if (bed == null) return;
+    if (event.forAdmission) {
+      await _act(emit, () => _selectBed(bed));
+      return;
+    }
     final reason =
         data.transferReasons[event.reasonIndex.clamp(
           0,

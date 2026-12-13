@@ -33,6 +33,8 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.account = true,
     this.desktopExtra = const [],
     this.leading = TopBarLeading.none,
+    this.onLeading,
+    this.onSearch,
   });
 
   final String title;
@@ -41,6 +43,7 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
   final String? subtitle;
   final String? desktopTitle;
   final bool search;
+  final VoidCallback? onSearch;
   final bool alerts;
   final String searchHint;
 
@@ -58,6 +61,7 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// Flèche de retour (écran principal ouvert hors de la barre du bas).
   final TopBarLeading leading;
+  final VoidCallback? onLeading;
 
   /// Hauteur la plus grande (ordinateur) : le `Scaffold` place le contenu
   /// sous la hauteur réelle de la barre.
@@ -68,7 +72,14 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.select<SessionCubit, Session?>((c) => c.state);
-    void openSearch() => context.push(AppRoutes.patientSearch);
+    void openSearch() {
+      if (onSearch != null) {
+        onSearch!();
+      } else {
+        context.push(AppRoutes.patientSearch);
+      }
+    }
+
     final alertButton = AppIconButton(
       icon: AppIcons.bell,
       label: 'Alertes',
@@ -92,6 +103,7 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
       title: title,
       subtitle: (sub == null || sub.isEmpty) ? null : sub,
       leading: leading,
+      onLeading: onLeading,
       actions: [
         if (search)
           AppIconButton(

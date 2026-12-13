@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../themes/app_diemens.dart';
 import '../../themes/app_theme.dart';
-import '../charts/fake_qr_code.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 /// Carte d'un QR code à faire scanner, avec ses explications dessous.
 class QrCard extends StatelessWidget {
@@ -10,13 +10,13 @@ class QrCard extends StatelessWidget {
     super.key,
     required this.children,
     this.qrSize = AppDimens.qrSize,
-    this.seed = 7,
+    required this.data,
     this.gap = AppDimens.space16,
   });
 
   final List<Widget> children;
   final double qrSize;
-  final int seed;
+  final String data;
   final double gap;
 
   @override
@@ -37,7 +37,16 @@ class QrCard extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.all(AppDimens.space12),
-            child: FakeQrCode(size: qrSize, seed: seed),
+            child: QrImageView(
+              data: data,
+              size: qrSize,
+              backgroundColor: p.surface,
+              eyeStyle: QrEyeStyle(color: p.ink, eyeShape: QrEyeShape.square),
+              dataModuleStyle: QrDataModuleStyle(
+                color: p.ink,
+                dataModuleShape: QrDataModuleShape.square,
+              ),
+            ),
           ),
           for (final child in children) ...[SizedBox(height: gap), child],
         ],

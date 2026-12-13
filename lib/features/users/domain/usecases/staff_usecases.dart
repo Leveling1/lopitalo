@@ -103,3 +103,16 @@ class SetAccountSuspended extends UseCase<Unit, SuspensionParams> {
     return _repository.setSuspended(params.accountId, params.suspended);
   }
 }
+
+/// Réessaie la publication du même code sans recréer le compte.
+class PublishStaffInvitation extends UseCase<IssuedCode, IssuedCode> {
+  PublishStaffInvitation(this.repository, this.current);
+  final UsersRepository repository;
+  final CurrentAccountHolder current;
+  @override
+  Future<Either<Failure, IssuedCode>> call(IssuedCode params) async {
+    final denied = _denied(current);
+    if (denied != null) return Left(denied);
+    return repository.publishInvitation(params);
+  }
+}

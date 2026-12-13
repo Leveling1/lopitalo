@@ -1,3 +1,5 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
@@ -54,7 +56,15 @@ class AdmissionBed extends StatelessWidget {
             AppLinkButton(
               label: 'Changer',
               dense: true,
-              onPressed: () => context.push(AppRoutes.changeBed),
+              onPressed: () => context
+                  .push('${AppRoutes.changeBed}?mode=admission')
+                  .then((_) {
+                    if (context.mounted) {
+                      context.read<PatientsBloc>().add(
+                        const PatientsRequested(),
+                      );
+                    }
+                  }),
             ),
           ],
         ),
@@ -82,6 +92,7 @@ class AdmissionIdentity extends StatelessWidget {
       TwoColumns(
         left: AppField(
           label: 'Nom',
+          required: true,
           child: AppInput(
             initialValue: fields.lastName,
             onChanged: (v) => fields.lastName = v,
@@ -89,6 +100,7 @@ class AdmissionIdentity extends StatelessWidget {
         ),
         right: AppField(
           label: 'Prénom',
+          required: true,
           child: AppInput(
             initialValue: fields.firstName,
             onChanged: (v) => fields.firstName = v,
@@ -97,9 +109,10 @@ class AdmissionIdentity extends StatelessWidget {
       ),
       AppField(
         label: 'Sexe',
+        required: true,
         child: SegmentedControl(
           labels: draft.sexes,
-          selected: fields.sex ?? draft.sex,
+          selected: fields.sex ?? -1,
           onChanged: (i) {
             fields.sex = i;
             onChanged();
@@ -109,6 +122,7 @@ class AdmissionIdentity extends StatelessWidget {
       TwoColumns(
         left: AppField(
           label: 'Âge',
+          required: true,
           child: AppInput(
             initialValue: fields.age,
             onChanged: (v) => fields.age = v,
@@ -148,6 +162,7 @@ class AdmissionReason extends StatelessWidget {
     children: [
       AppField(
         label: "Motif d'hospitalisation",
+        required: true,
         child: AppInput(
           initialValue: fields.reason,
           onChanged: (v) => fields.reason = v,

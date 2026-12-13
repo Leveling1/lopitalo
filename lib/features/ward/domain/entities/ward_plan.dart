@@ -71,12 +71,16 @@ class WardBed extends Equatable {
 /// Salle et ses lits.
 class WardRoom extends Equatable {
   const WardRoom({
+    this.id = '',
+    this.prefix = '',
     required this.name,
     required this.occupancy,
     required this.beds,
     this.summary = '',
   });
 
+  final String id;
+  final String prefix;
   final String name;
 
   /// « 5 sur 6 », « 2 sur 4 · C2 indisponible ».
@@ -87,7 +91,7 @@ class WardRoom extends Equatable {
   final String summary;
 
   @override
-  List<Object?> get props => [name, occupancy, beds];
+  List<Object?> get props => [id, name, prefix, occupancy, beds, summary];
 }
 
 /// Fiche courte du lit sélectionné.

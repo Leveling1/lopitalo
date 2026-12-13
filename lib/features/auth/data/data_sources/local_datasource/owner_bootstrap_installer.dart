@@ -18,16 +18,17 @@ class OwnerBootstrapInstaller {
   Future<void> install(
     OwnerBootstrap data,
     String deviceId,
-    String passwordHash,
-  ) async {
+    String passwordHash, {
+    bool staff = false,
+  }) async {
     final owner = data.tables['accounts']!.single;
     final establishment = data.tables['establishments']!.single;
     if (owner['id'] != data.accountId ||
-        owner['is_owner'] != true ||
+        owner['is_owner'] != !staff ||
         owner['status'] != 'active' ||
         owner['deleted_at'] != null ||
         establishment['id'] != data.establishmentId ||
-        establishment['owner_account_id'] != data.accountId ||
+        (!staff && establishment['owner_account_id'] != data.accountId) ||
         establishment['status'] != 'active' ||
         establishment['deleted_at'] != null) {
       throw const FormatException('Propriétaire ou établissement invalide.');
@@ -57,7 +58,7 @@ class OwnerBootstrapInstaller {
           if (name == 'accounts' && column.name == 'password_hash') {
             value = passwordHash;
           }
-          if (name == 'accounts' && column.name == 'username') {
+          if (!staff && name == 'accounts' && column.name == 'username') {
             value = owner['email'];
           }
           if (value == null &&
@@ -89,7 +90,10 @@ class OwnerBootstrapInstaller {
               (a) => a.accountId.equals(data.accountId) & a.deletedAt.isNull(),
             ))
             .get();
-    if (links.isEmpty) {
+    if (staff && links.isEmpty) {
+      throw const FormatException("Aucun rôle attribué au compte invité.");
+    }
+    if (!staff && links.isEmpty) {
       final roleId = await writer.insert('roles', {
         'name': 'Administrateur',
         'scope': access.RoleScopes.establishment,

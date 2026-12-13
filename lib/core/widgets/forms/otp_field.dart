@@ -15,6 +15,7 @@ class OtpField extends StatefulWidget {
     this.initialValue = '',
     this.digitsOnly = false,
     this.onCompleted,
+    this.onChanged,
   });
 
   final int length;
@@ -23,6 +24,7 @@ class OtpField extends StatefulWidget {
   /// Chiffres seulement (code e-mail) ; sinon majuscules et chiffres.
   final bool digitsOnly;
   final ValueChanged<String>? onCompleted;
+  final ValueChanged<String>? onChanged;
 
   @override
   State<OtpField> createState() => _OtpFieldState();
@@ -39,6 +41,7 @@ class _OtpFieldState extends State<OtpField> {
     super.initState();
     _controller.addListener(() {
       setState(() {});
+      widget.onChanged?.call(_controller.text);
       if (_controller.text.length == widget.length) {
         widget.onCompleted?.call(_controller.text);
       }

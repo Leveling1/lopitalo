@@ -160,8 +160,9 @@ class AuthLocalDataSource {
   Future<Session> installOwner(
     OwnerBootstrap data,
     String password,
-    String platform,
-  ) async {
+    String platform, {
+    bool staff = false,
+  }) async {
     if (await _ready())
       throw const OwnerAccessException(
         'Cet appareil est déjà rattaché à un établissement.',
@@ -184,7 +185,7 @@ class AuthLocalDataSource {
         await OwnerBootstrapInstaller(
           db,
           _writer,
-        ).install(data, context.deviceId, hash);
+        ).install(data, context.deviceId, hash, staff: staff);
         await _writer.insert('devices', {
           'account_id': data.accountId,
           'platform': platform,

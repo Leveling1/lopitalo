@@ -37,6 +37,13 @@ class SyncScreen extends StatelessWidget {
           serviceSelector: false,
           account: false,
           leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
+          onLeading: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(AppRoutes.settings);
+            }
+          },
         ),
         body: switch (layout) {
           AppLayout.phone => SyncOverview(data: data),

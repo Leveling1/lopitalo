@@ -1,3 +1,5 @@
+import 'package:lopitalo/features/users/data/data_sources/local_datasource/invitation_revocations.dart';
+import 'package:lopitalo/features/ward/domain/usecases/manage_ward_rooms.dart';
 import 'package:lopitalo/features/sync/domain/repositories/sync_control_repository.dart';
 import 'package:lopitalo/features/sync/domain/usecases/resolve_sync_conflict.dart';
 import 'package:lopitalo/features/sync/data/local_engine/enrollment_service.dart';
@@ -47,6 +49,8 @@ import 'package:lopitalo/features/audit/presentation/bloc/audit_bloc.dart';
 import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_local_datasource.dart';
 import 'package:lopitalo/features/auth/data/data_sources/remote_datasource/auth_remote_datasource.dart';
 import 'package:lopitalo/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:lopitalo/features/auth/data/data_sources/local_datasource/invite_claim_store.dart';
+import 'package:lopitalo/features/auth/data/data_sources/remote_datasource/staff_invite_remote_datasource.dart';
 import 'package:lopitalo/features/auth/domain/repositories/auth_repository.dart';
 import 'package:lopitalo/features/auth/data/repositories/auth_session_gate.dart';
 import 'package:lopitalo/features/auth/domain/usecases/activate_account.dart';
@@ -176,6 +180,8 @@ Future<void> initDi() async {
       sl(),
       sl(),
       platform: kIsWeb ? 'web' : defaultTargetPlatform.name,
+      invites: sl(),
+      claims: sl(),
     ),
   );
   sl.registerLazySingleton<EstablishmentRepository>(
@@ -192,7 +198,10 @@ Future<void> initDi() async {
   );
   sl.registerLazySingleton<LabRepository>(() => LabRepositoryImpl(sl()));
   sl.registerLazySingleton<AlertsRepository>(() => AlertsRepositoryImpl(sl()));
-  sl.registerLazySingleton<UsersRepository>(() => UsersRepositoryImpl(sl()));
+  sl.registerLazySingleton(() => InvitationRevocations(sl()));
+  sl.registerLazySingleton<UsersRepository>(
+    () => UsersRepositoryImpl(sl(), sl(), sl()),
+  );
   sl.registerLazySingleton<AuditRepository>(() => AuditRepositoryImpl(sl()));
   sl.registerLazySingleton<SyncRepository>(() => SyncRepositoryImpl(sl()));
   sl.registerLazySingleton<SettingsRepository>(
@@ -221,6 +230,8 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => ChangeBed(sl(), sl()));
   sl.registerLazySingleton(() => SetBedAvailable(sl(), sl()));
   sl.registerLazySingleton(() => AddWardRoom(sl(), sl()));
+  sl.registerLazySingleton(() => UpdateWardRoom(sl(), sl()));
+  sl.registerLazySingleton(() => DeleteWardRoom(sl(), sl()));
   sl.registerLazySingleton(() => GetPatientsData(sl(), sl()));
   sl.registerLazySingleton(() => OpenPatientFile(sl(), sl()));
   sl.registerLazySingleton(() => AdmitPatient(sl(), sl()));
@@ -247,6 +258,7 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => GetStaffData(sl(), sl()));
   sl.registerLazySingleton(() => CreateStaffAccount(sl(), sl()));
   sl.registerLazySingleton(() => IssueActivationCode(sl(), sl()));
+  sl.registerLazySingleton(() => PublishStaffInvitation(sl(), sl()));
   sl.registerLazySingleton(() => SetAccountSuspended(sl(), sl()));
   sl.registerLazySingleton(() => GetAuditData(sl(), sl()));
   sl.registerLazySingleton(() => GetAuditLog(sl(), sl()));
@@ -340,6 +352,8 @@ Future<void> initDi() async {
       changeBed: sl(),
       setAvailable: sl(),
       addRoom: sl(),
+      updateRoom: sl(),
+      deleteRoom: sl(),
       watch: sl(),
     ),
   );
@@ -392,6 +406,7 @@ Future<void> initDi() async {
       getStaffData: sl(),
       createAccount: sl(),
       issueCode: sl(),
+      publishInvitation: sl(),
       setSuspended: sl(),
     ),
   );
@@ -437,6 +452,10 @@ Future<void> initDi() async {
       hasher: sl(),
       deviceLock: sl(),
     ),
+  );
+  sl.registerLazySingleton(() => InviteClaimStore(sl(), sl()));
+  sl.registerLazySingleton<StaffInviteRemoteDataSource>(
+    StaffInviteRemoteDataSourceImpl.new,
   );
   sl.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(),

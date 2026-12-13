@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ward_service_search_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/enums/enums.dart';
@@ -21,6 +22,7 @@ class WardServicesScreen extends StatelessWidget {
   Widget build(BuildContext context) => BlocListener<WardBloc, WardState>(
     listenWhen: (a, b) => a.serviceStatus != b.serviceStatus,
     listener: (context, state) {
+      if (ModalRoute.of(context)?.isCurrent != true) return;
       if (state.serviceStatus == LoadStatus.success) {
         context.read<SessionCubit>().reflectService(state.data!.service);
         context.push(AppRoutes.ward);
@@ -37,7 +39,12 @@ class WardServicesScreen extends StatelessWidget {
     child: WardBuilder(
       builder: (context, data) => AppPage(
         navigation: true,
-        topBar: const MainTopBar(title: 'Services', serviceSelector: false),
+        topBar: MainTopBar(
+          title: 'Services',
+          serviceSelector: false,
+          searchHint: 'Rechercher un service',
+          onSearch: () => WardServiceSearchScreen.open(context),
+        ),
         body: data.services.isEmpty
             ? const Center(
                 child: EmptyState(

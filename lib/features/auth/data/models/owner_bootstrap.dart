@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/database/bootstrap_tables.dart';
+
 /// Copie initiale de l'organisation, autorisée par le serveur pour son propriétaire.
 class OwnerBootstrap {
   const OwnerBootstrap({
@@ -10,28 +12,7 @@ class OwnerBootstrap {
   final String accountId;
   final Map<String, List<Map<String, dynamic>>> tables;
 
-  static const tableNames = [
-    'establishments',
-    'establishment_settings',
-    'establishment_modules',
-    'units',
-    'rooms',
-    'beds',
-    'accounts',
-    'roles',
-    'role_permissions',
-    'account_roles',
-    'account_units',
-    'priority_levels',
-    'admission_statuses',
-    'visit_types',
-    'vital_parameters',
-    'vital_normal_ranges',
-    'exam_types',
-    'exam_parameters',
-    'alert_rules',
-    'custom_fields',
-  ];
+  static const tableNames = BootstrapTables.names;
 
   factory OwnerBootstrap.fromJson(Map<String, dynamic> json) {
     if (json['schema_version'] != 1) {

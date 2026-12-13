@@ -91,7 +91,7 @@ class LoginDesktopView extends StatelessWidget {
                   establishmentName: establishmentName,
                   initialIdentifier: identifier,
                   onSubmit: onSubmit,
-                  onChangeEstablishment: () => context.push(AppRoutes.join),
+                  onChangeEstablishment: () => context.push(AppRoutes.access),
                   footer: Container(
                     padding: const EdgeInsets.only(top: AppDimens.space18),
                     decoration: BoxDecoration(

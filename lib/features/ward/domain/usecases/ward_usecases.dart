@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:lopitalo/core/organization/bed_labels.dart';
 import 'package:equatable/equatable.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/permission_check.dart';
@@ -111,6 +112,9 @@ class SetBedAvailable extends UseCase<Unit, WardBed> {
 
 class NewRoom extends Equatable {
   const NewRoom(this.name, this.beds);
+
+  NewRoom.series(this.name, String prefix, int count)
+    : beds = BedLabels.series(prefix, count);
 
   final String name;
   final List<String> beds;

@@ -40,6 +40,9 @@ final class AuthInviteSubmitted extends AuthEvent {
 
   @override
   List<Object?> get props => [code];
+
+  @override
+  bool get stringify => false;
 }
 
 /// Le nouveau mot de passe change : règles à revoir.
@@ -74,4 +77,18 @@ final class AuthActivationRequested extends AuthEvent {
 /// Déverrouillage avec le verrou du téléphone.
 final class AuthUnlockRequested extends AuthEvent {
   const AuthUnlockRequested();
+}
+
+final class AuthInviteChanged extends AuthEvent {
+  const AuthInviteChanged(this.code);
+  final String code;
+  @override
+  List<Object?> get props => [code];
+
+  @override
+  bool get stringify => false;
+}
+
+final class AuthInviteRetried extends AuthEvent {
+  const AuthInviteRetried();
 }

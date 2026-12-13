@@ -1,3 +1,5 @@
+import '../data_sources/remote_datasource/staff_invite_remote_datasource.dart';
+import '../data_sources/local_datasource/invite_claim_store.dart';
 import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/errors/exeptions.dart';
 import '../data_sources/remote_datasource/auth_remote_datasource.dart';
@@ -10,9 +12,18 @@ import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
 import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
 import 'package:lopitalo/features/auth/domain/repositories/auth_repository.dart';
 
-/// Connexion locale d’abord ; récupération initiale du propriétaire en ligne.
+/// Connexion locale d’abord ; récupération initiale des comptes en ligne.
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._local, this._remote, {required this.platform});
+  AuthRepositoryImpl(
+    this._local,
+    this._remote, {
+    required this.platform,
+    this.invites,
+    this.claims,
+  });
+
+  final StaffInviteRemoteDataSource? invites;
+  final InviteClaimStore? claims;
 
   final AuthLocalDataSource _local;
   final AuthRemoteDataSource _remote;
@@ -50,11 +61,34 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, InvitedAccount>> checkInvite(String code) =>
-      _guard(() => _local.checkInvite(code));
+      _guard(() async {
+        try {
+          return await _local.checkInvite(code);
+        } on NotEnrolledException {
+          if (invites == null) rethrow;
+          return invites!.check(code);
+        }
+      });
 
   @override
   Future<Either<Failure, Session>> activate(String code, String password) =>
-      _guard(() => _local.activate(code, password));
+      _guard(() async {
+        try {
+          return await _local.activate(code, password);
+        } on NotEnrolledException {
+          if (invites == null || claims == null) rethrow;
+          final requestId = await claims!.requestId(code);
+          final data = await invites!.claim(code, requestId);
+          final session = await _local.installOwner(
+            data,
+            password,
+            platform,
+            staff: true,
+          );
+          await claims!.complete(code);
+          return session;
+        }
+      });
 
   @override
   Future<Either<Failure, Session>> unlock() => _guard(_local.unlock);

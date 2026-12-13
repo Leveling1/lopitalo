@@ -66,8 +66,12 @@ class AppRouter {
       ),
       GoRoute(
         path: AppRoutes.invite,
-        pageBuilder: (context, state) =>
-            AppPageTransitions.push(state, const InviteCodeScreen()),
+        pageBuilder: (context, state) => AppPageTransitions.push(
+          state,
+          InviteCodeScreen(
+            initialCode: state.extra is String ? state.extra! as String : '',
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.activate,

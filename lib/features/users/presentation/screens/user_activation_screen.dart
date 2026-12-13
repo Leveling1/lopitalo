@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -51,6 +52,7 @@ class UserActivationScreen extends StatelessWidget {
               ),
               children: [
                 QrCard(
+                  data: issued.qrPayload,
                   children: [
                     Semantics(
                       label: "Code d'activation $first $second",
@@ -66,6 +68,28 @@ class UserActivationScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+                const SizedBox(height: AppDimens.space16),
+                Text(
+                  issued.published
+                      ? 'Invitation disponible en ligne. Le nouveau téléphone doit être connecté à Internet pour la première activation.'
+                      : issued.publicationError ??
+                            'Invitation locale : rattachez d’abord le téléphone avec le QR d’enrôlement dans Synchronisation.',
+                  style: t.subtitle,
+                ),
+                if (!issued.published) ...[
+                  const SizedBox(height: AppDimens.space12),
+                  BlocBuilder<UsersBloc, UsersState>(
+                    buildWhen: (a, b) => a.actionStatus != b.actionStatus,
+                    builder: (context, state) => AppButton(
+                      label: 'Publier l’invitation en ligne',
+                      onPressed: state.actionStatus == LoadStatus.loading
+                          ? null
+                          : () => context.read<UsersBloc>().add(
+                              const UsersInvitationPublished(),
+                            ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppDimens.space16),
                 AppCard(
                   child: Row(

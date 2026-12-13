@@ -12,6 +12,7 @@ class SyncState extends Equatable {
     this.message = '',
     this.complete = false,
     this.enrolled = false,
+    this.invitationCode,
     this.selectedVersion = 0,
   });
 
@@ -22,6 +23,7 @@ class SyncState extends Equatable {
   final String message;
   final bool complete;
   final bool enrolled;
+  final String? invitationCode;
   final int selectedVersion;
   final LoadStatus status;
   final SyncData? data;
@@ -39,6 +41,8 @@ class SyncState extends Equatable {
     String? message,
     bool? complete,
     bool? enrolled,
+    String? invitationCode,
+    bool clearInvitation = false,
     int? selectedVersion,
   }) => SyncState(
     accounts: accounts ?? this.accounts,
@@ -48,6 +52,9 @@ class SyncState extends Equatable {
     message: message ?? this.message,
     complete: complete ?? this.complete,
     enrolled: enrolled ?? this.enrolled,
+    invitationCode: clearInvitation
+        ? null
+        : invitationCode ?? this.invitationCode,
     selectedVersion: selectedVersion ?? this.selectedVersion,
     status: status ?? this.status,
     data: clearData ? null : data ?? this.data,
@@ -66,6 +73,7 @@ class SyncState extends Equatable {
     message,
     complete,
     enrolled,
+    invitationCode,
     selectedVersion,
   ];
 }

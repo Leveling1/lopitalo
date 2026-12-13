@@ -21,6 +21,7 @@ class InvitedAccount extends Equatable {
     required this.serviceName,
     required this.identifier,
     required this.inviteCode,
+    this.establishment,
   });
 
   final String initials;
@@ -29,6 +30,7 @@ class InvitedAccount extends Equatable {
   final String serviceName;
   final String identifier;
   final String inviteCode;
+  final EstablishmentRef? establishment;
 
   @override
   List<Object?> get props => [
@@ -38,6 +40,7 @@ class InvitedAccount extends Equatable {
     serviceName,
     identifier,
     inviteCode,
+    establishment,
   ];
 }
 

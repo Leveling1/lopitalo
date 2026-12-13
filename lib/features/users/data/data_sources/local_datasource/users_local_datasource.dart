@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'invitation_snapshot.dart';
 import 'package:lopitalo/core/access/identifiers.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
@@ -84,7 +85,22 @@ class UsersLocalDataSource {
     }
 
     final staff = [
-      for (final a in accounts) _member(a, rolesOf(a.id), unitsOf(a.id)),
+      for (final a in accounts)
+        _member(
+          a,
+          rolesOf(a.id),
+          unitsOf(a.id),
+          roleNames: accountRoles
+              .where((r) => r.accountId == a.id)
+              .map((r) => roleName[r.roleId])
+              .whereType<String>()
+              .toList(),
+          serviceNames: accountUnits
+              .where((u) => u.accountId == a.id)
+              .map((u) => unitName[u.unitId])
+              .whereType<String>()
+              .toList(),
+        ),
     ];
     final selected = staff.firstWhere(
       (m) => m.id == selectedId,
@@ -150,6 +166,9 @@ class UsersLocalDataSource {
       ],
     );
   }
+
+  Future<Map<String, Object?>> invitationSnapshot(String accountId) =>
+      InvitationSnapshot(_db).read(accountId);
 
   Future<IssuedCode> createAccount(NewStaff staff) async {
     final establishment = await _db.select(_db.establishments).getSingle();
@@ -271,13 +290,21 @@ class UsersLocalDataSource {
     }
   }
 
-  StaffMember _member(AccountRow a, String role, String service) {
+  StaffMember _member(
+    AccountRow a,
+    String role,
+    String service, {
+    required List<String> roleNames,
+    required List<String> serviceNames,
+  }) {
     final (status, tone) =
         _statusLabels[a.status] ?? ('Inconnu', StatusTone.inactive);
     final name = '${a.lastName} ${a.firstName}'.trim();
     final label = role.isEmpty ? (a.jobTitle ?? '') : role;
     return StaffMember(
       id: a.id,
+      roleNames: roleNames,
+      serviceNames: serviceNames,
       username: a.username,
       accountStatus: a.status,
       initials: [
