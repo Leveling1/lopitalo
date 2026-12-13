@@ -12,6 +12,7 @@ import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
+import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
 import 'package:lopitalo/features/ward/presentation/widgets/bed_detail_panel.dart';
 import 'package:lopitalo/features/ward/presentation/widgets/bed_sheets.dart';
@@ -44,6 +45,9 @@ class _WardScreenState extends State<WardScreen> {
           navigation: true,
           topBar: MainTopBar(
             title: 'Plan des lits',
+            desktopTitle: data.service,
+            serviceSelector: false,
+            leading: TopBarLeading.back,
             subtitle:
                 '${data.service} · ${data.patientCount} patients · '
                 '${data.freeCount} libres',

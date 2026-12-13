@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/ward/presentation/screens/ward_services_screen.dart';
 import 'package:lopitalo/features/settings/presentation/screens/settings_shifts_screen.dart';
 import 'package:lopitalo/features/settings/presentation/screens/settings_security_screen.dart';
 import 'package:flutter/widgets.dart';
@@ -48,7 +49,8 @@ import 'package:lopitalo/features/ward/presentation/screens/ward_screen.dart';
 /// glissent depuis la droite.
 final List<RouteBase> mainRoutes = [
   _root(AppRoutes.home, const HomeScreen()),
-  _root(AppRoutes.ward, const WardScreen()),
+  _root(AppRoutes.services, const WardServicesScreen()),
+  _push(AppRoutes.ward, const WardScreen()),
   _push(AppRoutes.changeBed, const ChangeBedScreen()),
   _push(AppRoutes.rooms, const RoomsScreen()),
   _root(AppRoutes.patients, const PatientsScreen()),

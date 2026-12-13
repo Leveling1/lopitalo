@@ -139,3 +139,16 @@ class AddWardRoom extends UseCase<Unit, NewRoom> {
     return _repository.addRoom(room.name.trim(), room.beds);
   }
 }
+
+/// Ouvre le plan des lits du service choisi.
+class SelectWardService extends UseCase<Unit, String> {
+  SelectWardService(this._repository, this._current);
+  final WardRepository _repository;
+  final CurrentAccountHolder _current;
+  @override
+  Future<Either<Failure, Unit>> call(String unitId) async {
+    final denied = _current.deniedUnless({Permissions.patientRead});
+    if (denied != null) return Left(denied);
+    return _repository.selectService(unitId);
+  }
+}

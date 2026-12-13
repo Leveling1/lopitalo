@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/access/current_account.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/features/ward/data/data_sources/local_datasource/ward_local_datasource.dart';
 import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
@@ -22,9 +23,77 @@ void main() {
   test('plan vide : salles et lits libres du service', () async {
     final plan = await ward.readPlan();
     expect(plan.rooms.first.name, 'Salle A');
+    expect(plan.services.first.freeCount, plan.freeCount);
     expect(bed(plan, 'A1').state, BedState.free);
     expect(plan.selected, isNull);
     expect(plan.newRoom.name, isNot('Salle A'));
+  });
+
+  test(
+    'services : lits libres, choix par identifiant et actions existantes',
+    () async {
+      final unitId = await s.t.writer.insert('units', {
+        'name': 'Service fictif',
+        'kind': 'care',
+        'sort_order': 99,
+      });
+      final roomId = await s.t.writer.insert('rooms', {
+        'unit_id': unitId,
+        'name': 'Salle fictive',
+      });
+      final bedId = await s.t.writer.insert('beds', {
+        'room_id': roomId,
+        'label': 'X1',
+        'status': 'in_service',
+      });
+      var plan = await ward.readPlan();
+      expect(plan.services.firstWhere((u) => u.id == unitId).freeCount, 1);
+      s.clinical.bedId = plan.rooms.first.beds.first.bedId;
+      await ward.selectService(unitId);
+      expect(s.clinical.unitId, unitId);
+      expect(s.clinical.bedId, isNull);
+      plan = await ward.readPlan();
+      expect(plan.service, 'Service fictif');
+      expect(plan.rooms.single.beds.single.bedId, bedId);
+      await ward.setBedAvailable(bedId, false);
+      plan = await ward.readPlan();
+      expect(plan.services.firstWhere((u) => u.id == unitId).freeCount, 0);
+      expect(plan.rooms.single.beds.single.state, BedState.unavailable);
+      await ward.setBedAvailable(bedId, true);
+      expect((await ward.readPlan()).freeCount, 1);
+    },
+  );
+
+  test('services non autorisés ou inconnus : absents et refusés', () async {
+    final units = await s.reader.careUnits();
+    final me = s.current.value;
+    s.current.value = CurrentAccount(
+      accountId: me.accountId,
+      establishmentId: me.establishmentId,
+      permissions: me.permissions,
+      wholeEstablishment: false,
+      unitIds: {units.first.id},
+    );
+    final plan = await ward.readPlan();
+    expect(plan.services.map((s) => s.id), [units.first.id]);
+    await expectLater(
+      ward.selectService('absent'),
+      throwsA(isA<WardActionException>()),
+    );
+    if (units.length > 1) {
+      await expectLater(
+        ward.selectService(units.last.id),
+        throwsA(isA<WardActionException>()),
+      );
+    }
+  });
+
+  test('un lit occupé est exclu des disponibilités du service', () async {
+    final before = await ward.readPlan();
+    await patientsSource(s).admit(fakeAdmission());
+    final after = await ward.readPlan();
+    expect(after.services.first.freeCount, before.services.first.freeCount - 1);
+    expect(after.services.first.freeCount, after.freeCount);
   });
 
   test('lit libre choisi : proposé à la prochaine admission', () async {

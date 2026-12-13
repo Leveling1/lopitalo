@@ -132,6 +132,18 @@ class BedDetail extends Equatable {
   List<Object?> get props => [admissionId, bed, patient, alarm, lastReading];
 }
 
+/// Service de soins accessible au compte et nombre de lits libres.
+class WardService extends Equatable {
+  const WardService(this.id, this.name, this.freeCount);
+  final String id;
+  final String name;
+  final int freeCount;
+  String get availability =>
+      '$freeCount lit${freeCount > 1 ? 's' : ''} libre${freeCount > 1 ? 's' : ''}';
+  @override
+  List<Object?> get props => [id, name, freeCount];
+}
+
 /// Plan des lits d'un service.
 class WardPlan extends Equatable {
   const WardPlan({
@@ -147,10 +159,12 @@ class WardPlan extends Equatable {
     required this.transferTo,
     required this.transferReasons,
     required this.newRoom,
+    this.services = const [],
     this.details = const {},
   });
 
   final String service;
+  final List<WardService> services;
   final int patientCount;
   final int freeCount;
 
@@ -176,6 +190,7 @@ class WardPlan extends Equatable {
   @override
   List<Object?> get props => [
     service,
+    services,
     filters,
     rooms,
     selected,

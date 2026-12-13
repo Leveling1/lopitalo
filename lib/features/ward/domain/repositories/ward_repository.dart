@@ -7,6 +7,9 @@ abstract class WardRepository {
   /// Plan des lits du service affiché, lu dans la base locale.
   Future<Either<Failure, WardPlan>> getWardPlan();
 
+  /// Change le service affiché parmi ceux autorisés au compte.
+  Future<Either<Failure, Unit>> selectService(String unitId);
+
   /// Choisit un lit : ouvre le dossier de son patient, ou le propose pour
   /// la prochaine admission s'il est libre.
   Future<Either<Failure, Unit>> selectBed(WardBed bed);

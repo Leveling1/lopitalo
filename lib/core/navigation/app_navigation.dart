@@ -1,4 +1,3 @@
-import '../enums/enums.dart';
 import '../routes/app_routes.dart';
 import '../session/session.dart';
 import '../widgets/icons/app_icon.dart';
@@ -14,6 +13,7 @@ abstract final class AppNavigation {
   /// tablette.
   static const roots = {
     AppRoutes.home,
+    AppRoutes.services,
     AppRoutes.ward,
     AppRoutes.patients,
     AppRoutes.handover,
@@ -26,51 +26,28 @@ abstract final class AppNavigation {
   };
 
   static NavigationSet of(Session session) {
-    final alerts = session.alertCount > 0 ? session.alertCount : null;
     final queue = session.queueCount > 0 ? session.queueCount : null;
     NavDestination d(String id, AppIcons icon, String label, [int? badge]) =>
         NavDestination(id: id, icon: icon, label: label, badge: badge);
     final home = d(AppRoutes.home, AppIcons.home, 'Accueil');
-    final alert = d(AppRoutes.alerts, AppIcons.bell, 'Alertes', alerts);
-    final phone = switch (session.workspace) {
-      WorkspaceKind.care => [
-        home,
-        d(AppRoutes.ward, AppIcons.bed, 'Lits'),
-        d(AppRoutes.handover, AppIcons.handover, 'Transmissions'),
-        alert,
-      ],
-      WorkspaceKind.lab => [
-        home,
-        d(AppRoutes.lab, AppIcons.lab, 'File', queue),
-        alert,
-      ],
-      WorkspaceKind.direction => [
-        home,
-        d(AppRoutes.ward, AppIcons.bed, 'Lits'),
-        d(AppRoutes.users, AppIcons.users, 'Personnel'),
-        alert,
-      ],
-    };
+    final primary = [
+      home,
+      d(AppRoutes.services, AppIcons.hospital, 'Services'),
+      d(AppRoutes.users, AppIcons.users, 'Personnel'),
+      d(AppRoutes.patients, AppIcons.user, 'Patients'),
+    ];
     return NavigationSet(
-      phone: phone,
-      tablet: [
-        home,
-        d(AppRoutes.ward, AppIcons.bed, 'Lits'),
-        d(AppRoutes.patients, AppIcons.user, 'Patients'),
-        d(AppRoutes.handover, AppIcons.handover, 'Transmissions'),
-        d(AppRoutes.lab, AppIcons.lab, 'Labo', queue),
-        alert,
-      ],
+      phone: primary,
+      tablet: primary,
       desktop: [
         NavGroup(
           label: 'Soins',
           items: [
             home,
-            d(AppRoutes.ward, AppIcons.bed, 'Plan des lits'),
+            d(AppRoutes.services, AppIcons.hospital, 'Services'),
             d(AppRoutes.patients, AppIcons.user, 'Patients'),
             d(AppRoutes.handover, AppIcons.handover, 'Transmissions'),
             d(AppRoutes.lab, AppIcons.lab, 'Laboratoire', queue),
-            alert,
           ],
         ),
         NavGroup(
@@ -91,9 +68,11 @@ abstract final class AppNavigation {
     );
   }
 
-  /// Entrée sélectionnée pour l'adresse [location] (« /ward/rooms » → « /ward »).
+  /// Entrée sélectionnée pour [location] (« /ward/rooms » → « /services »).
   static String selectedFor(String location) {
     final segments = Uri.parse(location).pathSegments;
+    if (segments.isNotEmpty && segments.first == 'ward')
+      return AppRoutes.services;
     return segments.isEmpty ? AppRoutes.home : '/${segments.first}';
   }
 }

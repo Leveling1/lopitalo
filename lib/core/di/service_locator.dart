@@ -206,6 +206,7 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => CompleteHomeTask(sl(), sl()));
   sl.registerLazySingleton(() => GetWardPlan(sl(), sl()));
   sl.registerLazySingleton(() => SelectWardBed(sl(), sl()));
+  sl.registerLazySingleton(() => SelectWardService(sl(), sl()));
   sl.registerLazySingleton(() => MarkBedSeen(sl(), sl()));
   sl.registerLazySingleton(() => ChangeBed(sl(), sl()));
   sl.registerLazySingleton(() => SetBedAvailable(sl(), sl()));
@@ -287,6 +288,7 @@ Future<void> initDi() async {
   sl.registerFactory<WardBloc>(
     () => WardBloc(
       getWardPlan: sl(),
+      selectService: sl(),
       selectBed: sl(),
       markSeen: sl(),
       changeBed: sl(),

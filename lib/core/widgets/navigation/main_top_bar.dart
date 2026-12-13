@@ -26,6 +26,7 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.subtitle,
     this.desktopTitle,
     this.search = true,
+    this.alerts = true,
     this.searchHint = 'Rechercher un patient, un lit',
     this.serviceSelector = true,
     this.actions = const [],
@@ -40,6 +41,7 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
   final String? subtitle;
   final String? desktopTitle;
   final bool search;
+  final bool alerts;
   final String searchHint;
 
   /// Sélecteur du service affiché (ordinateur).
@@ -67,6 +69,12 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final session = context.select<SessionCubit, Session?>((c) => c.state);
     void openSearch() => context.push(AppRoutes.patientSearch);
+    final alertButton = AppIconButton(
+      icon: AppIcons.bell,
+      label: 'Alertes',
+      badge: (session?.alertCount ?? 0) > 0 ? session!.alertCount : null,
+      onPressed: () => context.push(AppRoutes.alerts),
+    );
     if (AppLayout.of(context).isDesktop) {
       return DesktopTopBar(
         title: desktopTitle ?? title,
@@ -76,7 +84,7 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
         onSearch: openSearch,
         serviceName: serviceSelector ? session?.serviceName : null,
         onService: () => AccountSheet.show(context),
-        extra: desktopExtra,
+        extra: [...desktopExtra, if (alerts) alertButton, ...actions],
       );
     }
     final sub = subtitle ?? session?.establishmentName;
@@ -91,6 +99,7 @@ class MainTopBar extends StatelessWidget implements PreferredSizeWidget {
             label: 'Rechercher',
             onPressed: openSearch,
           ),
+        if (alerts) alertButton,
         ...actions,
         if (account) const AccountButton(),
       ],

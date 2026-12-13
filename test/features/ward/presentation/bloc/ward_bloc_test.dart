@@ -19,6 +19,7 @@ void main() {
     final r = WardRepositoryImpl(wardSource(s));
     bloc = WardBloc(
       getWardPlan: GetWardPlan(r, s.current),
+      selectService: SelectWardService(r, s.current),
       selectBed: SelectWardBed(r, s.current),
       markSeen: MarkBedSeen(r, s.current),
       changeBed: ChangeBed(r, s.current),
@@ -46,6 +47,39 @@ void main() {
     expect(a1.state, BedState.occupied);
     expect(a1.patient, 'Testeur Paul');
   });
+
+  test(
+    'service choisi : le plan est chargé avant de signaler la navigation',
+    () async {
+      final unitId = await s.t.writer.insert('units', {
+        'name': 'Service fictif',
+        'kind': 'care',
+        'sort_order': 99,
+      });
+      final roomId = await s.t.writer.insert('rooms', {
+        'unit_id': unitId,
+        'name': 'Salle fictive',
+      });
+      await s.t.writer.insert('beds', {
+        'room_id': roomId,
+        'label': 'X1',
+        'status': 'in_service',
+      });
+      bloc.add(WardServiceSelected(unitId));
+      final selected = await next((s) => s.serviceStatus == LoadStatus.success);
+      expect(selected.data!.service, 'Service fictif');
+      expect(selected.data!.rooms.single.beds.single.bed, 'X1');
+      expect(selected.data!.freeCount, 1);
+      bloc.add(
+        WardBedAvailabilityToggled(selected.data!.rooms.single.beds.single),
+      );
+      final changed = await next((s) => s.actionStatus == LoadStatus.success);
+      expect(changed.data!.freeCount, 0);
+      bloc.add(const WardServiceSelected('absent'));
+      await next((s) => s.serviceStatus == LoadStatus.failure);
+      expect(bloc.state.data!.service, 'Service fictif');
+    },
+  );
 
   test('un lit occupé ne peut pas être mis hors service', () async {
     await patientsSource(s).admit(fakeAdmission());

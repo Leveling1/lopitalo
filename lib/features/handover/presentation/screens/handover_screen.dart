@@ -11,6 +11,7 @@ import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
+import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/handover/domain/entities/handover_data.dart';
 import 'package:lopitalo/features/handover/presentation/widgets/handover_builder.dart';
 import 'package:lopitalo/features/handover/presentation/widgets/handover_parts.dart';
@@ -28,6 +29,7 @@ class HandoverScreen extends StatelessWidget {
       builder: (context, data) => AppPage(
         navigation: true,
         topBar: MainTopBar(
+          leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
           title: layout.isPhone ? 'À faire' : 'Transmissions',
           subtitle: '${data.service} · ${data.shift.toLowerCase()}',
           desktopTitle: 'Transmissions',

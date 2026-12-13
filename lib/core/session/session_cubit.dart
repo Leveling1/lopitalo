@@ -25,6 +25,13 @@ class SessionCubit extends Cubit<Session?> {
     _gate.selectService(service);
   }
 
+  /// Reflète le service déjà choisi par identifiant dans le contexte clinique.
+  /// Ne relance pas une sélection par libellé (deux services peuvent avoir le même nom).
+  void reflectService(String service) {
+    final current = state;
+    if (current != null) emit(current.withService(service));
+  }
+
   /// Verrouille la session (le verrou du téléphone la rouvrira).
   Future<void> lock() async {
     await _gate.lock();

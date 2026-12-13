@@ -12,6 +12,7 @@ import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
+import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
 import 'package:lopitalo/features/alerts/presentation/widgets/alert_parts.dart';
@@ -26,9 +27,11 @@ class AlertsScreen extends StatelessWidget {
     final layout = AppLayout.of(context);
     return AlertsBuilder(
       builder: (context, data) => AppPage(
-        navigation: true,
+        navigation: false,
         topBar: MainTopBar(
           title: 'Alertes',
+          leading: TopBarLeading.back,
+          alerts: false,
           subtitle: '${data.service} · ${data.alerts.length} à traiter',
           search: false,
           serviceSelector: false,

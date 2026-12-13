@@ -69,3 +69,11 @@ final class WardRoomAdded extends WardEvent {
   @override
   List<Object?> get props => [name, beds];
 }
+
+/// Service touché dans l'onglet « Services ».
+final class WardServiceSelected extends WardEvent {
+  const WardServiceSelected(this.unitId);
+  final String unitId;
+  @override
+  List<Object?> get props => [unitId];
+}

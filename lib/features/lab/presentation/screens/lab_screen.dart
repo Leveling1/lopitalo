@@ -13,6 +13,7 @@ import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
+import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/lab/domain/entities/lab_data.dart';
 import 'package:lopitalo/features/lab/presentation/bloc/lab_bloc.dart';
 import 'package:lopitalo/features/lab/presentation/widgets/lab_action_listener.dart';
@@ -33,6 +34,7 @@ class LabScreen extends StatelessWidget {
         builder: (context, data) => AppPage(
           navigation: true,
           topBar: MainTopBar(
+            leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
             title: 'File du labo',
             subtitle: data.queueSubtitle,
             desktopTitle: 'Laboratoire',

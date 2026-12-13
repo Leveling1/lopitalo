@@ -68,7 +68,8 @@ class MainShell extends StatelessWidget {
   ) {
     final layout = AppLayout.of(context);
     final List<NavDestination> items;
-    if (layout.isPhone && navigation.phone.any((d) => d.id == path)) {
+    if (layout.isPhone &&
+        navigation.phone.any((d) => d.id == AppNavigation.selectedFor(path))) {
       items = navigation.phone;
     } else if (layout.isTablet &&
         AppLayout.tabletNavAtBottom(context) &&
@@ -89,7 +90,7 @@ class MainShell extends StatelessWidget {
   static AppFab? _admitFor(BuildContext context, Session session, String path) {
     final selected = AppNavigation.selectedFor(path);
     if (session.workspace != WorkspaceKind.care ||
-        (selected != AppRoutes.home && selected != AppRoutes.ward)) {
+        (selected != AppRoutes.home && path != AppRoutes.ward)) {
       return null;
     }
     return AppFab(

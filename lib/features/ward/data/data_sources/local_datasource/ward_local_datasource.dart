@@ -123,6 +123,7 @@ class WardLocalDataSource {
     final chosenFree = free.where((b) => b.bedId == _context.bedId).firstOrNull;
     final prefix = _nextLetter(rooms);
     return WardPlan(
+      services: await _services(),
       service: unit?.name ?? '',
       patientCount: stays.length,
       freeCount: free.length,
@@ -149,6 +150,70 @@ class WardLocalDataSource {
         ],
       ),
     );
+  }
+
+  Future<List<WardService>> _services() async {
+    final units = await _reader.careUnits();
+    final rooms =
+        await (_db.select(_db.rooms)..where(
+              (r) =>
+                  r.unitId.isIn(units.map((u) => u.id)) &
+                  r.deletedAt.isNull() &
+                  r.archivedAt.isNull(),
+            ))
+            .get();
+    final beds =
+        await (_db.select(_db.beds)..where(
+              (b) =>
+                  b.roomId.isIn(rooms.map((r) => r.id)) &
+                  b.deletedAt.isNull() &
+                  b.archivedAt.isNull() &
+                  b.status.equals('in_service'),
+            ))
+            .get();
+    final admissions =
+        await (_db.select(_db.admissions)..where(
+              (a) =>
+                  a.unitId.isIn(units.map((u) => u.id)) &
+                  a.deletedAt.isNull() &
+                  a.dischargedAt.isNull(),
+            ))
+            .get();
+    final assignments =
+        await (_db.select(_db.bedAssignments)
+              ..where(
+                (b) =>
+                    b.admissionId.isIn(admissions.map((a) => a.id)) &
+                    b.deletedAt.isNull() &
+                    b.endedAt.isNull(),
+              )
+              ..orderBy([(b) => OrderingTerm.desc(b.startedAt)]))
+            .get();
+    final assigned = <String>{};
+    final occupied = <String>{};
+    for (final assignment in assignments) {
+      if (assigned.add(assignment.admissionId)) occupied.add(assignment.bedId);
+    }
+    final unitByRoom = {for (final r in rooms) r.id: r.unitId};
+    final free = <String, int>{};
+    for (final bed in beds) {
+      if (!occupied.contains(bed.id)) {
+        final unit = unitByRoom[bed.roomId]!;
+        free.update(unit, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    return [for (final u in units) WardService(u.id, u.name, free[u.id] ?? 0)];
+  }
+
+  Future<void> selectService(String unitId) async {
+    final units = await _reader.careUnits();
+    if (!units.any((u) => u.id == unitId)) {
+      throw const WardActionException(
+        'Ce service est indisponible ou non autorisé.',
+      );
+    }
+    _context.bedId = null;
+    _context.unitId = unitId;
   }
 
   WardBed _occupied(BedRow b, RoomRow room, OpenStay s, DateTime now) {

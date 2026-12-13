@@ -21,6 +21,7 @@ abstract final class AppRoutes {
 
   // Soins
   static const String home = '/home';
+  static const String services = '/services';
   static const String ward = '/ward';
   static const String changeBed = '/ward/change-bed';
   static const String rooms = '/ward/rooms';

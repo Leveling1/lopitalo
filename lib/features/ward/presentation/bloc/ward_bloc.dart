@@ -19,6 +19,7 @@ class WardBloc extends Bloc<WardEvent, WardState> {
   WardBloc({
     required GetWardPlan getWardPlan,
     required SelectWardBed selectBed,
+    required SelectWardService selectService,
     required MarkBedSeen markSeen,
     required ChangeBed changeBed,
     required SetBedAvailable setAvailable,
@@ -26,6 +27,7 @@ class WardBloc extends Bloc<WardEvent, WardState> {
     WatchClinicalChanges? watch,
   }) : _getWardPlan = getWardPlan,
        _selectBed = selectBed,
+       _selectService = selectService,
        _markSeen = markSeen,
        _changeBed = changeBed,
        _setAvailable = setAvailable,
@@ -34,6 +36,26 @@ class WardBloc extends Bloc<WardEvent, WardState> {
     on<WardRequested>((e, emit) {
       if (e.reset) emit(const WardState());
       return _load(emit);
+    });
+    on<WardServiceSelected>((e, emit) async {
+      if (state.serviceStatus == LoadStatus.loading) return;
+      emit(state.copyWith(serviceStatus: LoadStatus.loading));
+      final result = await _selectService(e.unitId);
+      await result.fold<Future<void>>(
+        (failure) async => emit(
+          state.copyWith(serviceStatus: LoadStatus.failure, failure: failure),
+        ),
+        (_) async {
+          await _load(emit);
+          emit(
+            state.copyWith(
+              serviceStatus: state.status == LoadStatus.success
+                  ? LoadStatus.success
+                  : LoadStatus.failure,
+            ),
+          );
+        },
+      );
     });
     on<WardBedSelected>((e, emit) async {
       await _selectBed(e.bed);
@@ -59,6 +81,7 @@ class WardBloc extends Bloc<WardEvent, WardState> {
 
   final GetWardPlan _getWardPlan;
   final SelectWardBed _selectBed;
+  final SelectWardService _selectService;
   final MarkBedSeen _markSeen;
   final ChangeBed _changeBed;
   final SetBedAvailable _setAvailable;

@@ -34,6 +34,10 @@ class WardRepositoryImpl implements WardRepository {
   Future<Either<Failure, Unit>> addRoom(String name, List<String> beds) =>
       _run(() => _local.addRoom(name, beds));
 
+  @override
+  Future<Either<Failure, Unit>> selectService(String unitId) =>
+      _run(() => _local.selectService(unitId));
+
   static Future<Either<Failure, Unit>> _run(Future<void> Function() run) =>
       _guard(() async {
         await run();
