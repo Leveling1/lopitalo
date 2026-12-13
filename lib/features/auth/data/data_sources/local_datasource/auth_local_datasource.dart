@@ -1,4 +1,7 @@
 import 'package:drift/drift.dart';
+import 'package:lopitalo/core/security/secure_random.dart';
+import '../../models/owner_bootstrap.dart';
+import 'owner_bootstrap_installer.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/password_policy.dart';
 import 'package:lopitalo/core/database/app_database.dart';
@@ -90,7 +93,9 @@ class AuthLocalDataSource {
     return AccessContext(
       establishment: EstablishmentRef(name: establishment.name, place: place),
       lastUser: usable ? await _accounts.buildSession(last.id) : null,
-      lastIdentifier: usable ? last.username : '',
+      lastIdentifier: usable
+          ? (last.isOwner ? last.email ?? last.username : last.username)
+          : '',
       passwordRules: rules,
     );
   }
@@ -119,7 +124,17 @@ class AuthLocalDataSource {
   Future<Session> signIn(String identifier, String password) async {
     if (!await _ready()) throw const NotEnrolledException();
     await _checkDeviceRevoked();
-    final account = await _accounts.findByUsername(identifier);
+    final normalized = identifier.trim().toLowerCase();
+    // Les propriétaires déjà inscrits avaient un identifiant généré.
+    final owner =
+        await (_db.select(_db.accounts)..where(
+              (a) =>
+                  a.isOwner.equals(true) &
+                  a.email.lower().equals(normalized) &
+                  a.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    final account = owner ?? await _accounts.findByUsername(identifier);
     // Identifiant inconnu : même message qu'un mauvais mot de passe.
     if (account == null) throw const WrongCredentialsException();
     if (account.status == 'disabled') throw const AccountDisabledException();
@@ -138,6 +153,53 @@ class AuthLocalDataSource {
     }
     await _sessions.recordFullLogin(account.id, _now().toUtc());
     return _open(account.id);
+  }
+
+  /// Première connexion sur un nouvel appareil, après contrôle du serveur.
+  Future<Session> installOwner(
+    OwnerBootstrap data,
+    String password,
+    String platform,
+  ) async {
+    if (await _ready())
+      throw const OwnerAccessException(
+        'Cet appareil est déjà rattaché à un établissement.',
+      );
+    final db = await _manager.open();
+    final publicKey = await _keys.exists()
+        ? await _keys.publicKey()
+        : await _keys.create();
+    final context = DeviceContext(
+      establishmentId: data.establishmentId,
+      accountId: data.accountId,
+      deviceId: LocalWriter.newId(),
+      deviceCode: SecureRandom.readableCode(2),
+    );
+    final hash = await _hasher.hash(password);
+    _writer.reset();
+    try {
+      await db.transaction(() async {
+        await _sessions.attach(context);
+        await OwnerBootstrapInstaller(
+          db,
+          _writer,
+        ).install(data, context.deviceId, hash);
+        await _writer.insert('devices', {
+          'account_id': data.accountId,
+          'platform': platform,
+          'public_key': publicKey,
+          'enrolled_at': _now().toUtc(),
+          'enrolled_by': data.accountId,
+        }, id: context.deviceId);
+        await _sessions.recordFullLogin(data.accountId, _now().toUtc());
+      });
+    } catch (_) {
+      _context.clear();
+      _current.clear();
+      _writer.reset();
+      rethrow;
+    }
+    return _open(data.accountId);
   }
 
   Future<InvitedAccount> checkInvite(String code) async {

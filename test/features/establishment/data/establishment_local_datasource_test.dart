@@ -63,10 +63,10 @@ void main() {
     final (result, session) = await source.register(fakeSetup());
     final db = t.manager.db;
 
-    expect(
-      result.ownerUsername,
-      startsWith('${result.establishmentCode}-atesteur'),
-    );
+    expect(result.ownerUsername, 'alice@exemple.test');
+    final owner = await db.select(db.accounts).getSingle();
+    expect(owner.username, 'alice@exemple.test');
+    expect(owner.email, owner.username);
     expect(session.establishmentName, 'Hôpital de Test');
     expect(session.workspace, WorkspaceKind.direction);
     expect(current.value.can(Permissions.usersManage), isTrue);
@@ -89,6 +89,19 @@ void main() {
         )
         .getSingle();
     expect(others.data['n'], 0);
+  });
+
+  test('normalise l’e-mail utilisé comme identifiant administrateur', () async {
+    final setup = fakeSetup();
+    final (result, _) = await source.register(
+      setup.copyWith(
+        owner: setup.owner.copyWith(email: ' Alice@Exemple.Test '),
+      ),
+    );
+    expect(result.ownerUsername, 'alice@exemple.test');
+    final owner = await t.manager.db.select(t.manager.db.accounts).getSingle();
+    expect(owner.username, result.ownerUsername);
+    expect(owner.email, result.ownerUsername);
   });
 
   test("refuse d'écraser un établissement déjà rattaché", () async {

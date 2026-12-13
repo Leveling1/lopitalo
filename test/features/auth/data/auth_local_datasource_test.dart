@@ -86,10 +86,42 @@ void main() {
       ),
     );
     final session = await auth.signIn(
-      ownerUsername.toUpperCase(),
+      ' ${ownerUsername.toUpperCase()} ',
       'MotDePasse1',
     );
     expect(session.fullName, 'Testeur Alice');
+  });
+
+  test(
+    'ancien administrateur : connexion et préremplissage par e-mail',
+    () async {
+      final db = t.manager.db;
+      final owner = await db.select(db.accounts).getSingle();
+      await t.writer.update('accounts', owner.id, {
+        'username': 'TEST-atesteur',
+      });
+      expect(
+        (await auth.readAccessContext()).lastIdentifier,
+        'alice@exemple.test',
+      );
+      await auth.signOut();
+      final session = await auth.signIn(' ALICE@EXEMPLE.TEST ', 'MotDePasse1');
+      expect(session.fullName, 'Testeur Alice');
+    },
+  );
+
+  test('un e-mail du personnel ne remplace pas son identifiant', () async {
+    await t.writer.insert('accounts', {
+      'username': 'TEST-bnouveau',
+      'last_name': 'Nouveau',
+      'first_name': 'Bob',
+      'email': 'bob@exemple.test',
+      'status': 'pending',
+    });
+    await expectLater(
+      auth.signIn('bob@exemple.test', 'MotDePasse1'),
+      throwsA(isA<WrongCredentialsException>()),
+    );
   });
 
   test('identifiant inconnu : même erreur, sans compter', () async {

@@ -1,9 +1,10 @@
 import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/errors/failure.dart';
-import 'package:lopitalo/features/settings/domain/entities/settings_data.dart';
-
-/// Accès aux données de la feature « Paramètres ».
+import '../entities/settings_data.dart';
 abstract class SettingsRepository {
-  /// Lit les données depuis la base locale (hors ligne d'abord).
   Future<Either<Failure, SettingsData>> getSettingsData();
+  Future<Either<Failure, Unit>> savePriority(AlarmLevel level);
+  Future<Either<Failure, Unit>> saveRole(SettingsRole role);
+  Future<Either<Failure, Unit>> setTextSize(int size);
+  Future<Either<Failure, Unit>> saveShiftHours(int day, int night);
 }

@@ -1,4 +1,6 @@
 import 'package:dartz/dartz.dart';
+import 'package:lopitalo/core/errors/exeptions.dart';
+import '../data_sources/remote_datasource/auth_remote_datasource.dart';
 import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/session/session.dart';
@@ -8,11 +10,13 @@ import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
 import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
 import 'package:lopitalo/features/auth/domain/repositories/auth_repository.dart';
 
-/// Tout se vérifie dans la base locale ; la synchronisation se fait à part.
+/// Connexion locale d’abord ; récupération initiale du propriétaire en ligne.
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._local);
+  AuthRepositoryImpl(this._local, this._remote, {required this.platform});
 
   final AuthLocalDataSource _local;
+  final AuthRemoteDataSource _remote;
+  final String platform;
 
   @override
   Future<Either<Failure, AccessContext>> getAccessContext() =>
@@ -28,7 +32,21 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, Session>> signIn(String identifier, String password) =>
-      _guard(() => _local.signIn(identifier, password));
+      _guard(() async {
+        try {
+          return await _local.signIn(identifier, password);
+        } on NotEnrolledException {
+          // Une adresse e-mail déclenche l’amorçage administrateur, jamais
+          // un contournement d’un mot de passe faux ou d’une révocation locale.
+          if (!RegExp(
+            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+          ).hasMatch(identifier.trim())) {
+            rethrow;
+          }
+          final data = await _remote.signInOwner(identifier, password);
+          return _local.installOwner(data, password, platform);
+        }
+      });
 
   @override
   Future<Either<Failure, InvitedAccount>> checkInvite(String code) =>
@@ -52,6 +70,8 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   static Failure _failure(Exception e) => switch (e) {
+    ConnectionExeption(:final message) => ConnectionFailure(message: message),
+    OwnerAccessException(:final message) => PermissionFailure(message),
     NotEnrolledException() => const ValidationFailure(
       "Cet appareil n'est rattaché à aucun établissement.",
     ),

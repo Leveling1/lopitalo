@@ -117,11 +117,7 @@ class EstablishmentLocalDataSource {
       setup.name,
       SecureRandom.readableCode(2),
     );
-    final username = Identifiers.username(
-      code,
-      setup.owner.firstName,
-      setup.owner.lastName,
-    );
+    final username = setup.owner.email.trim().toLowerCase();
     final passwordHash = await _hasher.hash(setup.owner.password);
     final now = _now().toUtc();
 

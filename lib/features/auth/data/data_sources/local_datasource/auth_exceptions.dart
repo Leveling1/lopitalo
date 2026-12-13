@@ -57,3 +57,12 @@ class InviteExpiredException implements Exception {
 class AlreadyActivatedException implements Exception {
   const AlreadyActivatedException();
 }
+
+class OwnerAccessException implements Exception {
+  const OwnerAccessException([
+    this.message =
+        'Aucun établissement actif n’est associé à ce compte administrateur.',
+  ]);
+
+  final String message;
+}

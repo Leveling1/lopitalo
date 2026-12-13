@@ -1,0 +1,57 @@
+import 'package:dartz/dartz.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/access/permission_check.dart';
+import 'package:lopitalo/core/access/permissions.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
+import 'package:lopitalo/core/errors/failure.dart';
+import 'package:lopitalo/core/usecases/usecase.dart';
+import '../entities/settings_data.dart';
+import '../repositories/settings_repository.dart';
+class SavePriority extends UseCase<Unit, AlarmLevel> {
+  SavePriority(this.repository, this.current);
+  final SettingsRepository repository;
+  final CurrentAccountHolder current;
+  @override
+  Future<Either<Failure, Unit>> call(AlarmLevel level) async {
+    final denied = current.deniedUnless({Permissions.settingsManage});
+    if (denied != null) return Left(denied);
+    if (level.id.isEmpty || level.label.trim().isEmpty || (level.delayMinutes != null && level.delayMinutes! <= 0)) return const Left(ValidationFailure('Indiquez un nom et un délai positif, ou aucun délai.'));
+    return repository.savePriority(level);
+  }
+}
+class SaveSettingsRole extends UseCase<Unit, SettingsRole> {
+  SaveSettingsRole(this.repository, this.current);
+  final SettingsRepository repository;
+  final CurrentAccountHolder current;
+  @override
+  Future<Either<Failure, Unit>> call(SettingsRole role) async {
+    final denied = current.deniedUnless({Permissions.usersManage});
+    if (denied != null) return Left(denied);
+    final codes = {for (final p in Permissions.catalog) p.code};
+    if (role.name.trim().isEmpty || !codes.containsAll(role.permissions)) return const Left(ValidationFailure('Vérifiez le nom et les permissions du rôle.'));
+    return repository.saveRole(role);
+  }
+}
+class SetSettingsTextSize extends UseCase<Unit, int> {
+  SetSettingsTextSize(this.repository, this.current);
+  final SettingsRepository repository;
+  final CurrentAccountHolder current;
+  @override
+  Future<Either<Failure, Unit>> call(int size) async {
+    if (current.valueOrNull == null) return const Left(PermissionFailure());
+    if (size < 0 || size >= SettingsData.textSizes.length) return const Left(ValidationFailure('Taille du texte inconnue.'));
+    return repository.setTextSize(size);
+  }
+}
+class SaveShiftHours extends UseCase<Unit, (int, int)> {
+  SaveShiftHours(this.repository, this.current);
+  final SettingsRepository repository;
+  final CurrentAccountHolder current;
+  @override
+  Future<Either<Failure, Unit>> call((int, int) hours) async {
+    final denied = current.deniedUnless({Permissions.settingsManage});
+    if (denied != null) return Left(denied);
+    if (hours.$1 < 0 || hours.$1 > 23 || hours.$2 < 0 || hours.$2 > 23 || hours.$1 == hours.$2) return const Left(ValidationFailure('Choisissez deux heures distinctes entre 0 et 23 h.'));
+    return repository.saveShiftHours(hours.$1, hours.$2);
+  }
+}

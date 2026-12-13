@@ -40,3 +40,9 @@ Les tests de `tests/schema_checks.sql` passent sur Supabase : 42 tables avec RLS
 Après optimisation des politiques, l'audit de performance ne relève que des informations sur les index encore inutilisés dans cette base neuve. L'audit de sécurité signale les deux catalogues de plateforme sans politique (accès volontairement fermé), ainsi qu'une fonction préexistante `public.rls_auto_enable()` de type `SECURITY DEFINER`, exécutable par `anon` et `authenticated`. Cette fonction n'est pas créée ni modifiée par nos migrations ; ses droits sont à examiner séparément. Voir la [recommandation Supabase](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable).
 
 `dart format .` ne change aucun fichier. Les 92 tests Flutter passent. `flutter analyze` signale 18 informations dans les fichiers existants `lib/core/errors/failure.dart` et `lib/core/usecases/usecase.dart`, sans erreur ni avertissement. Aucun fichier Dart n'est modifié.
+
+## Première connexion d’un propriétaire
+
+`get_owner_bootstrap()` authentifie le propriétaire actif avec e-mail confirmé et vérifie que son établissement est actif. Le serveur déduit l’établissement de `auth.uid()` ; aucun identifiant d’établissement ni nom de table ne vient du client. La fonction privée utilise des droits contrôlés pour cette lecture, avec une façade publique `SECURITY INVOKER`. Les accès directs aux tables restent fermés.
+
+La copie contient l’organisation et les paramètres, ainsi que le seul compte propriétaire, sans empreinte de mot de passe ni code d’activation. Aucun dossier clinique, clé ou jeton d’appareil n’est renvoyé. Le client conserve les UUID, installe la copie localement dans une transaction et calcule son empreinte Argon2id pour les connexions hors ligne suivantes. Les tests `tests/owner_bootstrap_checks.sql` utilisent uniquement des données fictives dans une transaction annulée.

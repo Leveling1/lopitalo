@@ -160,7 +160,13 @@ Future<void> initDi() async {
   sl.registerLazySingleton<OnboardingRepository>(
     () => OnboardingRepositoryImpl(sl()),
   );
-  sl.registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl(sl()));
+  sl.registerLazySingleton<AuthRepository>(
+    () => AuthRepositoryImpl(
+      sl(),
+      sl(),
+      platform: kIsWeb ? 'web' : defaultTargetPlatform.name,
+    ),
+  );
   sl.registerLazySingleton<EstablishmentRepository>(
     () => EstablishmentRepositoryImpl(sl()),
   );

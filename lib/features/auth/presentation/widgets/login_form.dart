@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -58,7 +59,7 @@ class _LoginFormState extends State<LoginForm> {
         onTap: widget.onChangeEstablishment,
       ),
       AppField(
-        label: 'Identifiant',
+        label: 'E-mail ou identifiant',
         child: AppInput(
           initialValue: widget.initialIdentifier,
           mono: true,
@@ -78,7 +79,14 @@ class _LoginFormState extends State<LoginForm> {
           ),
         ),
       ),
-      AppButton(label: 'Se connecter', expand: true, onPressed: _submit),
+      BlocSelector<AuthBloc, AuthState, bool>(
+        selector: (state) => state.signInStatus == LoadStatus.loading,
+        builder: (context, busy) => AppButton(
+          label: busy ? 'Connexion en cours…' : 'Se connecter',
+          expand: true,
+          onPressed: busy ? null : _submit,
+        ),
+      ),
       Text(
         'Mot de passe oublié ? Un administrateur de votre établissement peut '
         'le réinitialiser.',
