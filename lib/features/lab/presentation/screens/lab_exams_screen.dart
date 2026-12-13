@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/features/lab/presentation/bloc/lab_bloc.dart';
 import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/buttons/app_fab.dart';
-import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
@@ -26,54 +27,71 @@ class LabExamsScreen extends StatelessWidget {
           subtitle: data.patient,
           leading: TopBarLeading.back,
         ),
-        body: Stack(
-          children: [
-            CenteredContent(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: AppDimens.fabClearance),
-                children: [
-                  if (!data.hasPatient)
-                    const EmptyState(
-                      icon: AppIcons.user,
-                      title: "Ouvrez d'abord la fiche d'un patient",
-                    ),
-                  if (data.result case final result?) ...[
-                    const SectionHeader(title: 'Résultat disponible'),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimens.space16,
-                      ),
-                      child: NewResultCard(
-                        exam: result.exam,
-                        flags: result.flags,
-                        onTap: () => context.push(AppRoutes.labResult),
-                      ),
-                    ),
-                  ],
-                  SectionHeader(
-                    title: 'En cours',
-                    meta: '${data.tracks.length}',
+        fab: data.hasPatient
+            ? AppFab(
+                icon: AppIcons.add,
+                label: 'Demander',
+                onPressed: () => context.push(AppRoutes.labRequest),
+              )
+            : null,
+        body: CenteredContent(
+          child: CustomScrollView(
+            slivers: [
+              if (!data.hasPatient)
+                const SliverToBoxAdapter(
+                  child: EmptyState(
+                    icon: AppIcons.user,
+                    title: "Ouvrez d'abord la fiche d'un patient",
                   ),
-                  DividedColumn(
+                ),
+              if (data.result case final result?)
+                SliverToBoxAdapter(
+                  child: Column(
                     children: [
-                      for (final track in data.tracks)
-                        ExamTrackRow(track: track),
+                      const SectionHeader(title: 'Résultat disponible'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppDimens.space16,
+                        ),
+                        child: NewResultCard(
+                          exam: result.exam,
+                          flags: result.flags,
+                          onTap: () => context.push(AppRoutes.labResult),
+                        ),
+                      ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            if (data.hasPatient)
-              Positioned(
-                right: AppDimens.space16,
-                bottom: AppDimens.space16,
-                child: AppFab(
-                  icon: AppIcons.add,
-                  label: 'Demander',
-                  onPressed: () => context.push(AppRoutes.labRequest),
+                ),
+              SliverToBoxAdapter(
+                child: SectionHeader(
+                  title: 'En cours',
+                  meta: '${data.tracks.length}',
                 ),
               ),
-          ],
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: AppDimens.fabClearance),
+                sliver: SliverList.separated(
+                  itemCount: data.tracks.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: AppDimens.borderThin),
+                  itemBuilder: (context, index) {
+                    final track = data.tracks[index];
+                    return ExamTrackRow(
+                      track: track,
+                      onTap: data.canRespond
+                          ? () {
+                              context.read<LabBloc>().add(
+                                LabRequestSelected(track.requestId),
+                              );
+                              context.push(AppRoutes.labEntry);
+                            }
+                          : null,
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

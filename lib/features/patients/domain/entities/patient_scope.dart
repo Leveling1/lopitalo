@@ -2,8 +2,15 @@ import 'package:lopitalo/core/usecases/usecase.dart';
 
 /// Séjours à afficher depuis les raccourcis de la direction.
 class PatientScope extends NoParams {
-  PatientScope({this.hospital = false, this.period = ''});
+  PatientScope({
+    this.hospital = false,
+    this.period = '',
+    this.unitId,
+    this.archived = false,
+  });
 
+  final bool archived;
+  final String? unitId;
   final bool hospital;
   final String period;
 

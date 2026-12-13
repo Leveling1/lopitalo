@@ -394,26 +394,40 @@ class AlertsLocalDataSource {
     List<OpenStay> stays,
     DateTime now,
   ) async {
-    if (stays.isEmpty) return const [];
     final byPatient = {for (final s in stays) s.patient.id: s};
     final since = now.subtract(_resultWindow).toUtc();
     final rows =
-        await (_db.select(_db.examResults)..where(
-              (r) =>
-                  r.deletedAt.isNull() &
-                  r.patientId.isIn(byPatient.keys) &
-                  r.enteredAt.isBiggerOrEqualValue(since),
+        await (_db.select(_db.examResults).join([
+              innerJoin(
+                _db.examRequests,
+                _db.examRequests.id.equalsExp(_db.examResults.requestId),
+              ),
+            ])..where(
+              _db.examResults.deletedAt.isNull() &
+                  _db.examRequests.deletedAt.isNull() &
+                  ((_db.examResults.patientId.isIn(byPatient.keys) &
+                          _db.examResults.enteredAt.isBiggerOrEqualValue(
+                            since,
+                          )) |
+                      _db.examRequests.requestedBy.equals(_me)),
             ))
             .get();
     final items = <(AlertItem, OpenStay?)>[];
-    for (final r in rows) {
-      final s = byPatient[r.patientId]!;
-      final request = await (_db.select(
-        _db.examRequests,
-      )..where((x) => x.id.equals(r.requestId))).getSingleOrNull();
-      final exam = request == null
-          ? 'Examen'
-          : await _examName(request.examTypeId);
+    for (final row in rows) {
+      final r = row.readTable(_db.examResults);
+      final request = row.readTable(_db.examRequests);
+      final s = byPatient[r.patientId];
+      final patient = s == null
+          ? await (_db.select(
+              _db.patients,
+            )..where((p) => p.id.equals(r.patientId))).getSingleOrNull()
+          : null;
+      final name =
+          s?.name ??
+          (patient == null
+              ? 'Patient'
+              : '${patient.lastName} ${patient.firstName}'.trim());
+      final exam = await _examName(request.examTypeId);
       final abnormal =
           await (_db.select(_db.examResultValues)..where(
                 (v) =>
@@ -429,17 +443,19 @@ class AlertsLocalDataSource {
           kind: AlertKind.result,
           title: 'Résultat disponible',
           subtitle:
-              '$exam · ${s.bedLabel} · '
-              '${n == 0 ? 'valeurs normales' : '$n valeur${n > 1 ? 's' : ''} hors norme'}',
+              '$exam · ${s?.bedLabel ?? '—'} · '
+              '${n == 0 ? 'réponse disponible' : '$n valeur${n > 1 ? 's' : ''} hors norme'}',
           time: ClinicalFormat.time(r.enteredAt),
           triggeredAt: r.enteredAt,
-          patient: s.name,
-          bed: s.bedLabel,
+          patient: name,
+          bed: s?.bedLabel ?? '—',
           duration: '—',
-          notified: await _responsible(s),
+          notified: request.requestedBy == _me
+              ? 'Moi'
+              : (s == null ? 'Demandeur' : await _responsible(s)),
           urgent: false,
-          patientId: s.patient.id,
-          admissionId: s.admission.id,
+          patientId: r.patientId,
+          admissionId: request.admissionId,
           refId: r.id,
         ),
         s,

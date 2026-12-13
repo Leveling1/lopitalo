@@ -62,11 +62,12 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
                 '${file.bed} · ${file.service} · dossier ${file.fileNumber}',
             leading: TopBarLeading.back,
             actions: [
-              AppIconButton(
-                icon: AppIcons.moreVertical,
-                label: 'Plus',
-                onPressed: () => DischargeSheet.show(context, file),
-              ),
+              if (!file.archived)
+                AppIconButton(
+                  icon: AppIcons.moreVertical,
+                  label: 'Plus',
+                  onPressed: () => DischargeSheet.show(context, file),
+                ),
             ],
           ),
           body: Stack(
@@ -95,15 +96,16 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
                   ),
                 ],
               ),
-              Positioned(
-                right: wide ? AppDimens.space24 : AppDimens.space16,
-                bottom: wide ? AppDimens.space36 : AppDimens.space16,
-                child: AppFab(
-                  icon: AppIcons.vitalSigns,
-                  label: wide ? 'Nouveau relevé' : 'Relevé',
-                  onPressed: () => context.push(AppRoutes.vitalsNew),
+              if (!file.archived)
+                Positioned(
+                  right: wide ? AppDimens.space24 : AppDimens.space16,
+                  bottom: wide ? AppDimens.space36 : AppDimens.space16,
+                  child: AppFab(
+                    icon: AppIcons.vitalSigns,
+                    label: wide ? 'Nouveau relevé' : 'Relevé',
+                    onPressed: () => context.push(AppRoutes.vitalsNew),
+                  ),
                 ),
-              ),
             ],
           ),
         );

@@ -29,6 +29,18 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
       return _load(emit);
     });
     on<VitalInputChanged>(_onInput);
+    on<VitalPressureChanged>((event, emit) {
+      final field = state.data?.inputs
+          .where((f) => f.code == event.code && f.pair)
+          .firstOrNull;
+      if (field == null) return;
+      final changed = _interpret.pressure(
+        field,
+        event.text,
+        systolic: event.systolic,
+      );
+      _onInput(VitalInputChanged(event.code, changed.value), emit);
+    });
     on<VitalPainChanged>(_onPain);
     on<VitalsSubmitted>(_onSubmitted);
     _changes = watch

@@ -11,7 +11,7 @@ import 'package:lopitalo/features/lab/presentation/widgets/lab_builder.dart';
 import 'package:lopitalo/features/lab/presentation/widgets/lab_entry_pane.dart';
 import 'package:lopitalo/features/lab/presentation/widgets/lab_queue_parts.dart';
 
-/// Saisir un résultat : chaque paramètre affiche sa norme.
+/// Saisir le résultat de l’examen en texte libre.
 class LabEntryScreen extends StatelessWidget {
   const LabEntryScreen({super.key});
 

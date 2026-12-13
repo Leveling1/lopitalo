@@ -60,14 +60,20 @@ class FileHeader extends StatelessWidget {
             Text(file.diagnosis, style: context.text.item),
           ],
           const SizedBox(height: AppDimens.space12),
-          StayTimeline(
-            startLabel: stay.start,
-            endLabel: 'Sortie prévue ${stay.end}',
-            todayLabel: stay.todayLabel,
-            days: stay.days,
-            today: stay.today,
-            events: [for (final (d, l) in stay.events) StayEvent(d, l)],
-          ),
+          if (file.archived)
+            Text(
+              'Séjour du ${stay.start} au ${stay.end}',
+              style: context.text.subtitle,
+            )
+          else
+            StayTimeline(
+              startLabel: stay.start,
+              endLabel: 'Sortie prévue ${stay.end}',
+              todayLabel: stay.todayLabel,
+              days: stay.days,
+              today: stay.today,
+              events: [for (final (d, l) in stay.events) StayEvent(d, l)],
+            ),
         ],
       ),
     );
@@ -82,21 +88,23 @@ class FileAlarm extends StatelessWidget {
   final VoidCallback? onSeen;
 
   @override
-  Widget build(BuildContext context) => AlarmBanner(
-    tone: file.unseen ? AlarmTone.strong : AlarmTone.soft,
-    icon: AppIcons.clock,
-    title: file.alarm,
-    subtitle: file.alarmDetail,
-    trailing: onSeen == null
-        ? null
-        : AppButton(
-            label: 'Vu',
-            style: AppButtonStyle.secondary,
-            size: AppButtonSize.small,
-            compact: true,
-            onPressed: onSeen,
-          ),
-  );
+  Widget build(BuildContext context) => file.archived
+      ? const SizedBox.shrink()
+      : AlarmBanner(
+          tone: file.unseen ? AlarmTone.strong : AlarmTone.soft,
+          icon: AppIcons.clock,
+          title: file.alarm,
+          subtitle: file.alarmDetail,
+          trailing: onSeen == null
+              ? null
+              : AppButton(
+                  label: 'Vu',
+                  style: AppButtonStyle.secondary,
+                  size: AppButtonSize.small,
+                  compact: true,
+                  onPressed: onSeen,
+                ),
+        );
 }
 
 /// Dernier relevé : constantes et leur interprétation.

@@ -34,6 +34,75 @@ void main() {
   Future<LabState> next(bool Function(LabState) test) =>
       bloc.stream.firstWhere(test);
 
+  test(
+    'saisie libre : champs successifs, envoi et réponse sans paramètres',
+    () async {
+      bloc.add(const LabRequested());
+      await next((s) => s.status == LoadStatus.success);
+      bloc.add(const LabCatalogOpened());
+      bloc.add(const LabExamNameChanged(0, '  Examen fictif A  '));
+      final first = await next((s) => s.examNames.length == 2);
+      expect(first.examNames.last, isEmpty);
+      expect(first.examCount, 1);
+      bloc.add(const LabExamNameChanged(0, 'Examen fictif corrigé'));
+      await next((s) => s.examNames.first == 'Examen fictif corrigé');
+      expect(bloc.state.examNames.length, 2);
+      bloc.add(const LabExamNameChanged(1, 'Examen fictif B'));
+      final second = await next((s) => s.examNames.length == 3);
+      expect(second.examCount, 2);
+      bloc.add(const LabExamNameChanged(0, '  '));
+      await next((s) => s.examCount == 1);
+      bloc.add(const LabOrderSubmitted());
+      final ordered = await next(
+        (s) =>
+            s.action == LabAction.order && s.actionStatus == LoadStatus.success,
+      );
+      expect(
+        ordered.data!.queue(LabQueueFilter.all).single.exam,
+        'Examen fictif B',
+      );
+      expect(ordered.data!.entry!.params, isEmpty);
+      expect(
+        ordered.data!.tracks.single.requestId,
+        ordered.data!.entry!.requestId,
+      );
+      expect(ordered.examNames, ['']);
+      bloc.add(const LabCommentChanged('  Première ligne\nDeuxième ligne  '));
+      await next((s) => s.comment.isNotEmpty);
+      bloc.add(const LabResultSubmitted());
+      final done = await next(
+        (s) =>
+            s.action == LabAction.result &&
+            s.actionStatus == LoadStatus.success,
+      );
+      expect(done.data!.result!.text, 'Première ligne\nDeuxième ligne');
+      expect(done.data!.result!.alarm, 'Résultat disponible');
+      expect(done.data!.tracks, isEmpty);
+    },
+  );
+
+  test('formulaire vide et espaces seuls : aucune demande créée', () async {
+    bloc.add(const LabRequested());
+    await next((s) => s.status == LoadStatus.success);
+    bloc.add(const LabExamNameChanged(0, '  '));
+    await next((s) => s.examNames.first == '  ');
+    bloc.add(const LabOrderSubmitted());
+    final failed = await next((s) => s.actionStatus == LoadStatus.failure);
+    expect(failed.actionFailure!.message, 'Saisissez au moins un examen.');
+    expect(
+      await s.t.manager.db.select(s.t.manager.db.examRequests).get(),
+      isEmpty,
+    );
+  });
+
+  test('réouverture du formulaire : oublie les examens saisis', () async {
+    bloc.add(const LabExamNameChanged(0, 'Examen fictif'));
+    await next((s) => s.examCount == 1);
+    bloc.add(const LabCatalogOpened());
+    final opened = await next((s) => s.examCount == 0);
+    expect(opened.examNames, ['']);
+  });
+
   test('demander, saisir, valider : le résultat arrive au patient', () async {
     bloc.add(const LabRequested());
     final loaded = await next((x) => x.status == LoadStatus.success);

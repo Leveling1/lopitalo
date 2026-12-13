@@ -1,0 +1,128 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/usecases/usecase.dart';
+import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/lab_result_notification_gateway.dart';
+import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/lab_result_notifications_local_datasource.dart';
+import 'package:lopitalo/features/alerts/data/repositories/lab_result_notifications_repository_impl.dart';
+import 'package:lopitalo/features/alerts/domain/usecases/reconcile_lab_result_notifications.dart';
+import 'package:lopitalo/features/alerts/presentation/bloc/lab_result_notifications_cubit.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
+import '../../../support/clinic_stack.dart';
+import '../../patients/patients_test_stack.dart';
+import '../../lab/lab_test_stack.dart';
+
+class FakeGateway implements LabResultNotificationGateway {
+  final shown = <int>[];
+  bool fail = false;
+  @override
+  Future<void> show(int id) async {
+    if (fail) throw StateError('Échec fictif');
+    shown.add(id);
+  }
+}
+
+void main() {
+  late ClinicStack s;
+  late FakeGateway gateway;
+  late LabResultNotificationsLocalDataSource source;
+  late ReconcileLabResultNotifications reconcile;
+  late CurrentAccount requester;
+
+  setUp(() async {
+    s = await ClinicStack.create();
+    await patientsSource(s).admit(fakeAdmission());
+    requester = s.current.value;
+    gateway = FakeGateway();
+    source = LabResultNotificationsLocalDataSource(
+      manager: s.t.manager,
+      current: s.current,
+      gateway: gateway,
+    );
+    reconcile = ReconcileLabResultNotifications(
+      LabResultNotificationsRepositoryImpl(source),
+    );
+    final lab = labSource(s);
+    await lab.requestExams([], false, examNames: ['Examen fictif']);
+    final request = (await lab.readData()).entry!;
+    await lab.recordResult(request.requestId, {}, 'Réponse fictive');
+  });
+  tearDown(() => s.dispose());
+
+  test(
+    'notification au demandeur, persistée et sans doublon après reprise',
+    () async {
+      expect((await reconcile(NoParams())).isRight(), isTrue);
+      await reconcile(NoParams());
+      final restarted = LabResultNotificationsLocalDataSource(
+        manager: s.t.manager,
+        current: s.current,
+        gateway: gateway,
+      );
+      await restarted.reconcile();
+      expect(gateway.shown, hasLength(1));
+      final saved = await s.t.manager.db
+          .select(s.t.manager.db.notifications)
+          .get();
+      expect(saved.single.accountId, requester.accountId);
+      expect(saved.single.refTable, 'exam_results');
+      expect(saved.single.body, isNot(contains('Réponse fictive')));
+      expect(saved.single.patientId, s.clinical.patientId);
+    },
+  );
+
+  test(
+    'autre compte : aucune notification ; connexion du demandeur : notification',
+    () async {
+      s.current.value = CurrentAccount(
+        accountId: 'autre-compte-fictif',
+        establishmentId: requester.establishmentId,
+        permissions: requester.permissions,
+        wholeEstablishment: true,
+        unitIds: {},
+      );
+      await source.reconcile();
+      expect(gateway.shown, isEmpty);
+      s.current.value = requester;
+      await source.reconcile();
+      expect(gateway.shown, hasLength(1));
+    },
+  );
+
+  test('verrouillage : aucune notification', () async {
+    s.current.clear();
+    await source.reconcile();
+    expect(gateway.shown, isEmpty);
+  });
+
+  test(
+    'échec système : Failure puis nouvelle tentative sans perdre la réponse',
+    () async {
+      gateway.fail = true;
+      expect((await reconcile(NoParams())).isLeft(), isTrue);
+      expect(
+        await s.t.manager.db.select(s.t.manager.db.notifications).get(),
+        isEmpty,
+      );
+      gateway.fail = false;
+      expect((await reconcile(NoParams())).isRight(), isTrue);
+      expect(gateway.shown, hasLength(1));
+    },
+  );
+
+  test(
+    'écoute globale : résultat reçu et sessions relus sans doublons',
+    () async {
+      final cubit = LabResultNotificationsCubit(
+        reconcile,
+        WatchClinicalChanges(s.clinical),
+      );
+      await cubit.refresh();
+      s.clinical.notify(ClinicalChange.data);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await cubit.refresh();
+      expect(gateway.shown, hasLength(1));
+      await cubit.close();
+    },
+  );
+}

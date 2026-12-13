@@ -69,3 +69,14 @@ final class PatientDischarged extends PatientsEvent {
   @override
   List<Object?> get props => [kind];
 }
+
+/// Filtre local à la liste, indépendant du service actif de l'application.
+final class PatientsFilterChanged extends PatientsEvent {
+  const PatientsFilterChanged({this.archived, this.serviceId});
+
+  final bool? archived;
+  final String? serviceId;
+
+  @override
+  List<Object?> get props => [archived, serviceId];
+}

@@ -29,6 +29,18 @@ final class VitalInputChanged extends VitalsEvent {
   List<Object?> get props => [code, text];
 }
 
+/// Texte tapé pour une des deux composantes de la tension.
+final class VitalPressureChanged extends VitalsEvent {
+  const VitalPressureChanged(this.code, this.text, {required this.systolic});
+
+  final String code;
+  final String text;
+  final bool systolic;
+
+  @override
+  List<Object?> get props => [code, text, systolic];
+}
+
 /// Douleur choisie (0 à 10).
 final class VitalPainChanged extends VitalsEvent {
   const VitalPainChanged(this.pain);

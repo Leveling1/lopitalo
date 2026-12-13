@@ -102,9 +102,20 @@ class _Entry extends StatelessWidget {
   final VitalInputField field;
 
   @override
-  Widget build(BuildContext context) => VitalEntryField(
-    field: field,
-    onChanged: (text) =>
-        context.read<VitalsBloc>().add(VitalInputChanged(field.code, text)),
-  );
+  Widget build(BuildContext context) => field.pair
+      ? VitalPressureFields(
+          field: field,
+          onSystolicChanged: (text) => context.read<VitalsBloc>().add(
+            VitalPressureChanged(field.code, text, systolic: true),
+          ),
+          onDiastolicChanged: (text) => context.read<VitalsBloc>().add(
+            VitalPressureChanged(field.code, text, systolic: false),
+          ),
+        )
+      : VitalEntryField(
+          field: field,
+          onChanged: (text) => context.read<VitalsBloc>().add(
+            VitalInputChanged(field.code, text),
+          ),
+        );
 }
