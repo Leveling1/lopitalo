@@ -104,6 +104,30 @@ class SetAccountSuspended extends UseCase<Unit, SuspensionParams> {
   }
 }
 
+/// Change le rôle et les services d'un compte. On ne modifie pas son propre
+/// rôle : on pourrait perdre la gestion du personnel.
+class UpdateStaffAssignment extends UseCase<Unit, StaffAssignment> {
+  UpdateStaffAssignment(this._repository, this._current);
+
+  final UsersRepository _repository;
+  final CurrentAccountHolder _current;
+
+  @override
+  Future<Either<Failure, Unit>> call(StaffAssignment assignment) async {
+    final denied = _denied(_current);
+    if (denied != null) return Left(denied);
+    if (assignment.accountId == _current.value.accountId) {
+      return const Left(
+        ValidationFailure('Vous ne pouvez pas modifier votre propre rôle.'),
+      );
+    }
+    if (assignment.roleId.isEmpty) {
+      return const Left(ValidationFailure('Choisissez un rôle.'));
+    }
+    return _repository.updateAssignment(assignment);
+  }
+}
+
 /// Réessaie la publication du même code sans recréer le compte.
 class PublishStaffInvitation extends UseCase<IssuedCode, IssuedCode> {
   PublishStaffInvitation(this.repository, this.current);

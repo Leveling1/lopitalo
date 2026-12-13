@@ -17,6 +17,8 @@ class StaffMember extends Equatable {
     required this.line,
     this.roleNames = const [],
     this.serviceNames = const [],
+    this.roleIds = const [],
+    this.unitIds = const [],
   });
 
   final String id;
@@ -31,6 +33,11 @@ class StaffMember extends Equatable {
   final String role;
   final List<String> roleNames;
   final List<String> serviceNames;
+
+  /// Identifiants du rôle et des services du compte (formulaire de
+  /// modification).
+  final List<String> roleIds;
+  final List<String> unitIds;
   final String service;
   final String status;
   final StatusTone tone;
@@ -51,6 +58,8 @@ class StaffMember extends Equatable {
     accountStatus,
     roleNames,
     serviceNames,
+    roleIds,
+    unitIds,
   ];
 }
 
@@ -222,4 +231,22 @@ class NewStaff extends Equatable {
 
   @override
   List<Object?> get props => [lastName, firstName, phone, roleId, unitIds];
+}
+
+/// Nouveau rôle et nouveaux services d'un compte existant.
+class StaffAssignment extends Equatable {
+  const StaffAssignment({
+    required this.accountId,
+    required this.roleId,
+    required this.unitIds,
+  });
+
+  final String accountId;
+  final String roleId;
+
+  /// Aucun service : le compte voit tous les services.
+  final Set<String> unitIds;
+
+  @override
+  List<Object?> get props => [accountId, roleId, unitIds];
 }

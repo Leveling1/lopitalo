@@ -6,7 +6,8 @@
 
 **Ce qu'elle fait**
 - **Créer un compte** : nom, prénom, rôle, service(s). L'application donne un **code d'activation** (valable 7 jours, à usage unique) : la personne choisit ensuite son propre mot de passe. Voir [securite.md](../securite.md) §4.2.
-- **Suspendre ou réactiver** un compte, générer un nouveau code pour l’activation ou la réinitialisation. La modification du rôle et des services d’un compte existant n’a pas encore de use case dédié dans cette feature.
+- **Suspendre ou réactiver** un compte, générer un nouveau code pour l’activation ou la réinitialisation. La suspension demande une confirmation dans une feuille du bas ; la réactivation est immédiate.
+- **Changer le rôle ou les services** d’un compte existant (`UpdateStaffAssignment`) : le formulaire est prérempli avec le rôle et les services actuels. Un compte a un seul rôle ; aucun service choisi donne accès à tous les services. On ne change ni son propre rôle ni celui du propriétaire. Les liens retirés sont supprimés logiquement et un lien déjà connu est réactivé, avec des opérations signées.
 - **Liste du personnel**, filtrable par service et par rôle.
 - **Rôles et droits** : chaque rôle a une liste de permissions et un périmètre (son service seulement, ou tous les services).
 
@@ -14,7 +15,7 @@
 
 **Données** : `StaffData`, `StaffMember`, `NewStaff` et `IssuedCode` ; comptes, rôles et rattachements lus dans SQLite.
 
-**Use cases présents** : `GetStaffData`, `CreateStaffAccount`, `IssueActivationCode`, `PublishStaffInvitation`, `SetAccountSuspended`, `FilterStaff`.
+**Use cases présents** : `GetStaffData`, `CreateStaffAccount`, `IssueActivationCode`, `PublishStaffInvitation`, `SetAccountSuspended`, `UpdateStaffAssignment`, `FilterStaff`.
 
 **Qui peut s’en servir** : comptes ayant `users.manage`, selon leur périmètre ; les intitulés MD/MCS du tableau sont une proposition historique.
 

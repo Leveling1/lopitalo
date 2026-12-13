@@ -100,6 +100,16 @@ class UsersLocalDataSource {
               .map((u) => unitName[u.unitId])
               .whereType<String>()
               .toList(),
+          roleIds: [
+            for (final r in accountRoles)
+              if (r.accountId == a.id && roleName.containsKey(r.roleId))
+                r.roleId,
+          ],
+          unitIds: [
+            for (final u in accountUnits)
+              if (u.accountId == a.id && unitName.containsKey(u.unitId))
+                u.unitId,
+          ],
         ),
     ];
     final selected = staff.firstWhere(
@@ -262,6 +272,78 @@ class UsersLocalDataSource {
     });
   }
 
+  /// Remplace le rôle et les services d'un compte. Les liens retirés sont
+  /// supprimés logiquement ; un lien déjà connu est réactivé plutôt que
+  /// recréé, pour garder l'unicité côté serveur.
+  Future<void> updateAssignment(StaffAssignment assignment) async {
+    final account = await _account(assignment.accountId);
+    if (account.isOwner) {
+      throw const StaffActionException(
+        'Le rôle du propriétaire ne peut pas être modifié.',
+      );
+    }
+    final role =
+        await (_db.select(_db.roles)..where(
+              (r) => r.id.equals(assignment.roleId) & r.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (role == null) throw const StaffActionException('Rôle introuvable.');
+    final units =
+        await (_db.select(_db.units)..where(
+              (u) =>
+                  u.id.isIn(assignment.unitIds) &
+                  u.deletedAt.isNull() &
+                  u.archivedAt.isNull(),
+            ))
+            .get();
+    if (units.length != assignment.unitIds.length) {
+      throw const StaffActionException('Un des services est introuvable.');
+    }
+    await _writer.transaction(() async {
+      final roles = await (_db.select(
+        _db.accountRoles,
+      )..where((r) => r.accountId.equals(account.id))).get();
+      await _sync(
+        table: 'account_roles',
+        links: [for (final r in roles) (r.id, r.roleId, r.deletedAt == null)],
+        wanted: {assignment.roleId},
+        insert: (roleId) => {'account_id': account.id, 'role_id': roleId},
+      );
+      final linkedUnits = await (_db.select(
+        _db.accountUnits,
+      )..where((u) => u.accountId.equals(account.id))).get();
+      await _sync(
+        table: 'account_units',
+        links: [
+          for (final u in linkedUnits) (u.id, u.unitId, u.deletedAt == null),
+        ],
+        wanted: assignment.unitIds,
+        insert: (unitId) => {'account_id': account.id, 'unit_id': unitId},
+      );
+    });
+  }
+
+  /// Aligne les liens d'un compte (`id`, cible, actif) sur [wanted].
+  Future<void> _sync({
+    required String table,
+    required List<(String, String, bool)> links,
+    required Set<String> wanted,
+    required Map<String, Object?> Function(String target) insert,
+  }) async {
+    final kept = <String>{};
+    for (final (id, target, active) in links) {
+      if (wanted.contains(target) && !kept.contains(target)) {
+        kept.add(target);
+        if (!active) await _writer.restore(table, id);
+      } else if (active) {
+        await _writer.delete(table, id);
+      }
+    }
+    for (final target in wanted.difference(kept)) {
+      await _writer.insert(table, insert(target));
+    }
+  }
+
   Future<AccountRow> _account(String id) async {
     final account = await (_db.select(
       _db.accounts,
@@ -296,6 +378,8 @@ class UsersLocalDataSource {
     String service, {
     required List<String> roleNames,
     required List<String> serviceNames,
+    List<String> roleIds = const [],
+    List<String> unitIds = const [],
   }) {
     final (status, tone) =
         _statusLabels[a.status] ?? ('Inconnu', StatusTone.inactive);
@@ -305,6 +389,8 @@ class UsersLocalDataSource {
       id: a.id,
       roleNames: roleNames,
       serviceNames: serviceNames,
+      roleIds: roleIds,
+      unitIds: unitIds,
       username: a.username,
       accountStatus: a.status,
       initials: [

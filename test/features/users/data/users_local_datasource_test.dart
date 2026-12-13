@@ -98,4 +98,54 @@ void main() {
       throwsA(isA<StaffActionException>()),
     );
   });
+
+  test('change le rôle et les services, sans doublon de lien', () async {
+    final issued = await createNurse();
+    final data = await s.users.readStaff(issued.accountId);
+    final doctor = data.roleIds[data.roles.indexOf('Médecin')];
+    final first = data.serviceIds.first;
+    final second = data.serviceIds[1];
+
+    await s.users.updateAssignment(
+      StaffAssignment(
+        accountId: issued.accountId,
+        roleId: doctor,
+        unitIds: {second},
+      ),
+    );
+    var member = (await s.users.readStaff(issued.accountId)).selected;
+    expect(member.roleIds, [doctor]);
+    expect(member.unitIds, [second]);
+    expect(member.line, contains('Médecin'));
+
+    // Revenir au service d'origine réactive l'ancien lien.
+    await s.users.updateAssignment(
+      StaffAssignment(
+        accountId: issued.accountId,
+        roleId: doctor,
+        unitIds: {first, second},
+      ),
+    );
+    member = (await s.users.readStaff(issued.accountId)).selected;
+    expect(member.unitIds.toSet(), {first, second});
+    final db = s.t.manager.db;
+    final links = await (db.select(
+      db.accountUnits,
+    )..where((u) => u.accountId.equals(issued.accountId))).get();
+    expect(links, hasLength(2));
+  });
+
+  test('le rôle du propriétaire ne change pas', () async {
+    final data = await s.users.readStaff(null);
+    expect(
+      () => s.users.updateAssignment(
+        StaffAssignment(
+          accountId: s.ownerId,
+          roleId: data.roleIds.first,
+          unitIds: const {},
+        ),
+      ),
+      throwsA(isA<StaffActionException>()),
+    );
+  });
 }

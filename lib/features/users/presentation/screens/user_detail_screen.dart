@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
-import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_icon_button.dart';
 import 'package:lopitalo/core/widgets/data/key_value_list.dart';
-import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/feedback/alarm_banner.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
@@ -30,7 +27,8 @@ class UserDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return UsersActionListener(
       onSuccess: (state) {
-        if (state.issued?.accountId == state.selectedId) {
+        if (state.action == UsersAction.code &&
+            state.issued?.accountId == state.selectedId) {
           context.push(AppRoutes.userActivation);
         }
       },

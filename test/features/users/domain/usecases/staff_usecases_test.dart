@@ -38,6 +38,12 @@ class _Repo implements UsersRepository {
     calls++;
     return const Right(unit);
   }
+
+  @override
+  Future<Either<Failure, Unit>> updateAssignment(StaffAssignment a) async {
+    calls++;
+    return const Right(unit);
+  }
 }
 
 CurrentAccountHolder _as(Set<String> permissions) =>
@@ -98,5 +104,44 @@ void main() {
     )(const SuspensionParams('moi', suspended: true));
     expect(result.isLeft(), isTrue);
     expect(repo.calls, 0);
+  });
+
+  group('modifier le rôle et les services', () {
+    test('sans « Gérer le personnel » : refus', () async {
+      final repo = _Repo();
+      final result = await UpdateStaffAssignment(
+        repo,
+        _as({Permissions.patientRead}),
+      )(const StaffAssignment(accountId: 'autre', roleId: 'r', unitIds: {}));
+      expect(result.swap().toOption().toNullable(), isA<PermissionFailure>());
+      expect(repo.calls, 0);
+    });
+
+    test('ni son propre rôle, ni un rôle vide', () async {
+      final repo = _Repo();
+      final update = UpdateStaffAssignment(
+        repo,
+        _as({Permissions.usersManage}),
+      );
+      final self = await update(
+        const StaffAssignment(accountId: 'moi', roleId: 'r', unitIds: {}),
+      );
+      final empty = await update(
+        const StaffAssignment(accountId: 'autre', roleId: '', unitIds: {}),
+      );
+      expect(self.swap().toOption().toNullable(), isA<ValidationFailure>());
+      expect(empty.swap().toOption().toNullable(), isA<ValidationFailure>());
+      expect(repo.calls, 0);
+    });
+
+    test('un autre compte : transmis au repository', () async {
+      final repo = _Repo();
+      final result = await UpdateStaffAssignment(
+        repo,
+        _as({Permissions.usersManage}),
+      )(const StaffAssignment(accountId: 'autre', roleId: 'r', unitIds: {'u'}));
+      expect(result.isRight(), isTrue);
+      expect(repo.calls, 1);
+    });
   });
 }

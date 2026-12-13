@@ -16,4 +16,7 @@ abstract class UsersRepository {
   Future<Either<Failure, IssuedCode>> publishInvitation(IssuedCode issued);
 
   Future<Either<Failure, Unit>> setSuspended(String accountId, bool suspended);
+
+  /// Remplace le rôle et les services d'un compte existant.
+  Future<Either<Failure, Unit>> updateAssignment(StaffAssignment assignment);
 }

@@ -1,4 +1,4 @@
-import 'package:dartz/dartz.dart' show Either;
+import 'package:dartz/dartz.dart' show Either, Unit;
 import 'package:lopitalo/core/bloc/debounce.dart';
 import 'package:lopitalo/features/users/domain/usecases/filter_staff.dart';
 import 'package:equatable/equatable.dart';
@@ -19,6 +19,7 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
     required IssueActivationCode issueCode,
     required SetAccountSuspended setSuspended,
     PublishStaffInvitation? publishInvitation,
+    UpdateStaffAssignment? updateAssignment,
   }) : _getStaffData = getStaffData,
        _createAccount = createAccount,
        _issueCode = issueCode,
@@ -27,8 +28,27 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
     on<UsersInvitationPublished>((e, emit) async {
       final issued = state.issued;
       if (issued != null && publishInvitation != null) {
-        await _issue(emit, () => publishInvitation(issued));
+        await _issue(
+          emit,
+          () => publishInvitation(issued),
+          action: UsersAction.publish,
+        );
       }
+    });
+    on<UsersAssignmentUpdated>((e, emit) async {
+      final member = state.data?.selected;
+      if (member == null || updateAssignment == null) return;
+      await _act(
+        emit,
+        UsersAction.assignment,
+        () => updateAssignment(
+          StaffAssignment(
+            accountId: member.id,
+            roleId: e.roleId,
+            unitIds: e.unitIds,
+          ),
+        ),
+      );
     });
     on<UsersSearchChanged>((e, emit) async {
       emit(state.copyWith(query: e.query));
@@ -43,7 +63,11 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
     on<UsersRequested>((e, emit) => _load(emit));
     on<UsersMemberSelected>((e, emit) => _load(emit, selectedId: e.accountId));
     on<UsersAccountCreated>(
-      (e, emit) => _issue(emit, () => _createAccount(e.staff)),
+      (e, emit) => _issue(
+        emit,
+        () => _createAccount(e.staff),
+        action: UsersAction.create,
+      ),
     );
     on<UsersCodeIssued>(_onCodeIssued);
     on<UsersSuspensionToggled>(_onSuspension);
@@ -94,17 +118,19 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
   ) async {
     final member = state.data?.selected;
     if (member == null) return;
-    await _issue(emit, () => _issueCode(member.id));
+    await _issue(emit, () => _issueCode(member.id), action: UsersAction.code);
   }
 
   Future<void> _issue(
     Emitter<UsersState> emit,
-    Future<Either<Failure, IssuedCode>> Function() run,
-  ) async {
+    Future<Either<Failure, IssuedCode>> Function() run, {
+    required UsersAction action,
+  }) async {
     if (state.actionStatus == LoadStatus.loading) return;
     emit(
       state.copyWith(
         actionStatus: LoadStatus.loading,
+        action: action,
         actionFailure: () => null,
       ),
     );
@@ -134,16 +160,31 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
     Emitter<UsersState> emit,
   ) async {
     final member = state.data?.selected;
-    if (member == null || state.actionStatus == LoadStatus.loading) return;
+    if (member == null) return;
+    await _act(
+      emit,
+      UsersAction.suspension,
+      () => _setSuspended(
+        SuspensionParams(member.id, suspended: !member.isDisabled),
+      ),
+    );
+  }
+
+  /// Action sans code à montrer : suspension, rôle et services.
+  Future<void> _act(
+    Emitter<UsersState> emit,
+    UsersAction action,
+    Future<Either<Failure, Unit>> Function() run,
+  ) async {
+    if (state.actionStatus == LoadStatus.loading) return;
     emit(
       state.copyWith(
         actionStatus: LoadStatus.loading,
+        action: action,
         actionFailure: () => null,
       ),
     );
-    final result = await _setSuspended(
-      SuspensionParams(member.id, suspended: !member.isDisabled),
-    );
+    final result = await run();
     result.fold(
       (failure) => emit(
         state.copyWith(

@@ -61,3 +61,13 @@ final class UsersFiltersChanged extends UsersEvent {
   @override
   List<Object?> get props => [status, role, service];
 }
+
+/// « Enregistrer » dans le formulaire de modification du rôle et des
+/// services du membre affiché.
+final class UsersAssignmentUpdated extends UsersEvent {
+  const UsersAssignmentUpdated(this.roleId, this.unitIds);
+  final String roleId;
+  final Set<String> unitIds;
+  @override
+  List<Object?> get props => [roleId, unitIds];
+}

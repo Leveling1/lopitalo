@@ -1,5 +1,9 @@
 part of 'users_bloc.dart';
 
+/// Dernière action lancée sur un compte, pour que chaque écran réagisse
+/// seulement à la sienne.
+enum UsersAction { create, code, publish, suspension, assignment }
+
 class UsersState extends Equatable {
   const UsersState({
     this.query = '',
@@ -14,6 +18,7 @@ class UsersState extends Equatable {
     this.issued,
     this.actionStatus = LoadStatus.initial,
     this.actionFailure,
+    this.action,
   });
 
   final String query;
@@ -32,6 +37,7 @@ class UsersState extends Equatable {
   /// Création, nouveau code, suspension.
   final LoadStatus actionStatus;
   final Failure? actionFailure;
+  final UsersAction? action;
 
   UsersState copyWith({
     String? query,
@@ -46,6 +52,7 @@ class UsersState extends Equatable {
     IssuedCode? issued,
     LoadStatus? actionStatus,
     Failure? Function()? actionFailure,
+    UsersAction? action,
   }) => UsersState(
     query: query ?? this.query,
     staffStatus: staffStatus ?? this.staffStatus,
@@ -59,6 +66,7 @@ class UsersState extends Equatable {
     issued: issued ?? this.issued,
     actionStatus: actionStatus ?? this.actionStatus,
     actionFailure: actionFailure != null ? actionFailure() : this.actionFailure,
+    action: action ?? this.action,
   );
 
   @override
@@ -75,5 +83,6 @@ class UsersState extends Equatable {
     issued,
     actionStatus,
     actionFailure,
+    action,
   ];
 }

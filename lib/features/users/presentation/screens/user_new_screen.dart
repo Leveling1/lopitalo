@@ -3,17 +3,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
-import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
 import 'package:lopitalo/core/widgets/forms/app_phone_input.dart';
-import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
 import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/users/domain/entities/staff_data.dart';
 import 'package:lopitalo/features/users/presentation/bloc/users_bloc.dart';
+import 'package:lopitalo/features/users/presentation/screens/user_edit_screen.dart';
+import 'package:lopitalo/features/users/presentation/widgets/staff_assignment_fields.dart';
 import 'package:lopitalo/features/users/presentation/widgets/users_action_listener.dart';
 import 'package:lopitalo/features/users/presentation/widgets/users_builder.dart';
 
@@ -48,9 +48,13 @@ class _UserNewScreenState extends State<UserNewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Même route, ouverte depuis la fiche : modification du compte affiché.
+    if (GoRouterState.of(context).extra == UserEditScreen.routeExtra) {
+      return const UserEditScreen();
+    }
     return UsersActionListener(
       onSuccess: (state) {
-        if (state.issued != null) {
+        if (state.action == UsersAction.create && state.issued != null) {
           context.pushReplacement(AppRoutes.userActivation);
         }
       },
@@ -93,38 +97,18 @@ class _UserNewScreenState extends State<UserNewScreen> {
                           onChanged: (p) => _phone = p?.international,
                         ),
                       ),
-                      AppField(
-                        label: 'Rôle',
-                        hint: 'Rôles définis par votre établissement',
-                        child: ChipWrap(
-                          children: [
-                            for (final (i, r) in data.roles.indexed)
-                              AppChip(
-                                label: r,
-                                selected: i == role,
-                                onTap: () => setState(() => _role = i),
-                              ),
-                          ],
-                        ),
+                      StaffRoleField(
+                        roles: data.roles,
+                        selected: role,
+                        onSelected: (i) => setState(() => _role = i),
                       ),
-                      AppField(
-                        label: 'Services',
-                        child: ChipWrap(
-                          children: [
-                            for (final (i, s) in data.services.indexed)
-                              AppChip(
-                                label: s,
-                                selected: services.contains(i),
-                                icon: services.contains(i)
-                                    ? AppIcons.check
-                                    : null,
-                                onTap: () => setState(
-                                  () => services.contains(i)
-                                      ? services.remove(i)
-                                      : services.add(i),
-                                ),
-                              ),
-                          ],
+                      StaffServicesField(
+                        services: data.services,
+                        selected: services,
+                        onToggled: (i) => setState(
+                          () => services.contains(i)
+                              ? services.remove(i)
+                              : services.add(i),
                         ),
                       ),
                     ],

@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
+import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/overlays/app_sheet.dart';
+import 'package:lopitalo/core/widgets/overlays/sheet_actions.dart';
 import 'package:lopitalo/features/users/domain/entities/staff_data.dart';
 import 'package:lopitalo/features/users/presentation/bloc/users_bloc.dart';
+import 'package:lopitalo/features/users/presentation/screens/user_edit_screen.dart';
 
 /// Actions sur le compte d'un membre : nouveau code, rôle, suspension.
 /// [onBeforeAction] ferme la feuille quand les actions y sont affichées.
@@ -26,9 +29,16 @@ class StaffAccountActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final bloc = context.read<UsersBloc>();
     final router = GoRouter.of(context);
+    // Contexte qui reste monté après la fermeture d'une feuille.
+    final pageContext = Navigator.of(context).context;
     void run(VoidCallback action) {
       onBeforeAction?.call();
       action();
+    }
+
+    Future<void> suspend() async {
+      final confirmed = await SuspendAccountSheet.show(pageContext, member);
+      if (confirmed) bloc.add(const UsersSuspensionToggled());
     }
 
     return DividedColumn(
@@ -42,8 +52,14 @@ class StaffAccountActions extends StatelessWidget {
         ),
         _Action(
           icon: AppIcons.edit,
-          label: 'Modifier le rôle et les services',
-          onTap: () => run(() => router.push(AppRoutes.userNew)),
+          label: 'Changer le rôle ou les services',
+          detail: member.line,
+          onTap: () => run(
+            () => router.push(
+              AppRoutes.userNew,
+              extra: UserEditScreen.routeExtra,
+            ),
+          ),
         ),
         _Action(
           icon: AppIcons.lock,
@@ -51,7 +67,12 @@ class StaffAccountActions extends StatelessWidget {
               ? 'Réactiver le compte'
               : 'Suspendre le compte',
           danger: !member.isDisabled,
-          onTap: () => run(() => bloc.add(const UsersSuspensionToggled())),
+          // Suspendre demande une confirmation ; réactiver est immédiat.
+          onTap: () => run(
+            member.isDisabled
+                ? () => bloc.add(const UsersSuspensionToggled())
+                : suspend,
+          ),
         ),
       ],
     );
@@ -87,6 +108,47 @@ class StaffAccountSheet extends StatelessWidget {
   );
 }
 
+/// Confirmation avant de suspendre un compte. Renvoie `true` si confirmé.
+class SuspendAccountSheet extends StatelessWidget {
+  const SuspendAccountSheet({super.key, required this.member});
+
+  final StaffMember member;
+
+  static Future<bool> show(BuildContext context, StaffMember member) async =>
+      await showAppSheet<bool>(
+        context: context,
+        builder: (_) => SuspendAccountSheet(member: member),
+      ) ??
+      false;
+
+  @override
+  Widget build(BuildContext context) => AppSheet(
+    children: [
+      Text('Suspendre le compte ?', style: context.text.titleLarge),
+      Text(
+        '${member.name} ne pourra plus se connecter ni saisir de données. '
+        'Ses saisies passées restent dans les dossiers. Vous pourrez '
+        'réactiver le compte plus tard.',
+        style: context.text.subtitle,
+      ),
+      SheetActions(
+        children: [
+          AppButton(
+            label: 'Annuler',
+            style: AppButtonStyle.secondary,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          AppButton(
+            label: 'Suspendre',
+            style: AppButtonStyle.danger,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
 /// Action sur le compte ; [danger] : en rouge, sans chevron.
 class _Action extends StatelessWidget {
   const _Action({
@@ -94,10 +156,14 @@ class _Action extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.danger = false,
+    this.detail,
   });
 
   final AppIcons icon;
   final String label;
+
+  /// Valeur actuelle, sous le libellé (« Infirmier · Chirurgie »).
+  final String? detail;
   final VoidCallback onTap;
   final bool danger;
 
@@ -110,6 +176,7 @@ class _Action extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppDimens.space16),
       leading: AppIcon(icon, color: color),
       title: label,
+      subtitle: detail,
       titleStyle: context.text.tableCellBold.copyWith(color: color),
       chevron: !danger,
       onTap: onTap,

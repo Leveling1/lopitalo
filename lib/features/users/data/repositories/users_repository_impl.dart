@@ -65,6 +65,13 @@ class UsersRepositoryImpl implements UsersRepository {
     return unit;
   });
 
+  @override
+  Future<Either<Failure, Unit>> updateAssignment(StaffAssignment assignment) =>
+      _guard(() async {
+        await _local.updateAssignment(assignment);
+        return unit;
+      });
+
   Future<void> _flushRevocations() {
     final current = _flushing;
     if (current != null) return current;

@@ -266,6 +266,7 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => IssueActivationCode(sl(), sl()));
   sl.registerLazySingleton(() => PublishStaffInvitation(sl(), sl()));
   sl.registerLazySingleton(() => SetAccountSuspended(sl(), sl()));
+  sl.registerLazySingleton(() => UpdateStaffAssignment(sl(), sl()));
   sl.registerLazySingleton(() => GetAuditData(sl(), sl()));
   sl.registerLazySingleton(() => GetAuditLog(sl(), sl()));
   sl.registerLazySingleton(() => GetStayHistory(sl(), sl()));
@@ -429,6 +430,7 @@ Future<void> initDi() async {
       issueCode: sl(),
       publishInvitation: sl(),
       setSuspended: sl(),
+      updateAssignment: sl(),
     ),
   );
   sl.registerFactory<AuditBloc>(
