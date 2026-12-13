@@ -84,6 +84,9 @@ class AppInput extends StatefulWidget {
 
   /// Clavier ouvert dès l'affichage (recherche).
   final bool autofocus;
+
+  /// Touche d'action du clavier. Par défaut « Suivant » sur une ligne :
+  /// elle passe au champ suivant, ou ferme le clavier au dernier champ.
   final TextInputAction? textInputAction;
 
   @override
@@ -101,6 +104,21 @@ class _AppInputState extends State<AppInput> {
   void initState() {
     super.initState();
     _focus.addListener(() => setState(() {}));
+  }
+
+  /// « Suivant » du clavier : champ suivant, ou clavier fermé au dernier.
+  void _next() {
+    final scope = _focus.enclosingScope;
+    final policy =
+        FocusTraversalGroup.maybeOf(context) ?? ReadingOrderTraversalPolicy();
+    final order = scope == null
+        ? const <FocusNode>[]
+        : policy.sortDescendants(scope.traversalDescendants, _focus).toList();
+    if (order.isEmpty || identical(order.last, _focus)) {
+      _focus.unfocus();
+    } else {
+      _focus.nextFocus();
+    }
   }
 
   @override
@@ -134,6 +152,11 @@ class _AppInputState extends State<AppInput> {
     };
     final readOnly =
         widget.look == AppInputLook.readOnly || widget.onTap != null;
+    // Un champ de choix ou figé n'est pas une étape du « Suivant ».
+    _focus.skipTraversal = readOnly;
+    final action =
+        widget.textInputAction ??
+        (widget.multiline ? TextInputAction.newline : TextInputAction.next);
     return AnimatedContainer(
       duration: AppMotion.standard,
       constraints: BoxConstraints(minHeight: minHeight),
@@ -146,64 +169,73 @@ class _AppInputState extends State<AppInput> {
         borderColor: border,
         borderWidth: width,
       ),
-      child: Row(
-        crossAxisAlignment: widget.multiline
-            ? CrossAxisAlignment.start
-            : CrossAxisAlignment.center,
-        children: [
-          if (widget.leadingIcon != null) ...[
-            AppIcon(widget.leadingIcon!, color: p.ink),
-            const SizedBox(width: AppDimens.space8),
-          ],
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: _focus,
-              autofocus: widget.autofocus,
-              textInputAction: widget.textInputAction,
-              readOnly: readOnly,
-              onTap: widget.onTap,
-              onChanged: widget.onChanged,
-              obscureText: widget.obscure && _hidden,
-              obscuringCharacter: '•',
-              keyboardType: widget.keyboardType,
-              enableSuggestions: !widget.obscure,
-              autocorrect: !widget.obscure,
-              maxLines: widget.multiline ? null : 1,
-              style: style,
-              cursorColor: p.link,
-              inputFormatters: widget.multiline
-                  ? null
-                  : [FilteringTextInputFormatter.singleLineFormatter],
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: widget.placeholder,
-                hintStyle: t.input.copyWith(color: p.inkSecondary),
-                semanticCounterText: widget.semanticLabel,
+      // L'œil du mot de passe fait partie du champ : le toucher ne ferme
+      // pas le clavier.
+      child: TextFieldTapRegion(
+        child: Row(
+          crossAxisAlignment: widget.multiline
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
+          children: [
+            if (widget.leadingIcon != null) ...[
+              AppIcon(widget.leadingIcon!, color: p.ink),
+              const SizedBox(width: AppDimens.space8),
+            ],
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                focusNode: _focus,
+                autofocus: widget.autofocus,
+                textInputAction: action,
+                onEditingComplete: action == TextInputAction.next
+                    ? _next
+                    : null,
+                // Toucher en dehors du champ ferme le clavier.
+                onTapOutside: (_) => _focus.unfocus(),
+                readOnly: readOnly,
+                onTap: widget.onTap,
+                onChanged: widget.onChanged,
+                obscureText: widget.obscure && _hidden,
+                obscuringCharacter: '•',
+                keyboardType: widget.keyboardType,
+                enableSuggestions: !widget.obscure,
+                autocorrect: !widget.obscure,
+                maxLines: widget.multiline ? null : 1,
+                style: style,
+                cursorColor: p.link,
+                inputFormatters: widget.multiline
+                    ? null
+                    : [FilteringTextInputFormatter.singleLineFormatter],
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: widget.placeholder,
+                  hintStyle: t.input.copyWith(color: p.inkSecondary),
+                  semanticCounterText: widget.semanticLabel,
+                ),
               ),
             ),
-          ),
-          if (widget.unit != null) ...[
-            const SizedBox(width: AppDimens.space8),
-            Text(widget.unit!, style: t.subtitle),
-          ],
-          if (widget.obscure && widget.showObscureToggle)
-            Pressable(
-              semanticLabel: _hidden
-                  ? 'Afficher le mot de passe'
-                  : 'Masquer le mot de passe',
-              onTap: () => setState(() => _hidden = !_hidden),
-              builder: (context, _) => Padding(
-                padding: const EdgeInsets.all(AppDimens.space12),
-                child: AppIcon(AppIcons.eye, color: p.ink),
+            if (widget.unit != null) ...[
+              const SizedBox(width: AppDimens.space8),
+              Text(widget.unit!, style: t.subtitle),
+            ],
+            if (widget.obscure && widget.showObscureToggle)
+              Pressable(
+                semanticLabel: _hidden
+                    ? 'Afficher le mot de passe'
+                    : 'Masquer le mot de passe',
+                onTap: () => setState(() => _hidden = !_hidden),
+                builder: (context, _) => Padding(
+                  padding: const EdgeInsets.all(AppDimens.space12),
+                  child: AppIcon(AppIcons.eye, color: p.ink),
+                ),
               ),
-            ),
-          if (widget.trailingIcon != null) ...[
-            const SizedBox(width: AppDimens.space8),
-            AppIcon(widget.trailingIcon!, color: p.inkSecondary),
+            if (widget.trailingIcon != null) ...[
+              const SizedBox(width: AppDimens.space8),
+              AppIcon(widget.trailingIcon!, color: p.inkSecondary),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

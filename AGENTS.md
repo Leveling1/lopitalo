@@ -91,7 +91,7 @@ Architecture **par feature**, Clean Architecture, state management **Bloc**.
   - téléphone : barre du bas sur les onglets principaux, aucune sur un écran secondaire (flèche de retour) ;
   - tablette : barre du bas en portrait, rail à gauche en paysage ; souvent deux panneaux (`SplitPanes`) ;
   - ordinateur : menu latéral toujours visible, barre du haut de bureau, tableaux et panneaux.
-- **Les écrans reproduisent les maquettes validées à l'identique** (toile « Lopitalo — maquettes des écrans », page Version 3). Un écart de mise en page, de texte ou de couleur se valide d'abord.
+- **Les maquettes Version 3 ne sont plus la référence** (toile « Lopitalo — maquettes des écrans »), sauf si le propriétaire du projet les cite pour une demande précise. Un écran suit la demande, [DESIGN.md](DESIGN.md), le thème et les composants existants de l'application.
 - Les choix visuels (couleurs de priorité, typographie Atkinson Hyperlegible) suivent [DESIGN.md](DESIGN.md).
 - **300 lignes maximum** par fichier dans `presentation/`. Pour découper, créer des **classes de widgets** et non des méthodes `_buildXxx()`.
 - Textes affichés en **français**. Identifiants du code (classes, variables, fichiers) en **anglais**. Commentaires en français.

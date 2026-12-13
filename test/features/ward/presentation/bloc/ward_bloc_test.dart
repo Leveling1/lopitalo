@@ -80,6 +80,41 @@ void main() {
     });
   }
 
+  test('le filtre choisi est conservé quand le plan est relu', () async {
+    bloc.add(const WardRequested());
+    final loaded = await next((x) => x.status == LoadStatus.success);
+    final allBeds = loaded.data!.filters.first.$3;
+    expect(loaded.bedFilter, WardBedFilter.all);
+    expect(loaded.visibleRooms, loaded.data!.rooms);
+    expect(allBeds, greaterThan(0));
+
+    bloc.add(const WardBedFilterChanged(WardBedFilter.free));
+    final free = await next((x) => x.bedFilter == WardBedFilter.free);
+    final freeBeds = [for (final r in free.visibleRooms) ...r.beds];
+    expect(freeBeds, isNotEmpty);
+    expect(freeBeds.every((b) => b.state == BedState.free), isTrue);
+    expect(freeBeds.length, free.data!.freeCount);
+
+    await patientsSource(s).admit(fakeAdmission());
+    final reloaded = await next(
+      (x) => x.status == LoadStatus.success && x.data!.patientCount == 1,
+    );
+    expect(reloaded.bedFilter, WardBedFilter.free);
+    final stillFree = [for (final r in reloaded.visibleRooms) ...r.beds];
+    expect(stillFree.length, freeBeds.length - 1);
+    expect(stillFree.every((b) => b.state == BedState.free), isTrue);
+
+    bloc.add(const WardBedFilterChanged(WardBedFilter.priority));
+    final none = await next((x) => x.bedFilter == WardBedFilter.priority);
+    final priorityBeds = [for (final r in none.visibleRooms) ...r.beds];
+    expect(
+      priorityBeds.every(
+        (b) => b.state == BedState.occupied && b.tone == PriorityTone.urgent,
+      ),
+      isTrue,
+    );
+  });
+
   test("une admission ailleurs met le plan à jour", () async {
     bloc.add(const WardRequested());
     await next((x) => x.status == LoadStatus.success);
