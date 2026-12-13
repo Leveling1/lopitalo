@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:go_router/go_router.dart';
-
+import '../../routes/page_location.dart';
 import '../../themes/app_theme.dart';
 import '../buttons/app_fab.dart';
 import '../navigation/app_nav_rail.dart';
@@ -154,7 +153,7 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = background ?? context.palette.background;
     final scope = navigation ? AppNavScope.maybeOf(context) : null;
-    final path = scope == null ? null : GoRouterState.of(context).uri.path;
+    final path = scope == null ? null : context.pageUri.path;
     final bottom =
         footer ?? (path == null ? null : scope!.bottomBar(context, path));
     return Scaffold(

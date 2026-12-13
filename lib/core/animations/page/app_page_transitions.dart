@@ -61,8 +61,10 @@ abstract final class AppPageTransitions {
     Widget child,
     Widget Function(Animation<double> animation, Widget child) transition,
   ) {
-    return CustomTransitionPage<void>(
+    return AppTransitionPage(
       key: state.pageKey,
+      uri: state.uri,
+      extra: state.extra,
       child: child,
       transitionDuration: AppMotion.page,
       reverseTransitionDuration: AppMotion.page,
@@ -70,6 +72,26 @@ abstract final class AppPageTransitions {
           AppMotion.reduced(context) ? child : transition(animation, child),
     );
   }
+}
+
+/// Page de Lopitalo : garde son adresse et ses données, lues par
+/// `context.pageUri` et `context.pageExtra` (`core/routes/page_location.dart`).
+class AppTransitionPage extends CustomTransitionPage<void> {
+  const AppTransitionPage({
+    required super.key,
+    required this.uri,
+    required this.extra,
+    required super.child,
+    required super.transitionsBuilder,
+    super.transitionDuration,
+    super.reverseTransitionDuration,
+  });
+
+  /// Adresse de la page (chemin et paramètres).
+  final Uri uri;
+
+  /// Données passées à la navigation (`extra` de go_router).
+  final Object? extra;
 }
 
 /// Opacité d'une page qui entre ; une page qui sort reste opaque (elle est

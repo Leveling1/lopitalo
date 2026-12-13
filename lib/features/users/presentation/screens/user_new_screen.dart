@@ -16,6 +16,7 @@ import 'package:lopitalo/features/users/presentation/screens/user_edit_screen.da
 import 'package:lopitalo/features/users/presentation/widgets/staff_assignment_fields.dart';
 import 'package:lopitalo/features/users/presentation/widgets/users_action_listener.dart';
 import 'package:lopitalo/features/users/presentation/widgets/users_builder.dart';
+import 'package:lopitalo/core/routes/page_location.dart';
 
 /// Créer un compte : rôles et services de l'établissement.
 class UserNewScreen extends StatefulWidget {
@@ -49,7 +50,7 @@ class _UserNewScreenState extends State<UserNewScreen> {
   @override
   Widget build(BuildContext context) {
     // Même route, ouverte depuis la fiche : modification du compte affiché.
-    if (GoRouterState.of(context).extra == UserEditScreen.routeExtra) {
+    if (context.pageExtra == UserEditScreen.routeExtra) {
       return const UserEditScreen();
     }
     return UsersActionListener(

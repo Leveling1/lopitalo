@@ -15,6 +15,7 @@ import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/ward/presentation/widgets/bed_card.dart';
 import 'package:lopitalo/features/ward/presentation/widgets/ward_builder.dart';
+import 'package:lopitalo/core/routes/page_location.dart';
 
 /// Changer de lit : seuls les lits libres sont proposés ; le bouton reprend
 /// le lit choisi.
@@ -36,8 +37,7 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final forAdmission =
-        GoRouterState.of(context).uri.queryParameters['mode'] == 'admission';
+    final forAdmission = context.pageUri.queryParameters['mode'] == 'admission';
     return BlocListener<WardBloc, WardState>(
       listenWhen: (a, b) => a.actionStatus != b.actionStatus,
       listener: (context, state) {

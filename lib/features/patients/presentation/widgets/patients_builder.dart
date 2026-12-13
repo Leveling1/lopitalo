@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/widgets/feedback/data_builder.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
+import 'package:lopitalo/core/routes/page_location.dart';
 
 /// Construit un écran des patients dès que ses données sont lues.
 class PatientsBuilder extends StatefulWidget {
@@ -28,7 +29,7 @@ class _PatientsBuilderState extends State<PatientsBuilder> {
       _location = null;
       return;
     }
-    final uri = GoRouterState.of(context).uri;
+    final uri = context.pageUri;
     if ((uri.path == AppRoutes.patients || uri.path == AppRoutes.archives) &&
         _location != uri.toString()) {
       _location = uri.toString();

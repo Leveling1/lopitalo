@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/widgets/feedback/data_builder.dart';
 import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
 import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
+import 'package:lopitalo/core/routes/page_location.dart';
 
 /// Construit un écran du plan des lits dès que ses données sont lues.
 class WardBuilder extends StatefulWidget {
@@ -24,7 +25,7 @@ class _WardBuilderState extends State<WardBuilder> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (GoRouter.maybeOf(context) == null) return;
-    final uri = GoRouterState.of(context).uri;
+    final uri = context.pageUri;
     final unit = uri.queryParameters['unit'];
     if (uri.path == AppRoutes.services) {
       context.read<WardBloc>().add(

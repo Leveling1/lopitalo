@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/widgets/feedback/data_builder.dart';
 import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
+import 'package:lopitalo/core/routes/page_location.dart';
 
 /// Construit un écran des alertes dès que ses données sont lues.
 class AlertsBuilder extends StatefulWidget {
@@ -26,7 +27,7 @@ class _AlertsBuilderState extends State<AlertsBuilder> {
       _location = null;
       return;
     }
-    final uri = GoRouterState.of(context).uri;
+    final uri = context.pageUri;
     if (uri.path == AppRoutes.alerts && _location != uri.toString()) {
       _location = uri.toString();
       context.read<AlertsBloc>().add(

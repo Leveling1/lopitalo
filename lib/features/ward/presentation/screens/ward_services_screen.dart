@@ -14,6 +14,7 @@ import 'package:lopitalo/core/widgets/layout/centered_content.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
 import 'package:lopitalo/features/ward/presentation/widgets/ward_builder.dart';
+import 'package:lopitalo/core/routes/page_location.dart';
 
 /// Services accessibles : ouvrir leur plan pour agir sur les lits.
 class WardServicesScreen extends StatelessWidget {
@@ -41,8 +42,7 @@ class WardServicesScreen extends StatelessWidget {
       builder: (context, data) => AppPage(
         navigation: true,
         topBar: MainTopBar(
-          title:
-              GoRouterState.of(context).uri.queryParameters['filter'] == 'free'
+          title: context.pageUri.queryParameters['filter'] == 'free'
               ? 'Services avec lits libres'
               : 'Services',
           serviceSelector: false,
