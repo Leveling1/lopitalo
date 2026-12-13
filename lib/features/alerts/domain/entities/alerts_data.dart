@@ -12,6 +12,7 @@ class AlertItem extends Equatable {
     required this.title,
     required this.subtitle,
     required this.time,
+    required this.triggeredAt,
     required this.patient,
     required this.bed,
     required this.duration,
@@ -30,6 +31,9 @@ class AlertItem extends Equatable {
   /// Qui et depuis quand (liste).
   final String subtitle;
   final String time;
+
+  /// Instant complet du déclenchement, utilisé pour le tri.
+  final DateTime triggeredAt;
   final String patient;
   final String bed;
 
@@ -51,7 +55,15 @@ class AlertItem extends Equatable {
       duration == '—' ? patient : '$patient · depuis $duration';
 
   @override
-  List<Object?> get props => [id, kind, title, subtitle, time, duration];
+  List<Object?> get props => [
+    id,
+    kind,
+    title,
+    subtitle,
+    time,
+    triggeredAt,
+    duration,
+  ];
 }
 
 /// Réglage d'une alerte ; [locked] : ne peut pas être coupée.

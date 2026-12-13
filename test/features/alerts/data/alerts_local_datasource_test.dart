@@ -91,6 +91,29 @@ void main() {
     expect(reminder.notified, 'Moi');
   });
 
+  test('rappels autour de minuit : le plus ancien reste en premier', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    final before = DateTime(2026, 12, 12, 23, 50);
+    final after = DateTime(2026, 12, 13, 0, 10);
+    for (final at in [after, before]) {
+      await alerts.createReminder(
+        text: at == before ? 'Avant minuit' : 'Après minuit',
+        dueAt: at,
+        repeatMin: null,
+        recipient: ReminderRecipient.me,
+      );
+    }
+    now = DateTime(2026, 12, 13, 0, 30);
+    final reminders = (await alerts.readData()).alerts
+        .where((a) => a.kind == AlertKind.reminder)
+        .toList();
+    expect(reminders.map((a) => a.triggeredAt), [
+      before.toUtc(),
+      after.toUtc(),
+    ]);
+    expect(reminders.first.subtitle, startsWith('Avant minuit'));
+  });
+
   test('règle coupée : plus d’alerte de ce type', () async {
     await patientsSource(s).admit(fakeAdmission(level: 2));
     now = now.add(const Duration(hours: 6));

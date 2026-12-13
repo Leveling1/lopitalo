@@ -86,7 +86,7 @@ class AlertsLocalDataSource {
             if (!hidden.contains(a.id)) (a, s),
         ]..sort((x, y) {
           if (x.$1.urgent != y.$1.urgent) return x.$1.urgent ? -1 : 1;
-          return x.$1.time.compareTo(y.$1.time);
+          return x.$1.triggeredAt.compareTo(y.$1.triggeredAt);
         });
     final handled = await _handledToday(now);
     final chosen =
@@ -195,6 +195,7 @@ class AlertsLocalDataSource {
           title: r.title,
           subtitle: r.body,
           time: ClinicalFormat.time(r.readAt!),
+          triggeredAt: r.readAt!,
           patient: '',
           bed: '',
           duration: '—',
@@ -225,6 +226,7 @@ class AlertsLocalDataSource {
           title: '${s.priority?.name ?? 'Patient'} non vu',
           subtitle: '${s.bedLabel} · ${s.name} · depuis $duration',
           time: ClinicalFormat.time(since.add(Duration(minutes: delay))),
+          triggeredAt: since.add(Duration(minutes: delay)),
           patient: s.name,
           bed: s.bedLabel,
           duration: duration,
@@ -257,6 +259,7 @@ class AlertsLocalDataSource {
               '${s.bedLabel} · ${s.name} · prévue le '
               '${ClinicalFormat.dayMonth(planned)}',
           time: ClinicalFormat.time(planned),
+          triggeredAt: planned,
           patient: s.name,
           bed: s.bedLabel,
           duration: ClinicalFormat.duration(now.difference(planned)),
@@ -314,6 +317,7 @@ class AlertsLocalDataSource {
           title: 'Examen urgent non reçu',
           subtitle: [exam, bed, name].where((x) => x.isNotEmpty).join(' · '),
           time: ClinicalFormat.time(r.requestedAt),
+          triggeredAt: r.requestedAt,
           patient: name,
           bed: bed,
           duration: ClinicalFormat.duration(now.difference(r.requestedAt)),
@@ -379,6 +383,7 @@ class AlertsLocalDataSource {
               '$exam · ${s.bedLabel} · '
               '${n == 0 ? 'valeurs normales' : '$n valeur${n > 1 ? 's' : ''} hors norme'}',
           time: ClinicalFormat.time(r.enteredAt),
+          triggeredAt: r.enteredAt,
           patient: s.name,
           bed: s.bedLabel,
           duration: '—',
@@ -423,6 +428,7 @@ class AlertsLocalDataSource {
             title: 'Rappel',
             subtitle: '${r.title} · ${byPatient[r.patientId]!.bedLabel}',
             time: ClinicalFormat.time(r.dueAt),
+            triggeredAt: r.dueAt,
             patient: byPatient[r.patientId]!.name,
             bed: byPatient[r.patientId]!.bedLabel,
             duration: ClinicalFormat.duration(now.difference(r.dueAt)),
