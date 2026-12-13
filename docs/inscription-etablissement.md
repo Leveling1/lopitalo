@@ -20,11 +20,13 @@ Dans un autre environnement, fournir ces deux valeurs avec `--dart-define` ou `-
 
 ## Création et confirmation
 
-L’assistant principal crée l’établissement, son organisation et son propriétaire dans la base locale chiffrée. Il ouvre une session locale réelle et fonctionne sans réseau ni configuration Supabase. Le mot de passe est validé par la politique locale et seul son dérivé est stocké dans la base. Le brouillon sauvegardé ne crée jamais de session.
+Le parcours principal appelle `SubmitRegistration` puis `RegistrationStoreImpl.submit`, qui sauvegarde le brouillon et soumet le compte au datasource distant. Internet et la configuration Supabase sont nécessaires à cette étape. Si le serveur demande une confirmation d’e-mail, `VerifyRegistration` doit réussir avant de terminer. Une erreur réseau conserve le brouillon et ne crée pas de session.
+
+Après succès distant, `_completeRegistration` appelle `RegisterEstablishment` pour installer l’établissement, l’organisation, le propriétaire et la session dans la base locale chiffrée. Cette primitive locale, prise séparément, fonctionne sans réseau ni vérification d’e-mail ; le parcours injecté ne l’utilise toutefois qu’après la soumission distante. Le mot de passe est validé localement et son dérivé Argon2id est stocké. Le brouillon sauvegardé ne crée jamais de session.
 
 Les formulaires conservent les portées des rôles, leurs permissions détaillées et la distinction entre unités de soins et plateaux techniques. Le rôle du propriétaire conserve la gestion du personnel.
 
-L’adaptateur distant et ses migrations restent disponibles pour le futur raccordement au serveur ; ils ne remplacent pas la création locale dans l’injection de dépendances. La vérification d’e-mail distante est différée, conformément au fonctionnement hors ligne de `main`.
+La décision historique de différer la vérification d’e-mail hors ligne décrit donc le service local, pas l’assistant actuellement raccordé au distant. Cette distinction doit être conservée tant que le parcours n’est pas modifié. La récupération d’un propriétaire existant sur un appareil vierge utilise aussi le serveur et exige un e-mail confirmé.
 
 ## Vérifications
 

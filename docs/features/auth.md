@@ -23,6 +23,14 @@
 
 **Données** : `Session` (utilisateur connecté, rôle, services, téléphone), identifiants stockés en local de façon sécurisée (jamais le mot de passe en clair).
 
-**Use cases** : `ActivateAccount`, `Login`, `UnlockWithDeviceLock`, `Logout`, `GetCurrentSession`.
+**Use cases présents** : `GetAccessContext`, `GetStartPoint`, `GetCurrentSession`, `CheckInviteCode`, `ActivateAccount`, `SignIn`, `UnlockSession`.
 
 **Dépend de** : `users` (les comptes), `sync` (récupérer le compte sur un nouveau téléphone).
+
+## Activation et création locale
+
+`CheckInviteCode` retrouve localement le compte avec le code seul : six caractères, empreinte SHA-256 salée dans `accounts`, expiration par défaut à sept jours, usage unique. Après `ActivateAccount`, le code est effacé et le mot de passe est stocké sous forme Argon2id. L'identifiant sert aux connexions suivantes. Sur un appareil vierge, le parcours d'invitation utilise le serveur ; après enrôlement local, il fonctionne sans réseau. Voir [activation-personnel.md](../activation-personnel.md).
+
+Le service `RegisterEstablishment` permet aussi de créer directement un établissement et son propriétaire en local, sans vérification d'e-mail. Ce saut concerne cette primitive hors ligne : le parcours de l'assistant injecté appelle actuellement `SubmitRegistration` avant elle et ne saute pas la confirmation distante éventuelle. Le document de suivi antérieur confondait ces deux chemins.
+
+Le pavé PIN des maquettes a été remplacé par `local_auth` ; `pin_pad.dart` est conservé sans être utilisé. La fermeture de session efface les sélections de `ClinicalContext`.

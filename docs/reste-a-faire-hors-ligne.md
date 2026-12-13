@@ -10,14 +10,14 @@ Ce qui demande Supabase (synchronisation avec le serveur, création du compte du
 
 ## 1. Où en est le travail
 
-Branche : `feature/offline-backend`, partie de `main`. Rien n'est poussé ni fusionné.
+État relu dans le dépôt le **13 décembre 2026**. Les indications de branche et de dernier commit du suivi initial ne servent plus de référence ; consulter Git pour l’état courant.
 
 ### Fait et committé
 
 | Partie | Ce qui marche sans connexion |
 |---|---|
-| Fondations (`lib/core/database`, `lib/core/sync`) | Base SQLite chiffrée (drift + sqlite3, SQLite3MultipleCiphers, chacha20), les 48 tables, clé gardée dans la puce du téléphone. Chaque modification est écrite par `LocalWriter` dans le journal `ops` : horloge HLC, signature Ed25519 de l'appareil, `field_versions`, `establishment_id` ajouté à chaque ligne. |
-| Établissement (`features/establishment`) | Création de l'établissement et du propriétaire sur le premier appareil, à partir d'un modèle (`general_hospital_template.dart`) : services, rôles, priorités, constantes, examens, règles d'alerte, réglages. |
+| Fondations (`lib/core/database`, `lib/core/sync`) | Base SQLite chiffrée (drift + sqlite3, SQLite3MultipleCiphers, chacha20), les 49 tables (42 hors tables locales, 7 locales), clé gardée dans la puce du téléphone. Chaque modification est écrite par `LocalWriter` dans le journal `ops` : horloge HLC, signature Ed25519 de l'appareil, `field_versions`, `establishment_id` ajouté à chaque ligne. |
+| Établissement (`features/establishment`) | Primitive de création locale de l’établissement et du propriétaire, à partir d'un modèle (`general_hospital_template.dart`) : services, rôles, priorités, constantes, examens, règles d'alerte, réglages. |
 | Connexion (`features/auth`) | Connexion par identifiant et mot de passe (Argon2id), activation d'un compte par code (SHA-256 salé, usage unique, valable 7 jours), déverrouillage par le verrou du téléphone (`local_auth`), verrouillage automatique. |
 | Personnel (`features/users`) | Création des comptes, codes d'activation, suspension. |
 | Réglages natifs | Android : `FLAG_SECURE`, sauvegardes coupées (`data_extraction_rules.xml`), `FlutterFragmentActivity`. iOS : `ScreenShield` dans `AppDelegate.swift`, phrase Face ID. |
@@ -29,52 +29,25 @@ Branche : `feature/offline-backend`, partie de `main`. Rien n'est poussé ni fus
 | Alertes (`features/alerts`) | Alertes calculées (non vu, sortie dépassée, examen urgent, résultat, rappel), « vu », « reçu », « rappeler dans 10 min », nouveau rappel, règles activables. |
 | Accueil (`features/home`) | Vues soignant, laboratoire et direction, lues dans la base. |
 
-Les fichiers de données fictives (`*_fixtures.dart`) de toutes ces features ont été supprimés.
+Les features cliniques lisent SQLite. Les fichiers encore nommés `onboarding_fixtures.dart` et `establishment_fixtures.dart` ne contiennent que le contenu de présentation et un brouillon initial vide.
 
-### À vérifier en premier
+### Vérifications de cette mise à jour documentaire
 
-Le dernier commit (`b894991`) contient l'accueil. Ses tests passaient (`flutter test test/features/home`), mais **la suite complète n'a pas été relancée depuis**. Avant toute nouvelle modification, lancer :
-
-```bash
-dart format .
-flutter analyze
-flutter test
-```
+Le 13 décembre 2026 : format vérifié sans écriture (`dart format --output=none .`, 612 fichiers, aucun changement), analyse statique (155 diagnostics de niveau info, aucune erreur ni warning), suite Flutter complète (388 tests réussis). Aucun fichier Dart n'est modifié par cette mise à jour.
 
 ---
 
 ## 2. Ce qui reste à faire
 
-### 2.1 Données cliniques : trois features encore sur des données fictives
+### 2.1 Audit, réglages et état de synchronisation : raccordés
 
-Les fichiers de données fictives existent encore pour ces features : `audit_fixtures.dart`, `settings_fixtures.dart`, `sync_fixtures.dart`. `onboarding_fixtures.dart` peut rester : ce sont les textes fixes des écrans de présentation.
+Les anciens chantiers sur données de démonstration sont terminés :
 
-**a. Audit (`features/audit`)**
+- **Audit** : lectures de `ops` et `record_access_logs`, filtres par compte, patient, séjour et période, permissions `audit.read` / `audit.access.read`. Les consultations sont séparées des modifications. Voir [features/audit.md](features/audit.md).
+- **Réglages** : salles et lits, priorités, rôles, heures de garde et consultation des clés de sécurité sont reliés à SQLite ; la taille du texte reste locale. L'entrée affiche « Verrou du téléphone ». Voir [features/settings.md](features/settings.md).
+- **Synchronisation** : état du journal, appareils, échanges et revue des versions sont lus dans SQLite. Le choix d'une version crée une opération signée ; l'acquittement de revue reste local. Voir [features/sync.md](features/sync.md).
 
-Écrans : `audit_screen.dart`, `audit_record_screen.dart`. Entités : `AuditEvent`, `AuditData`.
-
-- Historique des modifications : lu dans la table `ops`. Pour chaque ligne, retrouver l'auteur (`account_id`), l'appareil, la table, l'action et les champs changés (`changes_json`), puis les traduire en phrases lisibles (« Admission de … », « Constantes saisies »…).
-- Consultations du dossier : lues dans `record_access_logs`. Il faut la permission `audit.access.read`.
-- Recherche par personne : « quels dossiers ce compte a-t-il ouverts ? ».
-- Permissions : `audit.read` pour l'historique, `audit.access.read` pour les consultations. Voir [features/audit.md](features/audit.md) et [securite.md](securite.md) §11.
-
-**b. Réglages (`features/settings`)**
-
-Écrans : réglages, priorités, rôle, taille du texte. Entités : `SettingTopic`, `SettingEntry`, `SettingGroup`, `AlarmLevel`, `SettingsData`.
-
-- **Priorités** : lire et modifier `priority_levels` (nom, couleur, délai « non vu »). Permission `settings.manage`.
-- **Rôle** : lire et modifier `roles` et `role_permissions`. Permission `users.manage`.
-- **Taille du texte** : c'est un réglage de l'appareil. Il ne doit pas être synchronisé : le garder dans une table locale ou dans `local_session`.
-- **Heures de garde** : les réglages `care.day_shift_start_hour` (6 h) et `care.night_shift_start_hour` (18 h) existent dans `establishment_settings`. Il faut un écran pour les changer.
-- **Réglages de sécurité** (`security.*` dans `establishment_settings`) : à montrer au MD.
-- L'entrée **« Code PIN »** est encore affichée dans les réglages. Elle ne sert plus, puisque le verrou de l'application est celui du téléphone. Il faut la remplacer par « Verrou du téléphone », ou la retirer **après accord**.
-
-**c. Synchronisation (`features/sync`)**
-
-Écrans : `sync_screen`, `sync_share_screen`, `sync_scan_screen`, `sync_exchange_screen`, `sync_conflict_screen`. Cette feature dépend de la partie 2.2.
-
-- État local : opérations du journal pas encore envoyées, date du dernier échange par appareil (`sync_state`, `sync_peers`), appareils connus (`devices`).
-- Conflits : deux versions d'un même champ, d'après `field_versions`. L'écran de conflit montre les deux versions ; le choix fait est écrit comme une nouvelle modification.
+Restent notamment les essais sur appareils réels, le raccordement du journal au serveur et les alarmes système. L'inscription principale appelle actuellement le serveur avant la création locale : le saut de vérification d'e-mail appartient à la primitive locale, pas au formulaire injecté. Voir [inscription-etablissement.md](inscription-etablissement.md).
 
 ### 2.2 Partage entre téléphones (étape 4 demandée par le propriétaire du projet)
 
@@ -105,22 +78,16 @@ Ce qu'il faut construire :
 
 Références : [analyse-technique.md](analyse-technique.md) (synchronisation), [securite.md](securite.md) §9 (données en transit), [features/sync.md](features/sync.md).
 
-### 2.3 Mettre à jour la documentation
+### 2.3 Mettre à jour la documentation — fait le 13 décembre 2026
 
-Ces décisions ont été prises pendant le code. Elles ne sont pas encore écrites dans `docs/` :
+Les décisions du code sont maintenant décrites dans :
 
-- **Chiffrement** : `securite.md` parle d'AES-256 ; le code utilise **chacha20** (SQLite3MultipleCiphers, `sqlite3` version 3). `sqlcipher_flutter_libs` a été abandonné.
-- **Codes d'activation** : SHA-256 salé, à usage unique. Le code seul suffit avec l'identifiant.
-- **Vérification de l'e-mail du propriétaire** : sautée hors ligne. Elle se fera avec le serveur.
-- **Code PIN** : l'écran du code PIN est remplacé par le verrou du téléphone.
-- **Table `field_versions`** : elle sert à fusionner champ par champ. À décrire dans `modele-de-donnees.md`.
-- **Consultation d'un dossier** : elle est écrite comme une opération signée du journal (`LocalWriter.logAccess`).
-- **`ClinicalContext`** et son flux de changements (`lib/core/clinical/clinical_context.dart`), décrits en partie 3 ci-dessous.
-- **Alertes** : elles ne sont pas enregistrées, elles se calculent. Ce qui a été traité ou repoussé est gardé seulement sur le téléphone, dans la table locale `notifications` (types `alert_handled` et `alert_snoozed`).
-- **Tâches répétées** : une tâche répétée, une fois cochée, crée la suivante (`lib/core/database/services/care_task_store.dart`).
-- **Heures de garde** : réglages `care.day_shift_start_hour` et `care.night_shift_start_hour`.
-- **Ordre des constantes par défaut** (modèle d'établissement) : température, pouls, tension, SpO2, fréquence respiratoire, glycémie, douleur, poids.
-- **Fiches `docs/features/*.md`** : à relire. Plusieurs décrivent encore des données fictives.
+- [securite.md](securite.md) : chacha20 (SQLite3MultipleCiphers, `sqlite3` v3), codes locaux SHA-256 salés à usage unique, création locale sans vérification d'e-mail et distinction avec l'assistant distant, verrou du téléphone, `LocalWriter.logAccess` et journal signé ;
+- [modele-de-donnees.md](modele-de-donnees.md) : `field_versions`, `notifications` (`alert_handled`, `alert_snoozed`, préférences d'appareil), gardes et ordre initial des constantes ;
+- [analyse-technique.md](analyse-technique.md) : `ClinicalContext`, flux de changements, alertes calculées et création des tâches répétées par `CareTaskStore` ;
+- [features/](features/README.md) : fiches relues, use cases actuels, stockage local et limites explicites ; plus de dépendance annoncée aux anciennes données cliniques de démonstration.
+
+La section 4 conserve les écarts visuels à faire valider : les documenter ne vaut pas approbation des maquettes.
 
 ### 2.4 Points techniques en suspens
 
@@ -129,12 +96,12 @@ Ces décisions ont été prises pendant le code. Elles ne sont pas encore écrit
 - **Android** : `cryptography_flutter` applique le plugin Kotlin Gradle d'une façon qu'une future version de Flutter refusera (avertissement au build). À suivre.
 - **Android** : la dépendance `androidx.appcompat:appcompat:1.7.0` a été ajoutée dans `android/app/build.gradle.kts` pour `FlutterFragmentActivity`.
 - [x] **Sons et vibrations des alertes** : les interrupteurs conservent maintenant des préférences locales à l’appareil, indépendantes du compte et jamais synchronisées. Voir [alerts.md](features/alerts.md). Les alarmes système restent à implémenter.
-- **Alarmes du système** : la table `scheduled_notifications` existe, mais aucune alarme Android ou iOS n'est programmée. Les alertes ne se voient que dans l'application. Il faudra un package de notifications locales (**à demander**).
+- **Alarmes du système** : la table `scheduled_notifications` existe, mais aucune alarme Android ou iOS n'est programmée. Les alertes ne se voient que dans l'application. L’ajout de `flutter_local_notifications` et `timezone` est en cours dans les dépendances de travail ; leur présence ne signifie pas que la programmation des alarmes est raccordée.
 - [x] **Ordre des alertes** : tri par timestamp complet de déclenchement, après la priorité ; test couvrant le passage de minuit.
 - [x] **Recherche dans le catalogue des examens** : filtre dans le bloc avec un debounce de 300 ms, choix conservés par identifiant et recherche réinitialisée à chaque ouverture.
 - [x] **Nouveau rappel** : heure libre reliée au bloc (prochaine occurrence de l’heure) et patient choisi parmi les hospitalisés du service, sans modifier le dossier ouvert.
 - [x] **Accueil du laboratoire** : après accord, la demande choisie passe par `ClinicalContext` et ouvre directement sa saisie. Une sélection périmée n’ouvre jamais un autre examen. Voir [contexte-clinique.md](contexte-clinique.md).
-- **Fichier inutilisé** : `pin_pad.dart` ne sert plus. Le supprimer demande l'**accord** du propriétaire du projet.
+- **Fichier inutilisé** : `pin_pad.dart` ne sert plus et reste conservé à la demande du propriétaire.
 - [x] **Navigation** : Accueil, Services, Personnel, Patients dans la barre du bas ; alertes dans la barre du haut. Un service ouvre son plan des lits et les actions existantes. Voir [navigation.md](navigation.md).
 
 ---
@@ -157,14 +124,14 @@ Ces décisions ont été prises pendant le code. Elles ne sont pas encore écrit
    - l'heure passe par `DateTime Function() now`, pour les tests.
 5. **Repository (`data/repositories`)** : `_guard` transforme l'exception métier en `ValidationFailure`, et toute autre exception en `StorageFailure`.
 6. **Bloc** :
-   - il s'abonne à `WatchClinicalChanges` (`session`, `unit`, `patient`, `data`) et se recharge à chaque changement (`reset: true` sur `session`) ;
+   - il s'abonne à `WatchClinicalChanges` (`session`, `unit`, `patient`, `examRequest`, `data`) et se recharge à chaque changement (`reset: true` sur `session`) ;
    - les actions passent par `_act`, qui gère `actionStatus` et `actionFailure` ;
    - un écran écoute `actionStatus` pour fermer la page ou afficher le message d'erreur.
 7. **Injection** : enregistrer tout dans `lib/core/di/service_locator.dart`, avec `watch: sl()` pour le bloc.
 
 ### Services partagés (`lib/core`)
 
-- `ClinicalContext` : service affiché (`unitId`), dossier ouvert (`patientId`, `admissionId`), lit proposé (`bedId`), et le flux `changes`. Une feature qui ouvre un patient appelle `openPatient(...)` ; les autres blocs suivent d'eux-mêmes.
+- `ClinicalContext` : service affiché (`unitId`), dossier ouvert (`patientId`, `admissionId`), lit proposé (`bedId`), demande de laboratoire choisie (`examRequestId`), et le flux `changes`. Une feature qui ouvre un patient appelle `openPatient(...)` ; les autres blocs suivent d'eux-mêmes.
 - `ClinicalReader` :
   - services du compte, service actif, séjours ouverts d'un service (`OpenStay` : patient, lit, priorité, dernière visite) ;
   - dernier relevé, normes d'un paramètre, noms des comptes.
@@ -191,14 +158,14 @@ Ces décisions ont été prises pendant le code. Elles ne sont pas encore écrit
 
 Ces changements ont été faits pour que les écrans marchent. Ils ne sont pas encore validés par le propriétaire du projet :
 
-- Le pavé du code PIN est remplacé par la fenêtre de déverrouillage du téléphone. L'entrée « Code PIN » des réglages est encore là.
+- Le pavé du code PIN est remplacé par la fenêtre de déverrouillage du téléphone. Les réglages affichent maintenant « Verrou du téléphone » ; `pin_pad.dart` reste conservé.
 - Nouveaux écrans vides (« Aucune salle dans ce service », « Aucune demande en attente », « Ouvrez d'abord la fiche d'un patient »…).
 - Admission : la puce « Date » est retirée, et le champ du médecin n'est plus modifiable.
 - Lecture des constantes : les mots sont toujours au féminin (« Normale », y compris pour le pouls).
 - Plan des lits : les puces de filtre ne filtrent pas encore.
 - Services : l'icône de modification est devenue « Retirer ».
 - Salles : affichage en puces sur téléphone.
-- Invitation : « Renvoyer l'invitation » est retiré. Le bouton SMS de l'écran d'activation est désactivé (il faut le serveur).
+- Invitation : « Renvoyer l'invitation » est retiré. Le bouton SMS de l’écran d’activation reste désactivé. La publication et le QR d’invitation sont implémentés, distincts de l’enrôlement local.
 - Laboratoire : un bouton **« Marquer reçu »** est ajouté à côté de « Valider le résultat », tant que l'échantillon n'est pas arrivé.
 - Alertes : toucher une alerte « non vu » ouvre la fiche du patient. Avant, cela montrait l'alarme en haut de l'écran (`HeadsUpAlarm`), qui n'est plus utilisée.
 - Transmissions et rappels : les textes ne sont plus pré-remplis (« Contrôler la température » devient un exemple grisé).

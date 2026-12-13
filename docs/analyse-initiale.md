@@ -1,5 +1,8 @@
 # Lopitalo — Analyse initiale
 
+> **Document historique** : analyse du POC et des besoins initiaux, pas un état du code Flutter actuel. Pour l’implémentation au 13 décembre 2026, lire [analyse-technique.md](analyse-technique.md), les [fiches](features/README.md) et le [suivi hors ligne](reste-a-faire-hors-ligne.md).
+
+
 > **Mise à jour 9 déc.** : les sections 2 (délai), 5 (architecture), 6 (découpage) et 7 (questions) sont **remplacées** par [analyse-technique.md](analyse-technique.md). Décisions : Supabase pour le prototype puis backend à nous, Flutter + Bloc, partage hors ligne entre téléphones.
 
 *Date : 9 décembre 2026. Sources : 9 messages vocaux (transcrits automatiquement, les noms propres peuvent être approximatifs), la capture des 6 besoins, le POC en ligne « Chirurgie · Carnet de stage ».*

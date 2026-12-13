@@ -6,17 +6,17 @@
 
 **Ce qu'elle fait**
 - **Créer un compte** : nom, prénom, rôle, service(s). L'application donne un **code d'activation** (valable 7 jours, à usage unique) : la personne choisit ensuite son propre mot de passe. Voir [securite.md](../securite.md) §4.2.
-- **Modifier** le rôle ou les services, **désactiver** un compte (on ne le supprime jamais, pour garder l'historique), **réinitialiser** un mot de passe.
+- **Suspendre ou réactiver** un compte, générer un nouveau code pour l’activation ou la réinitialisation. La modification du rôle et des services d’un compte existant n’a pas encore de use case dédié dans cette feature.
 - **Liste du personnel**, filtrable par service et par rôle.
 - **Rôles et droits** : chaque rôle a une liste de permissions et un périmètre (son service seulement, ou tous les services).
 
 **Écrans** : liste du personnel, fiche d'un membre du personnel (création et modification).
 
-**Données** : `User` (id, nom, prénom, rôle, services, actif), `Role` (nom, permissions, périmètre).
+**Données** : `StaffData`, `StaffMember`, `NewStaff` et `IssuedCode` ; comptes, rôles et rattachements lus dans SQLite.
 
-**Use cases** : `CreateUser`, `UpdateUser`, `DeactivateUser`, `ResetPassword`, `GetUsers`, `GetRoles`, `HasPermission`.
+**Use cases présents** : `GetStaffData`, `CreateStaffAccount`, `IssueActivationCode`, `PublishStaffInvitation`, `SetAccountSuspended`, `FilterStaff`.
 
-**Qui peut s'en servir** : **MD** et **MCS** uniquement.
+**Qui peut s’en servir** : comptes ayant `users.manage`, selon leur périmètre ; les intitulés MD/MCS du tableau sont une proposition historique.
 
 **Droits de l'hôpital pilote**
 | Action | MD | MCS | Superviseur | Médecin | Médecin interne | Infirmier | Laborantin |
@@ -29,3 +29,5 @@
 | Saisir un résultat d'examen | | | | | | | ✅ |
 
 > À valider avec le client.
+
+Le personnel, les rôles et services viennent de SQLite. Le code de six caractères n’est montré en clair qu’à sa génération ; seule son empreinte SHA-256 salée est stockée localement. L’écran propose la publication d’une invitation distante et affiche ses erreurs ; le nouveau téléphone sans base nécessite Internet pour ce parcours. L’enrôlement Wi-Fi conserve un protocole distinct et hors ligne. Le bouton SMS reste désactivé et « Renvoyer l’invitation » n’est pas proposé ; un nouveau code ou une republication passe par les actions du bloc. Voir [activation-personnel.md](../activation-personnel.md).

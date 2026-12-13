@@ -17,7 +17,7 @@ Les rôles système sont protégés. Un changement de permissions ne peut pas re
 
 La migration SQLite v1 → v2 ajoute `local_session.text_size`, initialisé à 0. Ce champ ne passe jamais par `LocalWriter` et ne produit aucune opération synchronisée. Les choix Normale, Grande et Très grande appliquent respectivement un facteur 1, 1,15 et 1,3 au réglage système, en conservant sa mise à l'échelle non linéaire. Aucun changement du schéma serveur n'est nécessaire.
 
-L'entrée « Verrou du téléphone » explique l'utilisation du verrou système, sans créer de PIN propre à l'application. `settings_fixtures.dart` a été supprimé avec accord ; `pin_pad.dart` est conservé à la demande de l'utilisateur.
+L'entrée « Verrou du téléphone » explique l'utilisation du verrou système, sans créer de PIN propre à l'application. `pin_pad.dart` est conservé sans être utilisé ; les réglages sont lus dans SQLite.
 
 Les tests de `test/features/settings/` utilisent une vraie base SQLite chiffrée et des données fictives : migration, isolation des établissements, suppression logique, opérations signées, permissions, validation, sauvegarde et rechargement du bloc.
 

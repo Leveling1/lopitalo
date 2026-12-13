@@ -1,8 +1,8 @@
 # Lopitalo — Modèle de données
 
-*12 décembre 2026. Ce document décrit toutes les tables de l'application : la base locale (SQLite sur chaque téléphone et chaque navigateur) et la base du serveur (Supabase aujourd'hui, notre backend demain). Il complète [analyse-technique.md](analyse-technique.md) et [architecture-modulaire.md](architecture-modulaire.md).*
+*Mis à jour le 13 décembre 2026. Ce document décrit toutes les tables de l'application : la base locale (SQLite sur chaque téléphone et chaque navigateur) et la base du serveur (Supabase aujourd'hui, notre backend demain). Il complète [analyse-technique.md](analyse-technique.md) et [architecture-modulaire.md](architecture-modulaire.md).*
 
-> **Statut** : les 42 tables serveur sont créées dans Supabase (migration initiale du 12 décembre 2026). Le stockage local et le protocole de synchronisation restent à implémenter. Les conventions SQL et les points à préciser sont détaillés dans [supabase/README.md](../supabase/README.md).
+> **Statut** : SQLite chiffré et partage local sont implémentés. `AppDatabase` utilise le schéma v2 et déclare 49 tables : 42 hors tables locales et 7 réservées à l’appareil. La synchronisation clinique serveur reste à raccorder. Les migrations serveur et leurs conventions sont décrites dans [supabase/README.md](../supabase/README.md), le protocole local dans [partage-local.md](partage-local.md).
 
 ---
 
@@ -12,12 +12,12 @@
 |---|---|
 | Patients | L'application suit **tous les patients**, hospitalisés ou non. Le **patient** est au centre : l'hospitalisation n'est qu'un épisode de son dossier. |
 | Données de santé | Signes vitaux, maladies, antécédents, allergies, examens… sont rattachés au **patient**. Le lien vers une visite (`visit_id`) ou un séjour (`admission_id`) est **facultatif**. On retrace ainsi toute la santé du patient. |
-| Comptes | Seul le **propriétaire** (celui qui enregistre l'établissement) s'inscrit avec un e-mail et un mot de passe. Il crée ensuite les comptes du personnel. Ces comptes **appartiennent à l'établissement** et ne sont liés ni à un e-mail ni à un numéro de téléphone. La personne active son compte avec l'identifiant et le code d'activation reçus (valable 7 jours, à usage unique), puis choisit son mot de passe. Une personne qui travaille dans deux établissements a **deux comptes séparés**. |
-| Identifiant de connexion | Unique sur toute la plateforme, préfixé par le code de l'établissement (ex. `HGR-kmbala`). Un seul champ à remplir, et l'application sait tout de suite de quel établissement il s'agit. |
+| Comptes | Seul le **propriétaire** (celui qui enregistre l'établissement) s'inscrit avec un e-mail et un mot de passe. Il crée ensuite les comptes du personnel. Ces comptes **appartiennent à l'établissement** et ne sont liés ni à un e-mail ni à un numéro de téléphone. La personne active son compte avec le code reçu (le code seul retrouve le compte) (valable 7 jours, à usage unique), puis choisit son mot de passe. Une personne qui travaille dans deux établissements a **deux comptes séparés**. |
+| Identifiant de connexion | Personnel : identifiant attribué, préfixé par le code de l’établissement. Propriétaire : adresse e-mail, sans distinction de casse, avec compatibilité des anciens identifiants générés. La garantie globale vient du serveur ; la connexion hors ligne utilise les comptes présents localement. |
 | N° de dossier | Un patient créé sur un appareil reçoit un **numéro provisoire**. Le **numéro définitif** est attribué à la synchronisation avec le serveur. |
 | Visibilité d'un patient | Le personnel des **unités où le patient a eu une visite ou un séjour**, plus les rôles dont le périmètre est **tout l'établissement**. Le laboratoire ne voit que les examens. |
 | Postnom | Champ `middle_name`, courant en RDC. |
-| Web | L'application marche aussi dans un navigateur, avec sa propre base locale. Un navigateur ne peut pas échanger avec les téléphones du réseau local : **sur le web, la synchronisation passe uniquement par le serveur**. Pour le journal, un navigateur est un appareil comme un autre. |
+| Web | Le code prévoit une base chiffrée, mais `web/sqlite3mc.wasm` manque encore. Le partage local n’est pas disponible ; l’échange serveur du journal reste à raccorder. Un navigateur est représenté comme un appareil dans le modèle. |
 | Un appareil, un établissement | Un téléphone ou un navigateur enrôlé appartient à **un seul établissement**. |
 | Verrou de l'application | **Le verrou du téléphone** (code, schéma, empreinte ou visage). L'application n'a pas de PIN à elle. Voir [securite.md](securite.md). |
 | Données sur l'appareil | Base **chiffrée en entier**, clé gardée dans la puce de sécurité du téléphone, rien ne sort de l'application. Voir [securite.md](securite.md). |
@@ -38,7 +38,7 @@ Elles ne sont pas répétées dans les tableaux plus bas.
 | `deleted_at` | Suppression logique. On n'efface jamais vraiment une ligne. |
 
 ### Ne jamais mélanger deux établissements
-- **Clés étrangères composées** `(establishment_id, xxx_id)` : un patient de l'hôpital A ne peut pas être lié à un lit de l'hôpital B.
+- **Serveur : clés étrangères composées** `(establishment_id, xxx_id)` ; SQLite garde ses clés étrangères désactivées pour tolérer l’arrivée d’enfants avant leurs parents. Les imports et écritures vérifient l’établissement.
 - **Contraintes d'unicité avec `establishment_id`** : par exemple, le n° de dossier est unique par établissement.
 - **Serveur** : règles RLS par établissement. L'établissement vient du **jeton de l'appareil**, jamais de la requête.
 - **Entre téléphones** : échanges authentifiés par une clé propre à l'établissement.
@@ -46,7 +46,7 @@ Elles ne sont pas répétées dans les tableaux plus bas.
 
 ### Légende
 🔒 = **ajout seul** : on ajoute des lignes, on ne les modifie jamais. Aucun conflit possible entre deux appareils.
-Les autres tables se fusionnent **champ par champ** : la valeur la plus récente gagne, l'ancienne reste dans le journal.
+Les tables modifiables se fusionnent **champ par champ** via `field_versions` : la valeur la plus récente gagne, les opérations précédentes restent dans le journal. Les marqueurs 🔒 décrivent l’intention du modèle serveur ; côté SQLite, `AppDatabase.appendOnlyTables` contient exactement `bed_assignments`, `vital_readings`, `vital_values`, `care_plans`, `clinical_notes`, `exam_request_events`, `exam_result_values`. `ops` et `record_access_logs` ont leurs chemins d’écriture dédiés.
 
 ---
 
@@ -64,6 +64,15 @@ Les autres tables se fusionnent **champ par champ** : la valeur la plus récente
 | `establishments` | L'établissement | `code` (unique sur toute la plateforme, préfixe des identifiants), `name`, `type`, `country`, `city`, `address`, `timezone`, `locale`, `logo_path`, `template_id`, `status`, `owner_account_id` |
 | `establishment_settings` | Réglages | `key`, `value_json` (unités, vocabulaire, délais par défaut, réglages de sécurité, voir [securite.md](securite.md) §12) |
 | `establishment_modules` | Modules activés | `module_code`, `enabled`, `settings_json` |
+
+Les réglages de garde sont des lignes de `establishment_settings` :
+
+| Clé | Valeur initiale | Rôle |
+|---|---:|---|
+| `care.day_shift_start_hour` | 6 | Début de la garde de jour |
+| `care.night_shift_start_hour` | 18 | Début de la garde de nuit |
+
+Les valeurs JSON sont des heures entières entre 0 et 23, distinctes. `SaveShiftHours` les valide ; les transmissions et l'accueil les lisent via `LocalSessionStore.intSetting`, avec repli à 6 h / 18 h. Ces réglages sont synchronisés via `LocalWriter`.
 
 ### 3.3 Organisation
 | Table | Contenu | Colonnes principales |
@@ -98,6 +107,8 @@ L'occupation d'un lit n'est pas stockée dans `beds` : elle se lit dans `bed_ass
 | `exam_parameters` | Lignes d'un examen (ex. les valeurs d'une NFS) | `exam_type_id`, `name`, `unit`, `value_type`, `choices_json`, `normal_low`, `normal_high`, `vital_parameter_id` (une glycémie du labo alimente la même courbe que celle du service), `sort_order` |
 | `alert_rules` | Réglage de chaque type d'alerte | `alert_type`, `enabled`, `delay_min`, `repeat_min`, `recipient_kind` (`responsible`, `unit_team`, `role`), `recipient_role_id` |
 | `custom_fields` | Champs en plus du dossier | `unit_id` (vide = tout l'établissement), `target` (`patient`, `visit`, `admission`), `key`, `label`, `field_type`, `required`, `options_json`, `sort_order` |
+
+Le modèle `ClinicalDefaults.vitals` initialise `sort_order` dans cet ordre : **température, pouls, tension, SpO₂, fréquence respiratoire, glycémie, douleur, poids**. Les quatre premiers ainsi que la fréquence respiratoire ont `show_chart: true` ; glycémie, douleur et poids ont `false`. C'est un catalogue de départ, pas une liste imposée à tous les établissements.
 
 ### 3.6 Patients et santé
 Toutes les données de santé sont rattachées au **patient**. `visit_id` et `admission_id` sont **facultatifs** : ils disent dans quel cadre la donnée a été prise.
@@ -142,10 +153,10 @@ Les autres alertes se calculent à partir des données, sans table à elles :
 
 | Alerte | Calculée à partir de |
 |---|---|
-| Patient non vu | `admissions.unseen_delay_min` (sinon le délai du niveau de priorité) et le dernier `vital_readings` |
+| Patient non vu | Délai du séjour ou de sa priorité ; dernière visite « vu » ou dernier relevé, sinon date d’admission |
 | Sortie dépassée | `admissions.planned_discharge_at` |
-| Examen urgent | `exam_requests.is_urgent`, sans `exam_results`, et `exam_types.urgent_reminder_min` |
-| Résultat disponible | `exam_results` |
+| Examen urgent | `exam_requests.is_urgent`, statut `requested` ou `delivered` : le centre affiche les demandes urgentes non reçues |
+| Résultat disponible | `exam_results.entered_at` dans les dernières 24 h, pour les patients du service |
 
 ### 3.9 Synchronisation et historique
 | Table | Contenu | Colonnes principales |
@@ -160,8 +171,19 @@ Les autres alertes se calculent à partir des données, sans table à elles :
 | `local_credentials` | Erreurs de mot de passe à la suite, date de la dernière connexion complète (mot de passe), date de la dernière synchro réussie. La clé de la base n'est **pas** ici : elle est dans la puce de sécurité (voir [securite.md](securite.md) §7.2). |
 | `sync_state` | Vecteur de versions : jusqu'où on en est pour chaque appareil d'origine |
 | `sync_peers` | Appareils croisés, date du dernier échange, moyen utilisé |
-| `scheduled_notifications` | Alarmes programmées dans le système (Android, iOS) |
-| `notifications` | Boîte de notifications du compte : `type`, `patient_id`, `ref_table`, `ref_id`, `title`, `body`, `created_at`, `read_at` |
+| `scheduled_notifications` | Structure prévue pour les alarmes système ; aucun ordonnanceur Android/iOS n’est encore raccordé |
+| `field_versions` | Version HLC gagnante de chaque champ : `table_name`, `row_id`, `field`, `hlc` ; clé primaire composée des trois premiers champs |
+| `notifications` | État local des alertes et préférences de l’appareil : `id`, `account_id`, `type`, `patient_id`, `ref_table`, `ref_id`, `title`, `body`, `created_at`, `read_at` |
+
+`field_versions` n’est pas échangée comme une table métier ; la copie initiale d’enrôlement transmet toutefois les versions avec les données et le journal. `LocalWriter` met à jour les HLC en même temps que la ligne et l'opération signée ; le moteur compare les HLC à la réception pour ne remplacer que les champs plus récents. Les opérations rejetées ne font pas avancer ces versions. La revue de synchronisation y conserve aussi des références locales `__sync_review__:<champ>` ; elles ne sont ni des colonnes métier ni des opérations à transmettre.
+
+Les alertes calculées n'ont pas de table persistante propre. `notifications` conserve seulement :
+
+- `alert_handled` : alerte traitée par ce compte sur ce téléphone ; `ref_id` identifie l'alerte calculée et `read_at` date le traitement ;
+- `alert_snoozed` : alerte masquée jusqu'à la date de reprise conservée dans `read_at` ;
+- `device_alert_setting` : préférences `vibrate` et `sound_in_silent` de l'appareil, indépendantes du compte, activées par défaut, valeur booléenne textuelle dans `body`.
+
+Ces lignes sont écrites directement en local, sans opération dans `ops`, et ne se synchronisent jamais. Les rappels métier, eux, sont stockés dans `reminders` et synchronisés. `CareTaskStore` crée leur prochaine occurrence à la coche (voir [analyse-technique.md](analyse-technique.md)).
 
 ## 4. Sécurité
 
@@ -188,5 +210,7 @@ Ce qu'elle ajoute au modèle de données :
 | Alertes | 1 |
 | Synchronisation et historique | 2 |
 | **Synchronisées** | **42** |
-| Sur l'appareil seulement | 6 |
-| **Total** | **48** |
+| Sur l’appareil seulement | 7 |
+| **Total** | **49** |
+
+Les tables de plateforme, `ops` et `record_access_logs` n'utilisent pas toutes les colonnes communes du §2. En local, les clés étrangères ne sont pas imposées, car un enfant peut arriver avant son parent ; `LocalWriter` et les contrôles d'import assurent l'isolation. Les contraintes composées décrites dans ce document concernent le serveur.

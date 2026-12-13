@@ -8,20 +8,20 @@
 
 | Alerte | Quand | Qui la reçoit |
 |---|---|---|
-| **Patient non vu** | Un patient Prioritaire ou À surveiller n'a pas eu de relevé depuis le délai choisi pour lui | *À préciser* : le médecin responsable, l'équipe du service ou les infirmiers |
+| **Patient non vu** | Dernier « vu » ou relevé, sinon admission, plus le délai du séjour ou de la priorité | Visible pour le service, libellé « Équipe de garde » |
 | **Sortie dépassée** | La date de sortie prévue est passée et le patient est toujours hospitalisé | Le médecin responsable |
-| **Examen urgent sans résultat** | Toutes les 10 min tant que le résultat n'est pas saisi | Le laboratoire |
-| **Résultat disponible** | Le labo a saisi le résultat | Les médecins du patient |
-| **Rappel personnalisé** | À la date et l'heure choisies (par ex. « contrôler l'Hb à 14 h ») | La personne qui l'a créé, ou l'équipe du service |
+| **Examen urgent non reçu** | Demande urgente au statut `requested` ou `delivered` | Le laboratoire et le service concerné ; pas d’alarme système périodique |
+| **Résultat disponible** | Résultat des dernières 24 h pour un patient du service | Visible dans le centre du service |
+| **Rappel personnalisé** | Rappel non terminé arrivé à échéance | Compte, rôle ou équipe suivant ses destinataires |
 
 - **Centre de notifications** dans l'appli : liste des alertes, ouvrir le patient concerné, marquer comme traitée.
 - **Créer un rappel personnalisé** sur un patient.
 
 **Écrans** : centre de notifications, création d'un rappel.
 
-**Données** : `Alert` (type, séjour, échéance, destinataire, état), `Reminder` (séjour, texte, date et heure, auteur).
+**Données** : `AlertsData`, `AlertItem`, `ExamReminder`, `AlertSetting` et `ReminderPatient` sont calculés à la lecture. Les rappels métier sont des lignes `reminders`.
 
-**Use cases** : `ScheduleAlerts`, `RescheduleOnVitalsRecorded`, `CreateReminder`, `GetNotifications`, `MarkAlertHandled`.
+**Use cases présents** : `GetAlertsData`, `MarkAlertSeen`, `OpenAlert`, `ReceiveUrgentExam`, `SnoozeAlert`, `CreateReminder`, `SetAlertRule`, `ResolveReminderTime`.
 
 **Dépend de** : `patients`, `vitals`, `lab`.
 
@@ -39,3 +39,9 @@ Ces écritures ne passent pas par `LocalWriter`, ne créent aucune opération
 `ops` et ne sont jamais synchronisées. Elles serviront à la future intégration
 des notifications système ; les interrupteurs enregistrent aujourd'hui les
 préférences uniquement.
+
+## Traitement local et écarts aux maquettes
+
+`notifications` garde `alert_handled` (traitement) et `alert_snoozed` (report jusqu'à `read_at`), par compte et par appareil, sans journal ni synchronisation. La liste est triée par urgence puis par timestamp de déclenchement. Un nouvel événement « vu » donne une nouvelle identité à l'alerte non vu.
+
+Toucher une alerte non vu ouvre le dossier via `ClinicalContext` ; l'ancien `HeadsUpAlarm` n'est plus utilisé pour cette action. Le formulaire propose les patients hospitalisés du service et résout une heure libre vers sa prochaine occurrence sans changer le dossier ouvert. Les textes sont des exemples grisés, sans saisie préremplie.

@@ -1,6 +1,6 @@
 # Lopitalo — Sécurité
 
-*12 décembre 2026. Ce document rassemble **tout l'aspect sécurité** de Lopitalo : comptes, rôles, appareils, données sur le téléphone, échanges, serveur, traçabilité et règles de développement. Il complète [modele-de-donnees.md](modele-de-donnees.md) (les tables) et [analyse-technique.md](analyse-technique.md) (la synchronisation). En cas de contradiction sur la sécurité, c'est ce document qui compte.*
+*Mis à jour le 13 décembre 2026. Ce document rassemble **tout l'aspect sécurité** de Lopitalo : comptes, rôles, appareils, données sur le téléphone, échanges, serveur, traçabilité et règles de développement. Il complète [modele-de-donnees.md](modele-de-donnees.md) (les tables) et [analyse-technique.md](analyse-technique.md) (la synchronisation). En cas de contradiction sur la sécurité, c'est ce document qui compte.*
 
 > **Statut** : exigences de sécurité à valider. Les fondations locales et le partage entre téléphones sont implémentés ; le protocole et ses limites sont décrits dans [partage-local.md](partage-local.md). Cela ne valide pas encore les exigences restantes ni les essais sur appareils réels.
 
@@ -39,7 +39,7 @@ Rien n'est impossible à 100 % : un téléphone piraté (rooté ou jailbreaké) 
 Un même serveur héberge plusieurs établissements. Leurs données ne doivent **jamais** se mélanger.
 
 - **`establishment_id` sur chaque ligne** de chaque table, en local comme sur le serveur.
-- **Clés étrangères composées** `(establishment_id, xxx_id)` : un patient de l'hôpital A ne peut pas être lié à un lit de l'hôpital B, même par erreur de code.
+- **Serveur : clés étrangères composées** `(establishment_id, xxx_id)`. SQLite ne les impose pas à l’ouverture : une ligne fille peut arriver avant son parent. L’isolation locale est contrôlée par les écritures et imports ; elle n’est pas assurée par des clés étrangères SQLite actives.
 - **Contraintes d'unicité avec `establishment_id`** (n° de dossier, etc.).
 - **Serveur** : règles RLS par établissement sur toutes les tables. L'établissement vient du **jeton de l'appareil**, jamais d'un paramètre de la requête.
 - **Un appareil, un établissement** : un téléphone ou un navigateur enrôlé n'a que les données de son établissement.
@@ -49,15 +49,16 @@ Un même serveur héberge plusieurs établissements. Leurs données ne doivent *
 ## 4. Comptes et connexion
 
 ### 4.1 Le propriétaire
-- C'est la personne qui **enregistre l'établissement**. C'est le seul compte avec une **adresse e-mail et un mot de passe** classiques, gérés par le fournisseur d'authentification (Supabase Auth aujourd'hui, derrière l'interface `AuthGateway`).
-- Il peut retrouver son mot de passe par e-mail.
+- C'est la personne qui **enregistre l'établissement**. C'est le seul compte avec une **adresse e-mail et un mot de passe** classiques, gérés par le fournisseur d'authentification (Supabase Auth aujourd’hui, isolé dans les datasources distants).
+- Le service local `RegisterEstablishment` crée le propriétaire avec une empreinte Argon2id et ouvre la session sans vérifier l'e-mail : la vérification est différée pour cette création hors ligne. Toutefois, l'assistant actuellement injecté appelle d'abord `SubmitRegistration` / `RegistrationStoreImpl`, donc le serveur ; il ne contourne pas une confirmation d'e-mail exigée par celui-ci. La récupération initiale d'un propriétaire sur un appareil vierge exige aussi un e-mail confirmé. Voir [inscription-etablissement.md](inscription-etablissement.md).
+- La récupération du mot de passe par e-mail relève de l'authentification distante.
 - Son rôle est protégé : il ne peut pas être supprimé ni perdre la gestion des comptes.
 
 ### 4.2 Le personnel
 - Les comptes sont **créés par l'établissement** : le propriétaire, ou un rôle qui a la permission `users.manage` (MD, MCS). Personne ne crée lui-même son compte dans un établissement.
 - Un compte n'est lié **ni à un e-mail ni à un numéro de téléphone**. Le numéro de contact est facultatif et ne sert jamais à se connecter.
 - **Identifiant** unique sur toute la plateforme, préfixé par le code de l'établissement (ex. `HGR-kmbala`).
-- **Activation** : à la création, l'application donne un **code d'activation** (valable 7 jours, à usage unique). La personne saisit son identifiant et ce code, puis **choisit son propre mot de passe**. Le code n'est stocké que sous forme d'empreinte. Le nombre d'essais est limité.
+- **Activation** : à la création, l'application donne un **code d'activation** (valable 7 jours, à usage unique). L'écran retrouve le compte avec **le code seul**, sans identifiant à cette étape, puis la personne **choisit son propre mot de passe**. `ActivationCodes` génère six caractères, normalise en majuscules sans espaces et conserve une empreinte **SHA-256 salée** : sel aléatoire de 12 octets, format `sha256$sel$empreinte`, calcul sur `sel:code`, comparaison en temps constant. Après activation, l'empreinte et l'expiration sont effacées ; un nouveau code remplace le précédent. Après cinq codes incorrects, l'attente locale commence à 30 secondes puis double (compteurs en mémoire). Sur un appareil vierge, l'invitation distante nécessite Internet ; sur un appareil déjà rattaché, la vérification reste locale. Voir [activation-personnel.md](activation-personnel.md) pour le protocole distant, distinct du hachage local salé.
 - **Mot de passe oublié** : pas d'e-mail. Le MD ou le MCS génère un **nouveau code d'activation**.
 - **Règles du mot de passe** : au moins 8 caractères, au moins un chiffre, différent de l'identifiant.
 - **Départ d'un employé** : le compte est **désactivé**, jamais supprimé (l'historique doit rester lisible). Ses appareils détruisent leur clé (§7.3).
@@ -103,8 +104,8 @@ Un même serveur héberge plusieurs établissements. Leurs données ne doivent *
 **But** : un téléphone volé ou une base copiée ne donne **aucune donnée lisible**, et l'application elle-même ne laisse rien fuir.
 
 ### 7.1 Toute la base est chiffrée
-- La base locale est chiffrée en entier (AES-256) avec **SQLite3MultipleCiphers**, fourni par `sqlite3` (version 3) et utilisé par `drift`. Copier le fichier ne donne que du bruit.
-- `sqlcipher_flutter_libs`, prévu au départ, est **abandonné** par son auteur : `sqlite3` version 3 le remplace.
+- La base locale est chiffrée en entier avec **chacha20** (chiffrement par défaut de SQLite3MultipleCiphers) avec **SQLite3MultipleCiphers**, fourni par `sqlite3` (version 3) et utilisé par `drift`. Copier le fichier ne donne que du bruit.
+- `sqlite3` v3 est configuré avec `source: sqlite3mc` dans `pubspec.yaml`. L'ouverture applique `PRAGMA key` avant toute lecture et refuse SQLite sans chiffrement. `sqlcipher_flutter_libs` n'est pas une dépendance du projet.
 - La clé est **tirée au hasard (256 bits) à l'enrôlement**. Elle n'est jamais calculée à partir d'un mot de passe ou d'un identifiant.
 
 ### 7.2 La clé reste dans la puce de sécurité
@@ -147,7 +148,7 @@ Ce blocage se code dans `android/` (`MainActivity`) et `ios/` (`AppDelegate`), *
 
 ### 7.6 Le téléphone ne garde que le nécessaire
 - Uniquement les données de **son établissement**.
-- **Durée de conservation locale** : un dossier sans activité depuis un certain temps est retiré du téléphone. Il reste sur le serveur et revient à la demande.
+- **Durée de conservation locale prévue** : `security.local_retention_days` vaut 180 jours au départ. La purge automatique et le rechargement de dossiers depuis le serveur ne sont pas implémentés.
 
 ## 8. Le web, point faible
 
@@ -186,7 +187,7 @@ Supabase aujourd'hui, notre backend demain : les mêmes règles.
 ## 11. Traçabilité
 
 ### 11.1 Qui a modifié quoi
-- Le journal `ops` garde **chaque modification** : qui, quoi, quand, depuis quel appareil, avec l'ancienne et la nouvelle valeur.
+- Le journal `ops` garde **chaque modification** : qui, quoi, quand, depuis quel appareil et les nouvelles valeurs dans `changes_json`. L’audit reconstruit une ancienne valeur depuis les opérations antérieures disponibles ; elle n’est pas stockée systématiquement dans chaque opération.
 - Il est en **ajout seul** et signé (§9.1) : personne, même le MD, ne peut le modifier.
 - Il sert d'**historique** dans l'application, visible selon les permissions.
 - Les événements de sécurité y sont aussi : création et désactivation de comptes, changement de rôle, enrôlement et révocation d'appareils.
@@ -194,17 +195,17 @@ Supabase aujourd'hui, notre backend demain : les mêmes règles.
 ### 11.2 Qui a ouvert quel dossier
 Lire un dossier sans rien modifier laisse aussi une trace. C'est ce qui décourage la curiosité : chacun sait que ses ouvertures sont enregistrées.
 
-- **Table `record_access_logs`**, en ajout seul et signée comme le journal. Elle est séparée de `ops`, qui ne garde que les modifications.
+- **Table `record_access_logs`**, en ajout seul. `LocalWriter.logAccess` signe la ligne avec la clé Ed25519 de l'appareil, puis écrit cette ligne et une opération `insert` signée dans `ops`, dans la même transaction. La trace circule donc avec le journal ; l'écran d'audit exclut ces opérations de sa liste des modifications pour les afficher dans les consultations.
 - **Ce qui compte comme une ouverture** :
 
 | Action | Tracée ? |
 |---|---|
 | Ouvrir le dossier d'un patient | Oui |
-| Ouvrir un de ses onglets : signes vitaux et courbes, résultats d'examens, transmissions, historique | Oui, avec l'onglet ouvert |
-| Exporter ou imprimer un dossier | **Toujours**, une ligne à chaque fois |
+| Ouvrir un onglet : constantes, résultats, transmissions, historique | Les contextes sont prévus dans la table ; les changements d’onglet ne sont pas actuellement reliés à `logAccess` |
+| Exporter ou imprimer un dossier | Exigence à raccorder quand ces fonctions seront implémentées |
 | Voir le nom d'un patient dans une liste, le plan des lits ou un résultat de recherche | Non |
 
-- **Pas de doublons inutiles** : une même personne qui rouvre le même dossier pendant 30 min ne crée **pas** de nouvelle ligne (réglage `security.access_log_merge_min`). Les exports et impressions sont toujours enregistrés.
+- **Pas de doublons inutiles** : `PatientsLocalDataSource.openFile` cherche une ouverture `file` du même patient et du même compte dans les 30 dernières minutes (`security.access_log_merge_min`) avant d'appeler `logAccess`. Cette fusion est faite par l'appelant ; `logAccess` lui-même ajoute toujours une trace.
 - **Hors ligne** : l'ouverture est enregistrée en local, puis synchronisée comme les autres données.
 - **Qui peut lire ces traces** : les rôles qui ont la permission `audit.access.read`. Par défaut : **MD et MCS**.
 - **Personne ne peut les effacer**, même le MD. Elles sont gardées aussi longtemps que le dossier.
@@ -227,7 +228,7 @@ Dans `establishment_settings`, avec une valeur de départ :
 
 - **Jamais de données de patients réelles** : ni dans le code, ni dans les tests, ni dans les exemples, ni dans les captures.
 - **Jamais de secret dans le dépôt** : clés Supabase, mots de passe, fichiers `.env`. Ils vivent dans un gestionnaire de secrets ou dans les secrets de l'intégration continue.
-- ⚠️ Le `.gitignore` actuel ne contient **aucune règle** pour `.env` ni pour les fichiers de clés : à ajouter avant la première clé.
+- Le `.gitignore` exclut `.env`, `.env.*`, les fichiers de clés et `config/local*.json`. Aucune valeur secrète ne doit apparaître dans les fichiers versionnés.
 - **Supabase n'est importé que** dans `data/data_sources/remote_datasource/` (règle d'AGENTS.md).
 - **Aucune donnée de patient dans les journaux techniques** (`print`, `debugPrint`, rapports de plantage).
 - **Nouveau package** : seulement avec accord, et en regardant s'il est maintenu.
@@ -247,7 +248,7 @@ Accord donné le 12 décembre 2026 pour les ajouter au moment de coder la base l
 | `flutter_secure_storage` | Clé de la base dans le Keystore ou le Keychain |
 | `local_auth` | Déverrouillage par le verrou du téléphone |
 
-**Accord à demander** : les réglages de `android/` et `ios/` (sauvegardes désactivées, blocage des captures du §7.5).
+Les réglages natifs de sauvegarde, de capture et de déverrouillage sont présents dans le code. Les essais sur appareils réels, notamment iOS, restent à effectuer. Toute nouvelle modification native suit la règle d’accord préalable d’AGENTS.md.
 
 ## 15. À vérifier ou à décider
 
@@ -259,3 +260,7 @@ Accord donné le 12 décembre 2026 pour les ajouter au moment de coder la base l
 | Propriétaire | Faut-il une double authentification (code par e-mail ou application) pour le compte du propriétaire ? |
 | Téléphones rootés | Refuser l'application, ou seulement avertir ? Il faudrait un package. |
 | Légal et hébergement | Loi congolaise sur les données de santé, pays d'hébergement, durée de conservation. Hors V1, mais à prévoir. |
+
+## 16. Limites de l'implémentation actuelle
+
+Les paragraphes de politique ci-dessus fixent aussi des exigences restant à réaliser : purge automatique des anciens dossiers, exports et impressions tracés, mode web partagé et notifications système sans données sensibles. La table `scheduled_notifications` existe mais aucune alarme Android/iOS n'est programmée. Le fichier `sqlite3mc.wasm` requis par la base web est absent. Les échanges serveur du journal et l'authentification serveur des appareils ne sont pas raccordés ; les fonctions distantes de compte et d'invitation ne constituent pas une synchronisation clinique. Le partage local et ses contrôles effectifs sont détaillés dans [partage-local.md](partage-local.md).

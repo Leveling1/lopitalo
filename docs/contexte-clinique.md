@@ -15,3 +15,9 @@ La navigation vers la saisie se fait après le succès du use case. Un échec re
 sur l'accueil et affiche un message. La sélection est effacée à la fermeture de
 session avec les autres éléments du contexte. Elle reste en mémoire et n'est
 pas synchronisée.
+
+## État partagé et flux
+
+Le contexte reste en mémoire : `unitId`, `patientId`, `admissionId`, `bedId`, `examRequestId`. `changes` est un flux broadcast de `ClinicalChange` : `session`, `unit`, `patient`, `examRequest`, `data`. Le changement effectif d’unité émet `unit`, `openPatient` émet `patient` si le patient ou séjour change, et `openExamRequest` émet `examRequest`. Les datasources annoncent `data` après validation de leurs écritures.
+
+`WatchClinicalChanges` permet aux blocs de relire leurs données ; `clear()` efface toutes les sélections et émet `session`, afin d’oublier les données de la session précédente. Aucun identifiant de ce contexte n’est synchronisé.

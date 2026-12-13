@@ -13,10 +13,12 @@
 
 **Écrans** : saisie d'un relevé, historique et courbes (onglet de la fiche patient).
 
-**Données** : `VitalSigns` (séjour, date, tension, pouls, FR, température, SpO₂, glycémie, auteur).
+**Données** : `VitalsData`, `VitalsEntry` et `VitalInputField` ; stockage dans `vital_readings` et `vital_values` avec patient, séjour, date et auteur.
 
-**Use cases** : `RecordVitals`, `GetVitalsHistory`, `GetLatestVitals`, `GetVitalsChartData`.
+**Use cases présents** : `GetVitalsData`, `RecordVitals`.
 
 **Qui peut s'en servir** : tout le personnel soignant, infirmiers compris.
 
 **Dépend de** : `patients`. **Utilisée par** : `handover` (dernier relevé), `alerts` (patient vu).
+
+Les paramètres et normes sont lus dans le catalogue local. L’ordre de départ est température, pouls, tension, SpO₂, fréquence respiratoire, glycémie, douleur, poids (`vital_parameters.sort_order`). Les use cases interprètent les valeurs et valident la saisie ; le datasource écrit via `LocalWriter` puis annonce `ClinicalChange.data`. Les états vides demandent d’ouvrir un dossier. Les libellés de lecture restent au féminin (« Normale », y compris pour le pouls), écart visuel recensé dans le suivi.
