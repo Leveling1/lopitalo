@@ -1,6 +1,8 @@
 import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:lopitalo/features/patients/domain/usecases/validate_admission_step.dart';
 import 'package:dartz/dartz.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
+import '../entities/clinical_followup.dart';
 import 'package:equatable/equatable.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/permission_check.dart';
@@ -104,5 +106,23 @@ class DischargePatient extends UseCase<Unit, DischargeParams> {
     final denied = _current.deniedUnless({Permissions.patientAdmit});
     if (denied != null) return Left(denied);
     return _repository.discharge(params.admissionId, params.kind);
+  }
+}
+
+/// Ajoute une observation datée sans écraser les précédentes.
+class AddClinicalFollowup extends UseCase<Unit, ClinicalFollowupInput> {
+  AddClinicalFollowup(this._repository, this._current);
+  final PatientsRepository _repository;
+  final CurrentAccountHolder _current;
+
+  @override
+  Future<Either<Failure, Unit>> call(ClinicalFollowupInput input) async {
+    final denied = _current.deniedUnless({Permissions.notesWrite});
+    if (denied != null) return Left(denied);
+    if (input.admissionId.isEmpty ||
+        input.values.values.every((v) => v.trim().isEmpty)) {
+      return const Left(ValidationFailure('Renseignez au moins une rubrique.'));
+    }
+    return _repository.addClinicalFollowup(input);
   }
 }

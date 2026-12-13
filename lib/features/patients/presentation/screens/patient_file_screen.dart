@@ -81,6 +81,7 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
                       'Constantes',
                       'Examens',
                       'Notes',
+                      'Suivi clinique',
                       if (wide) 'Historique',
                     ],
                     selected: _tab,

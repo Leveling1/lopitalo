@@ -1,3 +1,4 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/features/settings/presentation/widgets/settings_text_scale.dart';
 import 'package:lopitalo/app/auto_lock.dart';
@@ -18,6 +19,9 @@ class MyApp extends StatelessWidget {
     return BlocScope(
       child: MaterialApp.router(
         title: 'Lopitalo',
+        locale: const Locale('fr'),
+        supportedLocales: const [Locale('fr')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         routerConfig: _appRouter,

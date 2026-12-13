@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
@@ -52,11 +53,42 @@ class VitalsLocalDataSource {
     )..where((p) => p.id.equals(id))).getSingle();
   }
 
-  Future<List<VitalParameterRow>> _parameters() =>
-      (_db.select(_db.vitalParameters)
-            ..where((p) => p.deletedAt.isNull() & p.archivedAt.isNull())
-            ..orderBy([(p) => OrderingTerm.asc(p.sortOrder)]))
-          .get();
+  Future<List<VitalParameterRow>> _parameters() async {
+    // Complète aussi les catalogues installés avant l'ajout de la diurèse.
+    // Une désactivation explicite (archivage/suppression) reste respectée.
+    await _writer.transaction(() async {
+      final existing = await (_db.select(
+        _db.vitalParameters,
+      )..where((p) => p.code.equals('diuresis'))).get();
+      if (existing.isNotEmpty) return;
+      final parameters = await _db.select(_db.vitalParameters).get();
+      final order = parameters.fold<int>(
+        -1,
+        (n, p) => math.max(n, p.sortOrder),
+      );
+      await _writer.insert(
+        'vital_parameters',
+        {
+          'code': 'diuresis',
+          'name': 'Diurèse',
+          'short_name': 'Diurèse',
+          'unit': 'mL/h',
+          'value_type': 'number',
+          'decimals': 0,
+          'show_chart': true,
+          'sort_order': order + 1,
+        },
+        id: const Uuid().v5(
+          Namespace.url.value,
+          'lopitalo/${_current.value.establishmentId}/vital/diuresis',
+        ),
+      );
+    });
+    return (_db.select(_db.vitalParameters)
+          ..where((p) => p.deletedAt.isNull() & p.archivedAt.isNull())
+          ..orderBy([(p) => OrderingTerm.asc(p.sortOrder)]))
+        .get();
+  }
 
   Future<VitalsData> readData() async {
     final now = _now();
@@ -79,7 +111,12 @@ class VitalsLocalDataSource {
     };
     final charted = [
       for (final p in parameters)
-        if (p.showChart && p.valueType != 'scale') p,
+        if (p.valueType != 'scale' &&
+            (p.showChart ||
+                values.values.any(
+                  (reading) => reading.any((v) => v.parameter.id == p.id),
+                )))
+          p,
     ];
     final recent = readings.take(_chartReadings).toList().reversed.toList();
     final latest = readings.isEmpty ? null : values[readings.first.id];

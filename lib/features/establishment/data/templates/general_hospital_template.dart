@@ -120,9 +120,20 @@ abstract final class ClinicalDefaults {
         ('bp', 'Tension', 'TA', 'mmHg', 'pair', 0, 100, 140, true),
         ('spo2', 'SpO₂', 'SpO₂', '%', 'number', 0, 95, 100, true),
         ('resp', 'Fréq. resp.', 'FR', '/min', 'number', 0, 12, 20, true),
-        ('glucose', 'Glycémie', 'Glyc.', 'mg/dL', 'number', 0, 70, 140, false),
+        ('glucose', 'Glycémie', 'Glyc.', 'mg/dL', 'number', 0, 70, 140, true),
         ('pain', 'Douleur', 'EVA', '/10', 'scale', 0, 0, 3, false),
-        ('weight', 'Poids', 'Poids', 'kg', 'number', 1, null, null, false),
+        ('weight', 'Poids', 'Poids', 'kg', 'number', 1, null, null, true),
+        (
+          'diuresis',
+          'Diurèse',
+          'Diurèse',
+          'mL/h',
+          'number',
+          0,
+          null,
+          null,
+          true,
+        ),
       ];
 
   /// (nom, code, type de résultat, paramètres : (nom, unité, basse, haute)).

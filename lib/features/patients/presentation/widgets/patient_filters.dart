@@ -10,21 +10,23 @@ import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart'
 
 /// Statut du séjour et service : filtres propres à la liste des patients.
 class PatientFilters extends StatelessWidget {
-  const PatientFilters({super.key, required this.data});
+  const PatientFilters({super.key, required this.data, this.showStatus = true});
 
   final PatientsData data;
+  final bool showStatus;
 
   @override
   Widget build(BuildContext context) => ChipWrap(
     children: [
-      for (var i = 0; i < data.filters.length; i++)
-        AppChip(
-          label: '${data.filters[i].$1} · ${data.filters[i].$2}',
-          selected: data.showArchives == (i == 1),
-          onTap: () => context.read<PatientsBloc>().add(
-            PatientsFilterChanged(archived: i == 1),
+      if (showStatus)
+        for (var i = 0; i < data.filters.length; i++)
+          AppChip(
+            label: '${data.filters[i].$1} · ${data.filters[i].$2}',
+            selected: data.showArchives == (i == 1),
+            onTap: () => context.read<PatientsBloc>().add(
+              PatientsFilterChanged(archived: i == 1),
+            ),
           ),
-        ),
       AppChip(
         label: data.selectedService.isEmpty
             ? 'Tous les services'

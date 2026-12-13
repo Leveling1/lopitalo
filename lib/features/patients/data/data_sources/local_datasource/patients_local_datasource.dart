@@ -1,6 +1,9 @@
+import 'patient_transmissions_reader.dart';
 import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
+import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/access/permissions.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
 import 'package:lopitalo/core/clinical/exam_status.dart';
@@ -99,7 +102,8 @@ class PatientsLocalDataSource {
         }
       }
     }
-    final rows = [for (final s in stays) await _row(s, now)];
+    final rows = [for (final s in stays) await _row(s, now)]
+      ..sort(PatientRow.compare);
     final archives = [for (final u in units) ...await _archives(u.id, filter)];
     final selectedId = admissionId ?? _context.admissionId;
     var selected = stays.where((s) => s.admission.id == selectedId).firstOrNull;
@@ -129,6 +133,11 @@ class PatientsLocalDataSource {
         ('Sortis', archives.length),
       ],
       patients: rows,
+      transmissions: await readPatientTransmissions(
+        _db,
+        rows,
+        _current.value.accountId,
+      ),
       selected: file,
       admission: await _draft(unit, now),
       archiveCount: archives.length,
@@ -150,6 +159,7 @@ class PatientsLocalDataSource {
       bed: s.bedLabel,
       name: s.name,
       priority: label,
+      priorityOrder: s.priority?.sortOrder ?? -1,
       tone: tone,
       diagnosis: s.diagnosis,
       day: ClinicalFormat.stayDay(s.admission.admittedAt, now),
@@ -173,6 +183,7 @@ class PatientsLocalDataSource {
     final seenFor = now.difference(s.lastSeenAt ?? a.admittedAt);
     final delay = s.unseenDelayMin;
     final note = await _lastNote(p.id);
+    final history = await _clinicalHistory(a.id);
     final statuses =
         await (_db.select(_db.admissionStatuses)
               ..where((x) => x.deletedAt.isNull() & x.baseState.equals('ended'))
@@ -180,6 +191,16 @@ class PatientsLocalDataSource {
             .get();
     return PatientFile(
       archived: a.dischargedAt != null,
+      canAddClinical:
+          a.dischargedAt == null &&
+          (_current.valueOrNull?.can(Permissions.notesWrite) ?? false),
+      clinicalHistory: history,
+      clinicalSummary: [
+        for (final section in ClinicalSection.values)
+          if (history.where((e) => e.section == section).firstOrNull
+              case final entry?)
+            entry,
+      ],
       patientId: p.id,
       admissionId: a.id,
       unseen: delay != null && seenFor.inMinutes >= delay,
@@ -275,7 +296,10 @@ class PatientsLocalDataSource {
                 (n) =>
                     n.deletedAt.isNull() &
                     n.patientId.equals(patientId) &
-                    n.kind.equals('seen').not(),
+                    n.kind.isNotIn([
+                      'seen',
+                      ...ClinicalSection.values.map((s) => s.code),
+                    ]),
               )
               ..orderBy([(n) => OrderingTerm.desc(n.writtenAt)])
               ..limit(1))
@@ -542,6 +566,69 @@ class PatientsLocalDataSource {
       admissionId: admissionId,
     );
     return admissionId;
+  }
+
+  Future<List<ClinicalEntry>> _clinicalHistory(String admissionId) async {
+    final notes =
+        await (_db.select(_db.clinicalNotes)
+              ..where(
+                (n) =>
+                    n.deletedAt.isNull() &
+                    n.admissionId.equals(admissionId) &
+                    n.kind.isIn(ClinicalSection.values.map((s) => s.code)),
+              )
+              ..orderBy([
+                (n) => OrderingTerm.desc(n.writtenAt),
+                (n) => OrderingTerm.desc(n.createdAt),
+                (n) => OrderingTerm.desc(n.id),
+              ]))
+            .get();
+    final authors = <String?, String>{};
+    final entries = <ClinicalEntry>[];
+    for (final note in notes) {
+      if (note.content.trim().isEmpty) continue;
+      final author = authors[note.createdBy] ??= await _reader.fullName(
+        note.createdBy,
+      );
+      entries.add(
+        ClinicalEntry(
+          section: ClinicalSection.values.firstWhere(
+            (s) => s.code == note.kind,
+          ),
+          content: note.content,
+          meta: [
+            ClinicalFormat.dateTime(note.writtenAt),
+            author,
+          ].where((s) => s.isNotEmpty).join(' · '),
+        ),
+      );
+    }
+    return entries;
+  }
+
+  Future<void> addClinicalFollowup(ClinicalFollowupInput input) async {
+    final stay = await _reader.stay(input.admissionId);
+    if (stay.admission.dischargedAt != null) {
+      throw const PatientActionException('Ce séjour est terminé.');
+    }
+    final values = input.values.entries.where((e) => e.value.trim().isNotEmpty);
+    if (values.isEmpty) {
+      throw const PatientActionException('Renseignez au moins une rubrique.');
+    }
+    final now = _now().toUtc();
+    await _writer.transaction(() async {
+      for (final entry in values) {
+        await _writer.insert('clinical_notes', {
+          'patient_id': stay.patient.id,
+          'admission_id': input.admissionId,
+          'unit_id': stay.admission.unitId,
+          'kind': entry.key.code,
+          'content': entry.value.trim(),
+          'written_at': now,
+        });
+      }
+    });
+    _context.notify(ClinicalChange.data);
   }
 
   Future<void> markSeen(String admissionId) async {

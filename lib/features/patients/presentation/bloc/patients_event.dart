@@ -80,3 +80,10 @@ final class PatientsFilterChanged extends PatientsEvent {
   @override
   List<Object?> get props => [archived, serviceId];
 }
+
+final class ClinicalFollowupAdded extends PatientsEvent {
+  const ClinicalFollowupAdded(this.input);
+  final ClinicalFollowupInput input;
+  @override
+  List<Object?> get props => [input];
+}
