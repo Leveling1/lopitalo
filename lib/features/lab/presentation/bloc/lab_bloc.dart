@@ -35,6 +35,17 @@ class LabBloc extends Bloc<LabEvent, LabState> {
       }
       return _load(emit);
     });
+    on<LabCatalogOpened>((e, emit) {
+      _searchTimer?.cancel();
+      emit(
+        state.copyWith(
+          catalogQuery: '',
+          catalog: state.data?.catalog ?? const [],
+          chosenExamIds: const {},
+          orderUrgent: true,
+        ),
+      );
+    });
     on<LabCatalogQueryChanged>((e, emit) {
       _searchTimer?.cancel();
       _searchTimer = Timer(const Duration(milliseconds: 300), () {

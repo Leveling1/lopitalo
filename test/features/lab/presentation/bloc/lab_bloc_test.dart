@@ -86,6 +86,25 @@ void main() {
     },
   );
 
+  test(
+    'réouverture du catalogue : efface filtre, choix et attente en cours',
+    () async {
+      bloc.add(const LabRequested());
+      final loaded = await next((s) => s.status == LoadStatus.success);
+      bloc.add(LabCatalogExamToggled(loaded.catalog.first.id));
+      await next((s) => s.chosenExamIds.isNotEmpty);
+      bloc.add(const LabCatalogQueryChanged('gly'));
+      await next((s) => s.catalogQuery == 'gly');
+      bloc.add(const LabCatalogQueryChanged('créa'));
+      bloc.add(const LabCatalogOpened());
+      await next((s) => s.catalogQuery.isEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      expect(bloc.state.catalogQuery, isEmpty);
+      expect(bloc.state.catalog, loaded.catalog);
+      expect(bloc.state.chosenExamIds, isEmpty);
+    },
+  );
+
   test('fermer le bloc annule la recherche en attente', () async {
     bloc.add(const LabCatalogQueryChanged('gly'));
     await Future<void>.delayed(Duration.zero);

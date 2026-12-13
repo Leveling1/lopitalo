@@ -16,8 +16,18 @@ import 'package:lopitalo/features/lab/presentation/widgets/lab_builder.dart';
 import 'package:lopitalo/features/lab/presentation/widgets/lab_request_parts.dart';
 
 /// Demander des examens : catalogue du labo de l'établissement, urgence.
-class LabRequestScreen extends StatelessWidget {
+class LabRequestScreen extends StatefulWidget {
   const LabRequestScreen({super.key});
+  @override
+  State<LabRequestScreen> createState() => _LabRequestScreenState();
+}
+
+class _LabRequestScreenState extends State<LabRequestScreen> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<LabBloc>().add(const LabCatalogOpened());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +85,10 @@ class LabRequestScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  SliverList.builder(
+                  SliverList.separated(
                     itemCount: catalog.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: AppDimens.borderThin),
                     itemBuilder: (context, i) => ExamCheckRow(
                       name: catalog[i].name,
                       selected: chosen.contains(catalog[i].id),

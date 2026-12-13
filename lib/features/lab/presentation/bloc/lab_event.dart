@@ -105,3 +105,8 @@ final class LabOrderUrgencyChanged extends LabEvent {
 final class LabOrderSubmitted extends LabEvent {
   const LabOrderSubmitted();
 }
+
+/// Nouvelle ouverture du formulaire : oublie la recherche précédente.
+final class LabCatalogOpened extends LabEvent {
+  const LabCatalogOpened();
+}
