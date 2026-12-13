@@ -108,7 +108,7 @@ L'occupation d'un lit n'est pas stockée dans `beds` : elle se lit dans `bed_ass
 | `alert_rules` | Réglage de chaque type d'alerte | `alert_type`, `enabled`, `delay_min`, `repeat_min`, `recipient_kind` (`responsible`, `unit_team`, `role`), `recipient_role_id` |
 | `custom_fields` | Champs en plus du dossier | `unit_id` (vide = tout l'établissement), `target` (`patient`, `visit`, `admission`), `key`, `label`, `field_type`, `required`, `options_json`, `sort_order` |
 
-Le modèle `ClinicalDefaults.vitals` initialise `sort_order` dans cet ordre : **température, pouls, tension, SpO₂, fréquence respiratoire, glycémie, douleur, poids**. Les quatre premiers ainsi que la fréquence respiratoire ont `show_chart: true` ; glycémie, douleur et poids ont `false`. C'est un catalogue de départ, pas une liste imposée à tous les établissements.
+Le modèle `ClinicalDefaults.vitals` initialise `sort_order` dans cet ordre : **température, pouls, tension, SpO₂, fréquence respiratoire, glycémie, douleur, poids, diurèse**. Les paramètres numériques et la tension ont `show_chart: true` ; la douleur a `false`. La diurèse est exprimée en mL/h, sans plage normale prédéfinie. Les catalogues existants sont complétés à l’ouverture des constantes si ce code n’existe pas ; les paramètres archivés ou supprimés restent désactivés. Un paramètre numérique mesuré reste consultable en courbe et dans l’historique même si son ancien réglage `show_chart` vaut `false`. C'est un catalogue de départ, pas une liste imposée à tous les établissements.
 
 ### 3.6 Patients et santé
 Toutes les données de santé sont rattachées au **patient**. `visit_id` et `admission_id` sont **facultatifs** : ils disent dans quel cadre la donnée a été prise.

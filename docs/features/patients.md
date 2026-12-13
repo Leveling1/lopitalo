@@ -25,3 +25,37 @@ La priorité vient du catalogue de l'établissement ; le délai « non vu » se 
 **Accès** : permissions et périmètre du compte, notamment `patient.read`, `patient.admit` et `care.write` selon l'action. Les noms de rôles ne déterminent pas les droits.
 
 **Écarts aux maquettes** : puce « Date » retirée et médecin responsable non éditable. Leur mention ici ne vaut pas validation visuelle ; voir le [suivi](../reste-a-faire-hors-ligne.md).
+
+## Suivi clinique
+
+La fiche patient propose un onglet « Suivi clinique » sur téléphone, tablette et
+ordinateur. Il conserve les ajouts datés et leur auteur, du plus récent au plus
+ancien, pour le séjour affiché :
+
+- signes subjectifs / plaintes du patient ;
+- diagnostic / indication ;
+- recommandations quotidiennes / traitements ;
+- surveillance / résultats à suivre.
+
+Le bouton « Ajouter » permet de renseigner une ou plusieurs rubriques ; au moins
+une doit être non vide. Une rubrique vide ne remplace pas sa dernière valeur.
+Le résumé affiche la dernière observation de chaque rubrique renseignée et masque
+les rubriques vides. L’ajout est aussi accessible depuis ce résumé.
+
+Les ajouts sont enregistrés hors ligne dans `clinical_notes`, avec les genres
+`clinical_subjective`, `clinical_diagnosis`, `clinical_treatment` et
+`clinical_monitoring`. Ils passent par `LocalWriter` et son journal de
+synchronisation existant, sans migration. Les observations sont rattachées au
+séjour et ne se mélangent pas aux transmissions. Le droit `notes.write` est
+requis ; les séjours terminés restent consultables sans nouvel ajout.
+
+### Onglets de la liste des patients
+
+- **Suivi** conserve la liste et les filtres des séjours. Les patients hospitalisés
+  sont triés par ordre de priorité configuré décroissant, puis par nom et prénom
+  (sans distinction de casse ni d'accents français).
+- **Transmissions** affiche les tâches et les notes de transmission des séjours
+  actifs du même périmètre, regroupées dans cet ordre de patients. Les tâches
+  indiquent leur échéance complète et leur état ; les notes indiquent leur date.
+  Les tâches privées d'un autre compte, les éléments supprimés et ceux d'un
+  ancien séjour sont exclus. Le filtre par service reste disponible.

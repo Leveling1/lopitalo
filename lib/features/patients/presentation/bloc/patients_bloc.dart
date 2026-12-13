@@ -14,6 +14,8 @@ import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
 import 'package:lopitalo/features/patients/domain/usecases/patient_usecases.dart';
 import 'package:lopitalo/features/patients/domain/usecases/search_patients.dart';
 
+import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
+
 part 'patients_event.dart';
 part 'patients_state.dart';
 
@@ -25,6 +27,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     required AdmitPatient admit,
     required MarkPatientSeen markSeen,
     required DischargePatient discharge,
+    required AddClinicalFollowup addClinicalFollowup,
     SearchPatients? searchPatients,
     WatchClinicalChanges? watch,
   }) : _getPatientsData = getPatientsData,
@@ -32,6 +35,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
        _admit = admit,
        _markSeen = markSeen,
        _discharge = discharge,
+       _addClinicalFollowup = addClinicalFollowup,
        _searchPatients = searchPatients ?? SearchPatients(),
        super(const PatientsState()) {
     on<PatientsRequested>((e, emit) {
@@ -62,6 +66,13 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
       (e, emit) => _act(emit, PatientAction.admit, () => _admit(e.admission)),
     );
     on<PatientSeen>(_onSeen);
+    on<ClinicalFollowupAdded>(
+      (e, emit) => _act(
+        emit,
+        PatientAction.clinical,
+        () => _addClinicalFollowup(e.input),
+      ),
+    );
     on<PatientDischarged>(_onDischarged);
     _changes = watch
         ?.call({
@@ -89,6 +100,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
   final AdmitPatient _admit;
   final MarkPatientSeen _markSeen;
   final DischargePatient _discharge;
+  final AddClinicalFollowup _addClinicalFollowup;
   final SearchPatients _searchPatients;
 
   int _loadVersion = 0;

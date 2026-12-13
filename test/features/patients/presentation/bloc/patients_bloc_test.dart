@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
@@ -20,6 +21,7 @@ void main() {
       openFile: OpenPatientFile(r, s.current),
       admit: AdmitPatient(r, s.current),
       markSeen: MarkPatientSeen(r, s.current),
+      addClinicalFollowup: AddClinicalFollowup(r, s.current),
       discharge: DischargePatient(r, s.current),
     );
   });
@@ -223,6 +225,35 @@ void main() {
     expect(discharged.query, 'testeur');
     expect(discharged.results, isEmpty);
   });
+
+  test(
+    'le suivi clinique valide recharge le résumé et une saisie vide échoue',
+    () async {
+      final id = await patientsSource(s).admit(fakeAdmission());
+      bloc.add(const PatientsRequested());
+      await next((x) => x.status == LoadStatus.success);
+      bloc.add(
+        ClinicalFollowupAdded(
+          ClinicalFollowupInput(id, {
+            ClinicalSection.subjective: 'Plainte fictive',
+          }),
+        ),
+      );
+      final saved = await next(
+        (x) =>
+            x.action == PatientAction.clinical &&
+            x.actionStatus == LoadStatus.success,
+      );
+      expect(
+        saved.data!.selected!.clinicalSummary.single.content,
+        'Plainte fictive',
+      );
+      bloc.add(ClinicalFollowupAdded(ClinicalFollowupInput(id, {})));
+      final failed = await next((x) => x.actionStatus == LoadStatus.failure);
+      expect(failed.actionFailure!.message, contains('rubrique'));
+      expect(failed.data!.selected!.clinicalHistory, hasLength(1));
+    },
+  );
 
   test('nom manquant : message, rien n’est écrit', () async {
     bloc.add(const PatientsRequested());

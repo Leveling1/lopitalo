@@ -1,4 +1,5 @@
 import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
+import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
@@ -17,6 +18,10 @@ abstract class PatientsRepository {
 
   /// « J'ai vu le patient » : l'alarme « non vu » repart de zéro.
   Future<Either<Failure, Unit>> markSeen(String admissionId);
+
+  Future<Either<Failure, Unit>> addClinicalFollowup(
+    ClinicalFollowupInput input,
+  );
 
   /// Sortie : [kind] est le libellé choisi.
   Future<Either<Failure, Unit>> discharge(String admissionId, String kind);

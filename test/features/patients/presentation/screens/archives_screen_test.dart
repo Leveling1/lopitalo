@@ -33,6 +33,7 @@ void main() {
       openFile: OpenPatientFile(repository, stack.current),
       admit: AdmitPatient(repository, stack.current),
       markSeen: MarkPatientSeen(repository, stack.current),
+      addClinicalFollowup: AddClinicalFollowup(repository, stack.current),
       discharge: DischargePatient(repository, stack.current),
     );
   });

@@ -165,6 +165,11 @@ class AppTheme {
         modalBackgroundColor: Colors.transparent,
         modalBarrierColor: AppColors.scrim,
       ),
+      timePickerTheme: TimePickerThemeData(
+        helpTextStyle: AppTextStyles.standard.caption,
+        hourMinuteShape: AppShapes.squircle(AppDimens.radiusMd),
+        dayPeriodShape: AppShapes.squircle(AppDimens.radiusMd),
+      ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.white,
         surfaceTintColor: AppColors.white,

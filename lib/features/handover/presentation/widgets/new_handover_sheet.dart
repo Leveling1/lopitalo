@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/widgets/forms/app_date_time_input.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/features/handover/domain/usecases/handover_usecases.dart';
 import 'package:lopitalo/core/enums/enums.dart';
@@ -35,6 +36,7 @@ class _NewHandoverSheetState extends State<NewHandoverSheet> {
   bool _task = true;
   late int _time = widget.data.taskTime;
   int _recipient = 0;
+  DateTime? _customDueAt;
   String _text = '';
 
   void _submit() {
@@ -44,7 +46,7 @@ class _NewHandoverSheetState extends State<NewHandoverSheet> {
         _task
             ? NewHandover.task(
                 _text,
-                d.taskDueTimes[_time],
+                _customDueAt ?? d.taskDueTimes[_time],
                 forMe: _recipient == 1,
               )
             : NewHandover.note(_text),
@@ -101,11 +103,19 @@ class _NewHandoverSheetState extends State<NewHandoverSheet> {
               label: 'À faire à',
               child: ChipWrap(
                 children: [
+                  AppDateTimeInput(
+                    value: _customDueAt,
+                    initialValue: d.taskDueTimes[_time],
+                    onChanged: (date) => setState(() => _customDueAt = date),
+                  ),
                   for (var i = 0; i < d.taskTimes.length; i++)
                     AppChip(
                       label: d.taskTimes[i],
-                      selected: i == _time,
-                      onTap: () => setState(() => _time = i),
+                      selected: _customDueAt == null && i == _time,
+                      onTap: () => setState(() {
+                        _time = i;
+                        _customDueAt = null;
+                      }),
                     ),
                 ],
               ),
