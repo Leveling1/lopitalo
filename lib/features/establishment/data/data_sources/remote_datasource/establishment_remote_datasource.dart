@@ -12,8 +12,13 @@ abstract class EstablishmentRemoteDataSource {
 /// Seule cette couche connaît Supabase. Aucun mot de passe n'est journalisé.
 class EstablishmentRemoteDataSourceImpl
     implements EstablishmentRemoteDataSource {
+  EstablishmentRemoteDataSourceImpl({SupabaseClient? client})
+    : _injectedClient = client;
+
+  final SupabaseClient? _injectedClient;
   static bool _initialized = false;
   static Future<void> initialize() async {
+    if (_initialized) return;
     const url = String.fromEnvironment('SUPABASE_URL');
     const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
     if (url.isEmpty || key.isEmpty) return;
@@ -22,6 +27,7 @@ class EstablishmentRemoteDataSourceImpl
   }
 
   SupabaseClient get _client {
+    if (_injectedClient != null) return _injectedClient;
     if (!_initialized) {
       throw ConnectionExeption(
         message:
@@ -33,6 +39,7 @@ class EstablishmentRemoteDataSourceImpl
 
   @override
   Future<bool> submit(RegistrationDraft draft, String password) async {
+    if (_injectedClient == null) await initialize();
     final email = draft.admin.email.trim().toLowerCase();
     // Une confirmation déjà réalisée permet de reprendre après une coupure.
     if (_client.auth.currentUser?.email != email ||
@@ -40,6 +47,7 @@ class EstablishmentRemoteDataSourceImpl
       try {
         await _client.auth.signInWithPassword(email: email, password: password);
       } on AuthException catch (error) {
+        if (error.code == 'email_not_confirmed') return false;
         if (error.code != 'invalid_credentials') rethrow;
         final response = await _client.auth.signUp(
           email: email,
@@ -61,6 +69,7 @@ class EstablishmentRemoteDataSourceImpl
 
   @override
   Future<void> verify(RegistrationDraft draft, String code) async {
+    if (_injectedClient == null) await initialize();
     if (_client.auth.currentSession == null ||
         _client.auth.currentUser?.email !=
             draft.admin.email.trim().toLowerCase()) {
@@ -75,6 +84,7 @@ class EstablishmentRemoteDataSourceImpl
 
   @override
   Future<void> resend(String email) async {
+    if (_injectedClient == null) await initialize();
     await _client.auth.resend(
       type: OtpType.signup,
       email: email.trim().toLowerCase(),

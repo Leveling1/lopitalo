@@ -114,46 +114,14 @@ extension _RegistrationHandlers on EstablishmentBloc {
     Emitter<EstablishmentState> emit,
   ) async {
     if (state.busy || state.data == null) return;
-    if (_register != null && state.setup != null) {
-      final validation = await _validateStep((state.data!, 5));
-      if (validation.isLeft()) {
-        validation.fold(
-          (f) => emit(
-            state.copyWith(
-              message: f.message,
-              fieldErrors: f is RegistrationValidation ? f.errors : {},
-              step: f is RegistrationValidation ? f.step : null,
-            ),
-          ),
-          (_) {},
-        );
-        return;
-      }
+    if (_submit == null) {
       emit(
         state.copyWith(
-          busy: true,
-          message: '',
-          setup: RegistrationSetupMapper.fromDraft(
-            state.data!,
-            state.setup!,
-            _password,
-          ),
-        ),
-      );
-      await _onSubmitted(const EstablishmentSubmitted(), emit);
-      final completed = state.submitStatus == LoadStatus.success;
-      if (completed) _password = '';
-      emit(
-        state.copyWith(
-          busy: false,
-          completed: completed,
-          submitted: completed,
-          message: state.submitFailure?.message ?? '',
+          message: 'La création de compte en ligne est indisponible.',
         ),
       );
       return;
     }
-    if (_submit == null) return;
     emit(state.copyWith(busy: true, message: ''));
     final result = await _submit(
       SubmitRegistrationParams(state.data!, _password),
@@ -168,10 +136,40 @@ extension _RegistrationHandlers on EstablishmentBloc {
         ),
       ),
       (done) {
-        if (done) _password = '';
-        emit(state.copyWith(busy: false, submitted: true, completed: done));
+        if (!done) emit(state.copyWith(submitted: true));
       },
     );
+    if (result.isRight() && result.getOrElse(() => false)) {
+      await _completeRegistration(emit);
+    } else {
+      emit(state.copyWith(busy: false));
+    }
+  }
+
+  Future<void> _completeRegistration(Emitter<EstablishmentState> emit) async {
+    if (_register != null && state.setup != null) {
+      emit(
+        state.copyWith(
+          setup: RegistrationSetupMapper.fromDraft(
+            state.data!,
+            state.setup!,
+            _password,
+          ),
+        ),
+      );
+      await _createLocalRegistration(emit);
+      if (state.submitStatus != LoadStatus.success) {
+        emit(
+          state.copyWith(
+            busy: false,
+            message: state.submitFailure?.message ?? '',
+          ),
+        );
+        return;
+      }
+    }
+    _password = '';
+    emit(state.copyWith(busy: false, submitted: true, completed: true));
   }
 
   Future<void> _onVerified(
@@ -181,12 +179,10 @@ extension _RegistrationHandlers on EstablishmentBloc {
     if (state.busy || state.data == null || _verify == null) return;
     emit(state.copyWith(busy: true, message: ''));
     final result = await _verify((state.data!, event.code));
-    result.fold((f) => emit(state.copyWith(busy: false, message: f.message)), (
-      _,
-    ) {
-      _password = '';
-      emit(state.copyWith(busy: false, completed: true));
-    });
+    await result.fold<Future<void>>(
+      (f) async => emit(state.copyWith(busy: false, message: f.message)),
+      (_) => _completeRegistration(emit),
+    );
   }
 
   Future<void> _onResent(

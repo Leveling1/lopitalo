@@ -75,7 +75,10 @@ class EstablishmentBloc extends Bloc<EstablishmentEvent, EstablishmentState> {
       ),
     );
     on<EstablishmentRoleAdded>((e, emit) => _edit(emit, EditSetup.addRole));
-    on<EstablishmentSubmitted>(_onSubmitted);
+    on<EstablishmentSubmitted>((event, emit) async {
+      _password = state.setup?.owner.password ?? _password;
+      await _onRegistrationSubmitted(const RegistrationSubmitted(), emit);
+    });
   }
 
   EstablishmentBloc.fromDraft(
@@ -191,8 +194,7 @@ class EstablishmentBloc extends Bloc<EstablishmentEvent, EstablishmentState> {
     _emitDraft(emit, next, newService: typed ? '' : null);
   }
 
-  Future<void> _onSubmitted(
-    EstablishmentSubmitted event,
+  Future<void> _createLocalRegistration(
     Emitter<EstablishmentState> emit,
   ) async {
     final s = state.setup;

@@ -24,9 +24,8 @@ import 'package:lopitalo/features/establishment/domain/entities/registration_tem
 
 /// Base locale de la feature « Inscription d'un établissement ».
 ///
-/// Crée tout sur ce premier appareil, sans internet : l'établissement, son
-/// organisation, ses catalogues, le propriétaire et l'appareil lui-même.
-/// La vérification de l'e-mail du propriétaire passera par le serveur plus tard.
+/// Installe sur ce premier appareil l’établissement, son organisation, ses
+/// catalogues et le propriétaire, après confirmation de l’inscription en ligne.
 class EstablishmentLocalDataSource {
   EstablishmentLocalDataSource({
     required DatabaseManager manager,

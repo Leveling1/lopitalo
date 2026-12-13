@@ -18,7 +18,7 @@ import UIKit
   }
 }
 
-/// Protège l'écran des données de santé (docs/securite.md §4.6).
+/// Protège l'écran des données de santé (docs/securite.md §7.5).
 ///
 /// iOS ne permet pas d'interdire une capture. On affiche donc l'application
 /// dans la couche protégée du système (celle des champs de mot de passe) : la
@@ -78,10 +78,15 @@ final class ScreenShield {
     field.isUserInteractionEnabled = false
     window.addSubview(field)
     field.translatesAutoresizingMaskIntoConstraints = false
+    // La couche protégée doit partager l'origine et la taille de la fenêtre.
+    // Un champ de taille nulle centré décale tout le rendu d'un demi-écran.
     NSLayoutConstraint.activate([
-      field.centerXAnchor.constraint(equalTo: window.centerXAnchor),
-      field.centerYAnchor.constraint(equalTo: window.centerYAnchor),
+      field.leadingAnchor.constraint(equalTo: window.leadingAnchor),
+      field.trailingAnchor.constraint(equalTo: window.trailingAnchor),
+      field.topAnchor.constraint(equalTo: window.topAnchor),
+      field.bottomAnchor.constraint(equalTo: window.bottomAnchor),
     ])
+    window.layoutIfNeeded()
     guard let superlayer = window.layer.superlayer,
       let secure = field.layer.sublayers?.last
     else { return }

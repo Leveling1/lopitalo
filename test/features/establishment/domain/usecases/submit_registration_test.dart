@@ -11,6 +11,7 @@ class TestRegistrationStore implements RegistrationStore {
   final saved = <RegistrationDraft>[];
   int submissions = 0;
   bool completed = false;
+  Failure? submissionFailure;
   Either<Failure, void> result = const Right(null);
   @override
   Future<Either<Failure, void>> save(RegistrationDraft draft) async {
@@ -24,7 +25,9 @@ class TestRegistrationStore implements RegistrationStore {
     String password,
   ) async {
     submissions++;
-    return Right(completed);
+    return submissionFailure == null
+        ? Right(completed)
+        : Left(submissionFailure!);
   }
 
   @override

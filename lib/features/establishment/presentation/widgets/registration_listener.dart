@@ -8,8 +8,7 @@ import 'package:lopitalo/features/establishment/presentation/bloc/establishment_
 /// Suit la création de l'établissement : écran final si elle réussit,
 /// message sinon.
 ///
-/// Hors ligne, la vérification de l'e-mail (code envoyé par le serveur) est
-/// sautée : elle sera demandée à la première connexion au serveur.
+/// La création locale intervient après la confirmation par le serveur.
 class RegistrationListener extends StatelessWidget {
   const RegistrationListener({super.key, required this.child});
 

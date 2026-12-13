@@ -3,6 +3,7 @@ import 'package:lopitalo/features/establishment/domain/repositories/registration
 import 'package:lopitalo/features/establishment/domain/repositories/registration_store.dart';
 import 'package:lopitalo/features/establishment/data/repositories/registration_store_impl.dart';
 import 'package:lopitalo/features/establishment/domain/usecases/save_registration.dart';
+import 'package:lopitalo/features/establishment/domain/usecases/submit_registration.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lopitalo/core/access/current_account.dart';
@@ -151,6 +152,9 @@ Future<void> initDi() async {
   );
   sl.registerLazySingleton(() => GetRegistrationDraft(sl()));
   sl.registerLazySingleton(() => SaveRegistration(sl()));
+  sl.registerLazySingleton(() => SubmitRegistration(sl()));
+  sl.registerLazySingleton(() => VerifyRegistration(sl()));
+  sl.registerLazySingleton(() => ResendRegistration(sl()));
 
   /* =============================REPOSITORIES=========================== */
   sl.registerLazySingleton<OnboardingRepository>(
@@ -244,7 +248,15 @@ Future<void> initDi() async {
     ),
   );
   sl.registerFactory<EstablishmentBloc>(
-    () => EstablishmentBloc(sl(), sl(), save: sl(), getDraft: sl()),
+    () => EstablishmentBloc(
+      sl(),
+      sl(),
+      save: sl(),
+      getDraft: sl(),
+      submit: sl(),
+      verify: sl(),
+      resend: sl(),
+    ),
   );
   sl.registerFactory<HomeBloc>(
     () => HomeBloc(

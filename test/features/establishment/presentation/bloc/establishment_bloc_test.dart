@@ -1,9 +1,11 @@
+import '../../domain/usecases/submit_registration_test.dart'
+    show TestRegistrationStore;
+import 'package:lopitalo/features/establishment/domain/usecases/submit_registration.dart';
 import 'package:lopitalo/features/establishment/domain/usecases/edit_registration.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_location.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
-import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/session/session.dart';
 import 'package:lopitalo/features/establishment/data/templates/general_hospital_template.dart';
@@ -46,12 +48,17 @@ Future<void> _settle() => Future<void>.delayed(Duration.zero);
 void main() {
   late _FakeRepository repo;
   late EstablishmentBloc bloc;
+  late TestRegistrationStore store;
 
   setUp(() async {
     repo = _FakeRepository();
+    store = TestRegistrationStore()..completed = true;
     bloc = EstablishmentBloc(
       GetRegistrationTemplate(repo),
       RegisterEstablishment(repo),
+      submit: SubmitRegistration(store),
+      verify: VerifyRegistration(store),
+      resend: ResendRegistration(store),
     );
     bloc.add(const EstablishmentRequested());
     await _settle();
@@ -98,8 +105,8 @@ void main() {
   test('refuse une inscription incomplète', () async {
     bloc.add(const EstablishmentSubmitted());
     await _settle();
-    expect(bloc.state.submitStatus, LoadStatus.failure);
-    expect(bloc.state.submitFailure, isA<ValidationFailure>());
+    expect(bloc.state.completed, isFalse);
+    expect(bloc.state.message, isNotEmpty);
     expect(repo.registered, isNull);
   });
 
@@ -109,6 +116,9 @@ void main() {
     field(SetupField.ownerFirstName, 'Alice');
     field(SetupField.ownerEmail, 'alice@exemple.test');
     field(SetupField.ownerPassword, 'MotDePasse1');
+    field(SetupField.country, RegistrationLocation.defaultCountry);
+    field(SetupField.city, RegistrationLocation.defaultCity);
+    bloc.add(const EstablishmentRoomAdded('Salle fictive', 'F', 1));
     bloc.add(const EstablishmentSubmitted());
     await _settle();
     await _settle();
@@ -118,7 +128,7 @@ void main() {
     expect(repo.registered!.owner.email, 'alice@exemple.test');
   });
   test(
-    'le nouvel assistant crée une vraie session locale après les modifications',
+    'le nouvel assistant crée une session locale après le succès distant',
     () async {
       final ready = bloc.stream.firstWhere(
         (s) => s.completed || s.message.isNotEmpty,
@@ -149,6 +159,87 @@ void main() {
       expect(repo.registered!.services.first.rooms.single.beds, ['F1', 'F2']);
       expect(repo.registered!.roles.first.isSystem, isTrue);
       expect(repo.registered!.services.last.technical, isTrue);
+      expect(repo.registered!.owner.password, 'MotDePasseFictif42');
+    },
+  );
+  Future<void> prepareRegistration() async {
+    for (final (f, v) in [
+      (RegistrationField.name, 'Établissement fictif'),
+      (RegistrationField.country, RegistrationLocation.defaultCountry),
+      (RegistrationField.city, RegistrationLocation.defaultCity),
+      (RegistrationField.lastName, 'Testeur'),
+      (RegistrationField.firstName, 'Alice'),
+      (RegistrationField.email, 'alice@example.invalid'),
+    ]) {
+      bloc.add(RegistrationEdited(f, v));
+    }
+    bloc.add(
+      const RegistrationEdited(RegistrationField.addRoom, {
+        'name': 'Salle fictive',
+        'prefix': 'F',
+        'count': '2',
+      }),
+    );
+    bloc.add(const RegistrationPasswordChanged('MotDePasseFictif42'));
+  }
+
+  test('attend le code avant de créer la session locale', () async {
+    store.completed = false;
+    await prepareRegistration();
+    final pending = bloc.stream.firstWhere((s) => s.submitted && !s.busy);
+    bloc.add(const RegistrationSubmitted());
+    await pending;
+    expect(store.submissions, 1);
+    expect(repo.registered, isNull);
+    expect(bloc.state.completed, isFalse);
+    expect(bloc.state.data!.session, isNull);
+
+    final completed = bloc.stream.firstWhere((s) => s.completed);
+    bloc.add(const RegistrationVerified('123456'));
+    await completed;
+    expect(repo.registered!.owner.password, 'MotDePasseFictif42');
+    expect(bloc.state.data!.session, isNotNull);
+  });
+
+  test('un code refusé ne crée aucune session locale', () async {
+    store.completed = false;
+    store.result = Left(ConnectionFailure(message: 'Code fictif refusé'));
+    await prepareRegistration();
+    final pending = bloc.stream.firstWhere((s) => s.submitted && !s.busy);
+    bloc.add(const RegistrationSubmitted());
+    await pending;
+    final refused = bloc.stream.firstWhere(
+      (s) => s.message.isNotEmpty && !s.busy,
+    );
+    bloc.add(const RegistrationVerified('000000'));
+    await refused;
+    expect(repo.registered, isNull);
+    expect(bloc.state.completed, isFalse);
+    expect(bloc.state.message, 'Code fictif refusé');
+  });
+
+  test(
+    'une erreur réseau conserve le formulaire sans créer de session',
+    () async {
+      store.submissionFailure = ConnectionFailure(
+        message: 'Réseau fictif indisponible',
+      );
+      await prepareRegistration();
+      final refused = bloc.stream.firstWhere(
+        (s) => s.message.isNotEmpty && !s.busy,
+      );
+      bloc.add(const RegistrationSubmitted());
+      await refused;
+      expect(repo.registered, isNull);
+      expect(bloc.state.submitted, isFalse);
+      expect(bloc.state.completed, isFalse);
+      expect(bloc.state.data!.admin.email, 'alice@example.invalid');
+      expect(bloc.state.message, 'Réseau fictif indisponible');
+
+      store.submissionFailure = null;
+      final completed = bloc.stream.firstWhere((s) => s.completed);
+      bloc.add(const RegistrationSubmitted());
+      await completed;
       expect(repo.registered!.owner.password, 'MotDePasseFictif42');
     },
   );
