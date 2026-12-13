@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -31,17 +32,24 @@ class LabExamsScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.only(bottom: AppDimens.fabClearance),
                 children: [
-                  const SectionHeader(title: 'Résultat disponible'),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimens.space16,
+                  if (!data.hasPatient)
+                    const EmptyState(
+                      icon: AppIcons.user,
+                      title: "Ouvrez d'abord la fiche d'un patient",
                     ),
-                    child: NewResultCard(
-                      exam: data.newResult,
-                      flags: data.newResultFlags,
-                      onTap: () => context.push(AppRoutes.labResult),
+                  if (data.result case final result?) ...[
+                    const SectionHeader(title: 'Résultat disponible'),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimens.space16,
+                      ),
+                      child: NewResultCard(
+                        exam: result.exam,
+                        flags: result.flags,
+                        onTap: () => context.push(AppRoutes.labResult),
+                      ),
                     ),
-                  ),
+                  ],
                   SectionHeader(
                     title: 'En cours',
                     meta: '${data.tracks.length}',
@@ -55,15 +63,16 @@ class LabExamsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            Positioned(
-              right: AppDimens.space16,
-              bottom: AppDimens.space16,
-              child: AppFab(
-                icon: AppIcons.add,
-                label: 'Demander',
-                onPressed: () => context.push(AppRoutes.labRequest),
+            if (data.hasPatient)
+              Positioned(
+                right: AppDimens.space16,
+                bottom: AppDimens.space16,
+                child: AppFab(
+                  icon: AppIcons.add,
+                  label: 'Demander',
+                  onPressed: () => context.push(AppRoutes.labRequest),
+                ),
               ),
-            ),
           ],
         ),
       ),

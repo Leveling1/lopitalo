@@ -63,7 +63,7 @@ import 'package:lopitalo/features/lab/data/data_sources/local_datasource/lab_loc
 import 'package:lopitalo/features/lab/data/data_sources/remote_datasource/lab_remote_datasource.dart';
 import 'package:lopitalo/features/lab/data/repositories/lab_repository_impl.dart';
 import 'package:lopitalo/features/lab/domain/repositories/lab_repository.dart';
-import 'package:lopitalo/features/lab/domain/usecases/get_lab_data.dart';
+import 'package:lopitalo/features/lab/domain/usecases/lab_usecases.dart';
 import 'package:lopitalo/features/lab/presentation/bloc/lab_bloc.dart';
 import 'package:lopitalo/features/onboarding/data/data_sources/local_datasource/onboarding_local_datasource.dart';
 import 'package:lopitalo/features/onboarding/data/data_sources/remote_datasource/onboarding_remote_datasource.dart';
@@ -189,7 +189,10 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => GetVitalsData(sl(), sl()));
   sl.registerLazySingleton(() => RecordVitals(sl(), sl()));
   sl.registerLazySingleton(() => GetHandoverData(sl()));
-  sl.registerLazySingleton(() => GetLabData(sl()));
+  sl.registerLazySingleton(() => GetLabData(sl(), sl()));
+  sl.registerLazySingleton(() => RequestExams(sl(), sl()));
+  sl.registerLazySingleton(() => ReceiveSample(sl(), sl()));
+  sl.registerLazySingleton(() => RecordLabResult(sl(), sl()));
   sl.registerLazySingleton(() => GetAlertsData(sl()));
   sl.registerLazySingleton(() => GetStaffData(sl(), sl()));
   sl.registerLazySingleton(() => CreateStaffAccount(sl(), sl()));
@@ -241,7 +244,15 @@ Future<void> initDi() async {
     () => VitalsBloc(getVitalsData: sl(), record: sl(), watch: sl()),
   );
   sl.registerFactory<HandoverBloc>(() => HandoverBloc(sl()));
-  sl.registerFactory<LabBloc>(() => LabBloc(sl()));
+  sl.registerFactory<LabBloc>(
+    () => LabBloc(
+      getLabData: sl(),
+      requestExams: sl(),
+      receiveSample: sl(),
+      recordResult: sl(),
+      watch: sl(),
+    ),
+  );
   sl.registerFactory<AlertsBloc>(() => AlertsBloc(sl()));
   sl.registerFactory<UsersBloc>(
     () => UsersBloc(
@@ -340,7 +351,15 @@ Future<void> initDi() async {
   sl.registerLazySingleton<HandoverRemoteDataSource>(
     () => HandoverRemoteDataSourceImpl(),
   );
-  sl.registerLazySingleton<LabLocalDataSource>(() => LabLocalDataSource());
+  sl.registerLazySingleton<LabLocalDataSource>(
+    () => LabLocalDataSource(
+      manager: sl(),
+      writer: sl(),
+      reader: sl(),
+      context: sl(),
+      current: sl(),
+    ),
+  );
   sl.registerLazySingleton<LabRemoteDataSource>(
     () => LabRemoteDataSourceImpl(),
   );

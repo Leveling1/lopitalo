@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/features/lab/presentation/widgets/lab_action_listener.dart';
+import 'package:lopitalo/features/lab/presentation/bloc/lab_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -27,77 +30,88 @@ class _LabRequestScreenState extends State<LabRequestScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return LabBuilder(
-      builder: (context, data) {
-        final chosen = _chosen ??= {
-          for (var i = 0; i < data.catalog.length; i++)
-            if (data.catalog[i].selected) i,
-        };
-        final n = chosen.length;
-        return AppPage(
-          topBar: AppTopBar(
-            title: 'Demander des examens',
-            subtitle: data.patient,
-            leading: TopBarLeading.close,
-          ),
-          footer: FormFooter(
-            children: [
-              AppButton(
-                label: n > 1 ? 'Envoyer $n demandes' : 'Envoyer la demande',
-                onPressed: n == 0 ? null : () => context.pop(),
-              ),
-            ],
-          ),
-          body: CenteredContent(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: AppDimens.space16),
+    return LabActionListener(
+      actions: const {LabAction.order},
+      onSuccess: () => context.pop(),
+      child: LabBuilder(
+        builder: (context, data) {
+          final chosen = _chosen ??= {
+            for (var i = 0; i < data.catalog.length; i++)
+              if (data.catalog[i].selected) i,
+          };
+          final bloc = context.read<LabBloc>();
+          final n = chosen.length;
+          return AppPage(
+            topBar: AppTopBar(
+              title: 'Demander des examens',
+              subtitle: data.patient,
+              leading: TopBarLeading.close,
+            ),
+            footer: FormFooter(
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    AppDimens.space16,
-                    AppDimens.space16,
-                    AppDimens.space16,
-                    AppDimens.space4,
-                  ),
-                  child: AppInput(
-                    placeholder: 'Chercher un examen',
-                    leadingIcon: AppIcons.search,
-                  ),
-                ),
-                SectionHeader(
-                  title: 'Examens',
-                  meta: n > 1 ? '$n choisis' : '$n choisi',
-                ),
-                DividedColumn(
-                  children: [
-                    for (var i = 0; i < data.catalog.length; i++)
-                      ExamCheckRow(
-                        name: data.catalog[i].name,
-                        selected: chosen.contains(i),
-                        onChanged: (v) => setState(
-                          () => v ? chosen.add(i) : chosen.remove(i),
+                AppButton(
+                  label: n > 1 ? 'Envoyer $n demandes' : 'Envoyer la demande',
+                  onPressed: n == 0
+                      ? null
+                      : () => bloc.add(
+                          LabExamsOrdered([
+                            for (final i in chosen) data.catalog[i].id,
+                          ], urgent: _urgent),
                         ),
-                      ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppDimens.space16,
-                    AppDimens.space12,
-                    AppDimens.space16,
-                    AppDimens.space0,
-                  ),
-                  child: UrgentToggle(
-                    hint: data.urgentHint,
-                    value: _urgent,
-                    onChanged: (v) => setState(() => _urgent = v),
-                  ),
                 ),
               ],
             ),
-          ),
-        );
-      },
+            body: CenteredContent(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: AppDimens.space16),
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppDimens.space16,
+                      AppDimens.space16,
+                      AppDimens.space16,
+                      AppDimens.space4,
+                    ),
+                    child: AppInput(
+                      placeholder: 'Chercher un examen',
+                      leadingIcon: AppIcons.search,
+                    ),
+                  ),
+                  SectionHeader(
+                    title: 'Examens',
+                    meta: n > 1 ? '$n choisis' : '$n choisi',
+                  ),
+                  DividedColumn(
+                    children: [
+                      for (var i = 0; i < data.catalog.length; i++)
+                        ExamCheckRow(
+                          name: data.catalog[i].name,
+                          selected: chosen.contains(i),
+                          onChanged: (v) => setState(
+                            () => v ? chosen.add(i) : chosen.remove(i),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimens.space16,
+                      AppDimens.space12,
+                      AppDimens.space16,
+                      AppDimens.space0,
+                    ),
+                    child: UrgentToggle(
+                      hint: data.urgentHint,
+                      value: _urgent,
+                      onChanged: (v) => setState(() => _urgent = v),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

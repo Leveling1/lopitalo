@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
@@ -8,6 +9,7 @@ import 'package:lopitalo/core/widgets/data/priority_tag.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
 import 'package:lopitalo/features/lab/domain/entities/lab_data.dart';
+import 'package:lopitalo/features/lab/presentation/bloc/lab_bloc.dart';
 
 /// Demande dans la file : examen, patient, étape, attente en minutes.
 class LabQueueRow extends StatelessWidget {
@@ -69,9 +71,16 @@ class LabQueueRow extends StatelessWidget {
 
 /// Toutes les demandes en tableau (poste du laboratoire).
 class LabQueueTable extends StatelessWidget {
-  const LabQueueTable({super.key, required this.queue});
+  const LabQueueTable({
+    super.key,
+    required this.queue,
+    required this.selectedId,
+    required this.onTap,
+  });
 
   final List<LabRequest> queue;
+  final String? selectedId;
+  final ValueChanged<LabRequest> onTap;
 
   @override
   Widget build(BuildContext context) => AppTable(
@@ -111,8 +120,8 @@ class LabQueueTable extends StatelessWidget {
             ),
             AppTableText(queue[i].state),
           ],
-          highlighted: i == 0,
-          onTap: () {},
+          highlighted: queue[i].id == selectedId,
+          onTap: () => onTap(queue[i]),
         ),
     ],
   );
@@ -122,40 +131,54 @@ class LabQueueTable extends StatelessWidget {
 class ResultFields extends StatelessWidget {
   const ResultFields({
     super.key,
-    required this.params,
+    required this.entry,
     this.withComment = true,
     this.gap = AppDimens.space14,
     this.padding = const EdgeInsets.all(AppDimens.space16),
   });
 
-  final List<ResultParam> params;
+  final LabEntry entry;
   final bool withComment;
   final double gap;
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => FormStack(
-    gap: gap,
-    padding: padding,
-    children: [
-      for (var i = 0; i < params.length; i++)
-        AppField(
-          label: params[i].name,
-          hint: params[i].hint,
-          error: params[i].alert,
-          child: AppInput(
-            initialValue: params[i].value,
-            size: AppInputSize.result,
-            unit: params[i].unit,
-            look: params[i].alert ? AppInputLook.error : AppInputLook.normal,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+  Widget build(BuildContext context) {
+    final bloc = context.read<LabBloc>();
+    final params = entry.params;
+    return FormStack(
+      gap: gap,
+      padding: padding,
+      children: [
+        for (final p in params)
+          AppField(
+            // Une autre demande : des champs neufs.
+            key: ValueKey('${entry.requestId}-${p.id}'),
+            label: p.name,
+            hint: p.hint,
+            error: p.alert,
+            child: AppInput(
+              initialValue: p.value,
+              size: AppInputSize.result,
+              unit: p.unit,
+              look: p.alert ? AppInputLook.error : AppInputLook.normal,
+              keyboardType: p.numeric
+                  ? const TextInputType.numberWithOptions(decimal: true)
+                  : TextInputType.text,
+              onChanged: (v) => bloc.add(LabValueChanged(p.id, v)),
+            ),
           ),
-        ),
-      if (withComment)
-        const AppField(
-          label: 'Commentaire',
-          child: AppInput(placeholder: 'Facultatif', multiline: true),
-        ),
-    ],
-  );
+        if (withComment)
+          AppField(
+            key: ValueKey('${entry.requestId}-comment'),
+            label: 'Commentaire',
+            child: AppInput(
+              placeholder: 'Facultatif',
+              multiline: true,
+              onChanged: (v) => bloc.add(LabCommentChanged(v)),
+            ),
+          ),
+      ],
+    );
+  }
 }

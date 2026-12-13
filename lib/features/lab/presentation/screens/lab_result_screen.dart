@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/charts/sparkline.dart';
@@ -19,84 +20,101 @@ class LabResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.text;
     return LabBuilder(
-      builder: (context, data) => AppPage(
-        topBar: AppTopBar(
-          title: data.resultExam,
-          subtitle: '${data.patient} · ${data.resultDate}',
-          leading: TopBarLeading.back,
-        ),
-        body: CenteredContent(
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: AppDimens.space16),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimens.space16,
-                  AppDimens.space16,
-                  AppDimens.space16,
-                  AppDimens.space0,
-                ),
-                child: AlarmBanner(
-                  tone: AlarmTone.soft,
-                  icon: AppIcons.alert,
-                  title: data.resultAlarm,
-                  subtitle: data.resultValidatedBy,
-                ),
+      builder: (context, data) {
+        final result = data.result;
+        if (result == null) {
+          return AppPage(
+            topBar: const AppTopBar(
+              title: 'Résultat',
+              leading: TopBarLeading.back,
+            ),
+            body: const Center(
+              child: EmptyState(
+                icon: AppIcons.checkCircle,
+                title: 'Aucun résultat pour ce patient',
               ),
-              const SectionHeader(
-                title: 'Résultats',
-                meta: '3 derniers examens',
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.space8,
-                ),
-                child: AppTable(
-                  columns: const [
-                    AppTableColumn('Paramètre', flex: 1),
-                    AppTableColumn('Valeur'),
-                    AppTableColumn('Évolution'),
-                  ],
-                  rows: [
-                    for (final p in data.params)
-                      AppTableRow([
-                        AppTableText(
-                          p.name,
-                          bold: true,
-                          secondary: '${p.normal} ${p.unit}',
-                        ),
-                        Text(
-                          p.value,
-                          style: p.alert
-                              ? t.monoStrong.copyWith(
-                                  color: context.palette.urgent,
-                                )
-                              : t.mono,
-                        ),
-                        Sparkline(
-                          values: p.history,
-                          normalLow: p.normalLow,
-                          normalHigh: p.normalHigh,
-                          min: p.min,
-                          max: p.max,
-                        ),
-                      ]),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimens.space16,
-                  AppDimens.space8,
-                  AppDimens.space16,
-                  AppDimens.space0,
-                ),
-                child: Text(data.resultNote, style: t.caption),
-              ),
-            ],
+            ),
+          );
+        }
+        return AppPage(
+          topBar: AppTopBar(
+            title: result.exam,
+            subtitle: '${data.patient} · ${result.date}',
+            leading: TopBarLeading.back,
           ),
-        ),
-      ),
+          body: CenteredContent(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: AppDimens.space16),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimens.space16,
+                    AppDimens.space16,
+                    AppDimens.space16,
+                    AppDimens.space0,
+                  ),
+                  child: AlarmBanner(
+                    tone: AlarmTone.soft,
+                    icon: AppIcons.alert,
+                    title: result.alarm,
+                    subtitle: result.validatedBy,
+                  ),
+                ),
+                const SectionHeader(
+                  title: 'Résultats',
+                  meta: '3 derniers examens',
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimens.space8,
+                  ),
+                  child: AppTable(
+                    columns: const [
+                      AppTableColumn('Paramètre', flex: 1),
+                      AppTableColumn('Valeur'),
+                      AppTableColumn('Évolution'),
+                    ],
+                    rows: [
+                      for (final p in result.params)
+                        AppTableRow([
+                          AppTableText(
+                            p.name,
+                            bold: true,
+                            secondary: '${p.normal} ${p.unit}',
+                          ),
+                          Text(
+                            p.value,
+                            style: p.alert
+                                ? t.monoStrong.copyWith(
+                                    color: context.palette.urgent,
+                                  )
+                                : t.mono,
+                          ),
+                          Sparkline(
+                            values: p.history,
+                            normalLow: p.normalLow,
+                            normalHigh: p.normalHigh,
+                            min: p.min,
+                            max: p.max,
+                          ),
+                        ]),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimens.space16,
+                    AppDimens.space8,
+                    AppDimens.space16,
+                    AppDimens.space0,
+                  ),
+                  child: Text(result.note, style: t.caption),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

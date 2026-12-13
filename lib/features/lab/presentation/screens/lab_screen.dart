@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
-import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/data/app_tag.dart';
 import 'package:lopitalo/core/widgets/data/list_row.dart';
-import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/feedback/alarm_banner.dart';
 import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/core/widgets/forms/segmented_control.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
-import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/lab/domain/entities/lab_data.dart';
+import 'package:lopitalo/features/lab/presentation/bloc/lab_bloc.dart';
+import 'package:lopitalo/features/lab/presentation/widgets/lab_action_listener.dart';
 import 'package:lopitalo/features/lab/presentation/widgets/lab_builder.dart';
+import 'package:lopitalo/features/lab/presentation/widgets/lab_entry_pane.dart';
 import 'package:lopitalo/features/lab/presentation/widgets/lab_queue_parts.dart';
 
 /// File du laboratoire : l'attente en minutes, l'urgent d'abord.
@@ -26,30 +27,43 @@ class LabScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
-    return LabBuilder(
-      builder: (context, data) => AppPage(
-        navigation: true,
-        topBar: MainTopBar(
-          title: 'File du labo',
-          subtitle: data.queueSubtitle,
-          desktopTitle: 'Laboratoire',
-          searchHint: 'Rechercher un patient, un examen',
-          serviceSelector: false,
+    return LabActionListener(
+      actions: const {LabAction.receive, LabAction.result},
+      child: LabBuilder(
+        builder: (context, data) => AppPage(
+          navigation: true,
+          topBar: MainTopBar(
+            title: 'File du labo',
+            subtitle: data.queueSubtitle,
+            desktopTitle: 'Laboratoire',
+            searchHint: 'Rechercher un patient, un examen',
+            serviceSelector: false,
+          ),
+          body: BlocSelector<LabBloc, LabState, LabQueueFilter>(
+            selector: (s) => s.filter,
+            builder: (context, filter) => switch (layout) {
+              AppLayout.phone => _PhoneQueue(data: data, filter: filter),
+              AppLayout.tablet => _TabletQueue(data: data, filter: filter),
+              AppLayout.desktop => _DesktopQueue(data: data, filter: filter),
+            },
+          ),
         ),
-        body: switch (layout) {
-          AppLayout.phone => _PhoneQueue(data: data),
-          AppLayout.tablet => _TabletQueue(data: data),
-          AppLayout.desktop => _DesktopQueue(data: data),
-        },
       ),
     );
   }
 }
 
+/// Onglets du téléphone et de la tablette : chacun montre un filtre.
 class _QueueTabs extends StatelessWidget {
-  const _QueueTabs({required this.labels});
+  const _QueueTabs({
+    required this.labels,
+    required this.filters,
+    required this.filter,
+  });
 
   final List<String> labels;
+  final List<LabQueueFilter> filters;
+  final LabQueueFilter filter;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -59,125 +73,118 @@ class _QueueTabs extends StatelessWidget {
       AppDimens.space16,
       AppDimens.space4,
     ),
-    child: SegmentedControl(labels: labels, selected: 0, onChanged: (_) {}),
+    child: SegmentedControl(
+      labels: labels,
+      selected: filters.indexOf(filter).clamp(0, filters.length - 1),
+      onChanged: (i) =>
+          context.read<LabBloc>().add(LabFilterChanged(filters[i])),
+    ),
   );
 }
+
+/// Filtre montré par les onglets : « Toutes » n'y figure pas.
+LabQueueFilter _tabFilter(LabQueueFilter f, List<LabQueueFilter> tabs) =>
+    tabs.contains(f) ? f : tabs.first;
 
 class _PhoneQueue extends StatelessWidget {
-  const _PhoneQueue({required this.data});
+  const _PhoneQueue({required this.data, required this.filter});
 
   final LabData data;
+  final LabQueueFilter filter;
+
+  static const _tabs = [
+    LabQueueFilter.urgent,
+    LabQueueFilter.toReceive,
+    LabQueueFilter.inProgress,
+  ];
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.only(bottom: AppDimens.space16),
-    children: [
-      _QueueTabs(labels: data.queueTabs),
-      DividedColumn(
-        children: [
-          for (final r in data.urgentQueue)
-            LabQueueRow(
-              request: r,
-              onTap: () => context.push(AppRoutes.labEntry),
-            ),
-        ],
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppDimens.space16,
-          AppDimens.space12,
-          AppDimens.space16,
-          AppDimens.space0,
-        ),
-        child: AlarmBanner(
-          tone: AlarmTone.soft,
-          icon: AppIcons.bell,
-          title: data.reminder,
-          subtitle: data.reminderDetail,
-          onTap: () => context.push(AppRoutes.alertReminder),
-        ),
-      ),
-    ],
-  );
-}
-
-/// Saisie de l'examen choisi, à droite de la file.
-class _EntryPane extends StatelessWidget {
-  const _EntryPane({required this.data, this.desktop = false});
-
-  final LabData data;
-  final bool desktop;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Expanded(
-        child: ListView(
+  Widget build(BuildContext context) {
+    final shown = _tabFilter(filter, _tabs);
+    return ListView(
+      padding: const EdgeInsets.only(bottom: AppDimens.space16),
+      children: [
+        _QueueTabs(labels: data.queueTabs, filters: _tabs, filter: shown),
+        DividedColumn(
           children: [
-            SectionHeader(
-              title: '${data.resultExam} · ${data.resultPatient}',
-              meta: desktop ? null : data.resultPlace,
-              padding: EdgeInsets.fromLTRB(
-                AppDimens.space16,
-                desktop ? AppDimens.space20 : AppDimens.space18,
-                AppDimens.space16,
-                AppDimens.space10,
+            for (final r in data.queue(shown))
+              LabQueueRow(
+                request: r,
+                onTap: () {
+                  context.read<LabBloc>().add(LabRequestSelected(r.id));
+                  context.push(AppRoutes.labEntry);
+                },
               ),
-            ),
-            ResultFields(
-              params: data.params,
-              withComment: false,
-              gap: desktop ? AppDimens.space12 : AppDimens.space14,
-              padding: const EdgeInsets.fromLTRB(
-                AppDimens.space16,
-                AppDimens.space0,
-                AppDimens.space16,
-                AppDimens.space16,
-              ),
-            ),
           ],
         ),
-      ),
-      FormFooter(
-        children: [AppButton(label: 'Valider le résultat', onPressed: () {})],
-      ),
-    ],
-  );
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimens.space16,
+            AppDimens.space12,
+            AppDimens.space16,
+            AppDimens.space0,
+          ),
+          child: AlarmBanner(
+            tone: AlarmTone.soft,
+            icon: AppIcons.bell,
+            title: data.reminder,
+            subtitle: data.reminderDetail,
+            onTap: () => context.push(AppRoutes.alertReminder),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _TabletQueue extends StatelessWidget {
-  const _TabletQueue({required this.data});
+  const _TabletQueue({required this.data, required this.filter});
 
   final LabData data;
+  final LabQueueFilter filter;
+
+  static const _tabs = [LabQueueFilter.urgent, LabQueueFilter.toReceive];
 
   @override
-  Widget build(BuildContext context) => SplitPanes(
-    children: [
-      Pane(
-        width: AppDimens.labQueuePaneWidth,
-        divider: PaneDivider.right,
-        child: ListView(
-          children: [
-            _QueueTabs(labels: data.queueTabsShort),
-            DividedColumn(
-              children: [
-                for (final (i, r) in data.urgentQueue.indexed)
-                  LabQueueRow(request: r, highlighted: i == 0, onTap: () {}),
-              ],
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final shown = _tabFilter(filter, _tabs);
+    return SplitPanes(
+      children: [
+        Pane(
+          width: AppDimens.labQueuePaneWidth,
+          divider: PaneDivider.right,
+          child: ListView(
+            children: [
+              _QueueTabs(
+                labels: data.queueTabsShort,
+                filters: _tabs,
+                filter: shown,
+              ),
+              DividedColumn(
+                children: [
+                  for (final r in data.queue(shown))
+                    LabQueueRow(
+                      request: r,
+                      highlighted: r.id == data.entry?.requestId,
+                      onTap: () =>
+                          context.read<LabBloc>().add(LabRequestSelected(r.id)),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
-      Pane(child: _EntryPane(data: data)),
-    ],
-  );
+        Pane(child: LabEntryPane(entry: data.entry)),
+      ],
+    );
+  }
 }
 
 class _DesktopQueue extends StatelessWidget {
-  const _DesktopQueue({required this.data});
+  const _DesktopQueue({required this.data, required this.filter});
 
   final LabData data;
+  final LabQueueFilter filter;
 
   @override
   Widget build(BuildContext context) => SplitPanes(
@@ -194,8 +201,13 @@ class _DesktopQueue extends StatelessWidget {
                 Expanded(
                   child: ChipWrap(
                     children: [
-                      for (var i = 0; i < data.queueFilters.length; i++)
-                        AppChip(label: data.queueFilters[i], selected: i == 0),
+                      for (final (i, f) in LabQueueFilter.values.indexed)
+                        AppChip(
+                          label: data.queueFilters[i],
+                          selected: f == filter,
+                          onTap: () =>
+                              context.read<LabBloc>().add(LabFilterChanged(f)),
+                        ),
                     ],
                   ),
                 ),
@@ -207,14 +219,19 @@ class _DesktopQueue extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppDimens.space8),
-            LabQueueTable(queue: data.queue),
+            LabQueueTable(
+              queue: data.queue(filter),
+              selectedId: data.entry?.requestId,
+              onTap: (r) =>
+                  context.read<LabBloc>().add(LabRequestSelected(r.id)),
+            ),
           ],
         ),
       ),
       Pane(
         width: AppDimens.labEntryPaneWidth,
         divider: PaneDivider.left,
-        child: _EntryPane(data: data, desktop: true),
+        child: LabEntryPane(entry: data.entry, desktop: true),
       ),
     ],
   );
