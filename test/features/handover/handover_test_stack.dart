@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/database/services/care_task_store.dart';
 import 'package:lopitalo/features/handover/data/data_sources/local_datasource/handover_local_datasource.dart';
 
 import '../../support/clinic_stack.dart';
@@ -12,5 +13,6 @@ HandoverLocalDataSource handoverSource(
   context: s.clinical,
   current: s.current,
   sessions: s.sessions,
+  tasks: CareTaskStore(s.t.manager, s.t.writer),
   now: now,
 );

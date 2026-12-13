@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:lopitalo/features/home/presentation/bloc/home_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -28,7 +30,13 @@ class TodoCard extends StatelessWidget {
     return AppCard(
       style: AppCardStyle.outlined,
       padding: EdgeInsets.zero,
-      onTap: () => context.push(AppRoutes.patientFile),
+      onTap: () {
+        final id = todo.patientId;
+        if (id != null) {
+          context.read<HomeBloc>().add(HomePatientOpened(id, todo.admissionId));
+        }
+        context.push(AppRoutes.patientFile);
+      },
       semanticLabel:
           'Lit ${todo.bed}, ${todo.patient}, ${todo.priority}, ${todo.reason}',
       child: Stack(

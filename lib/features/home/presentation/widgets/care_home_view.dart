@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:lopitalo/features/home/presentation/bloc/home_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -29,7 +31,17 @@ class HomeAlarmBanner extends StatelessWidget {
       title: alarm.title,
       subtitle: alarm.subtitle,
       trailing: const AppIcon(AppIcons.chevronRight),
-      onTap: () => context.push(AppRoutes.alertReminder),
+      onTap: () {
+        final id = alarm.patientId;
+        if (id != null) {
+          context.read<HomeBloc>().add(
+            HomePatientOpened(id, alarm.admissionId),
+          );
+        }
+        context.push(
+          alarm.exam ? AppRoutes.alertReminder : AppRoutes.patientFile,
+        );
+      },
     ),
   );
 }
@@ -44,7 +56,7 @@ class UrgentColumn extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      HomeAlarmBanner(alarm: data.alarm),
+      if (data.alarm case final alarm?) HomeAlarmBanner(alarm: alarm),
       SectionHeader(
         title: 'À voir maintenant',
         meta: '${data.todos.length} patients',

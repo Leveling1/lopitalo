@@ -1,53 +1,52 @@
-import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
-import 'package:lopitalo/core/errors/failure.dart';
-import 'package:lopitalo/features/home/data/data_sources/local_datasource/home_fixtures.dart';
-import 'package:lopitalo/features/home/domain/entities/home_overview.dart';
-import 'package:lopitalo/features/home/domain/repositories/home_repository.dart';
-import 'package:lopitalo/features/home/domain/usecases/get_home_overview.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
+import 'package:lopitalo/features/home/data/repositories/home_repository_impl.dart';
+import 'package:lopitalo/features/home/domain/usecases/home_usecases.dart';
 import 'package:lopitalo/features/home/presentation/bloc/home_bloc.dart';
 
-class _FakeRepository implements HomeRepository {
-  _FakeRepository(this.result);
-
-  final Either<Failure, HomeOverview> result;
-
-  @override
-  Future<Either<Failure, HomeOverview>> getHomeOverview() async => result;
-}
-
-HomeBloc _bloc(Either<Failure, HomeOverview> result) =>
-    HomeBloc(GetHomeOverview(_FakeRepository(result)));
+import '../../../../support/clinic_stack.dart';
+import '../../../patients/patients_test_stack.dart';
+import '../../home_test_stack.dart';
 
 void main() {
-  test("commence à l'état initial", () {
-    final bloc = _bloc(const Right(HomeFixtures.data));
-    expect(bloc.state.status, LoadStatus.initial);
-    bloc.close();
+  late ClinicStack s;
+  late HomeBloc bloc;
+
+  setUp(() async {
+    s = await ClinicStack.create();
+    final r = HomeRepositoryImpl(homeSource(s));
+    bloc = HomeBloc(
+      getHomeOverview: GetHomeOverview(r, s.current),
+      openPatient: OpenHomePatient(r, s.current),
+      completeTask: CompleteHomeTask(r, s.current),
+      watch: WatchClinicalChanges(s.clinical),
+    );
+  });
+  tearDown(() async {
+    await bloc.close();
+    await s.dispose();
   });
 
-  test('charge les données', () async {
-    final bloc = _bloc(const Right(HomeFixtures.data));
+  test('une admission met l’accueil à jour', () async {
     bloc.add(const HomeRequested());
-    await expectLater(
-      bloc.stream,
-      emitsInOrder([
-        const HomeState(status: LoadStatus.loading),
-        const HomeState(status: LoadStatus.success, data: HomeFixtures.data),
-      ]),
+    await bloc.stream.firstWhere((x) => x.status == LoadStatus.success);
+    await patientsSource(s).admit(fakeAdmission());
+    final updated = await bloc.stream.firstWhere(
+      (x) =>
+          x.status == LoadStatus.success &&
+          x.data!.serviceFigures.first.value == '1',
     );
-    await bloc.close();
+    expect(updated.data!.flow.admissions.last, 1);
   });
 
-  test("signale l'échec", () async {
-    final failure = CasheFailure();
-    final bloc = _bloc(Left(failure));
-    bloc.add(const HomeRequested());
-    await expectLater(
-      bloc.stream,
-      emitsThrough(HomeState(status: LoadStatus.failure, failure: failure)),
-    );
-    await bloc.close();
+  test('patient touché : il devient le dossier ouvert', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    final admissionId = s.clinical.admissionId;
+    final patientId = s.clinical.patientId!;
+    s.clinical.clear();
+    bloc.add(HomePatientOpened(patientId, admissionId));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(s.clinical.admissionId, admissionId);
   });
 }

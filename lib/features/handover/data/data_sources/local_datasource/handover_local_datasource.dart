@@ -5,6 +5,7 @@ import 'package:lopitalo/core/clinical/clinical_format.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:lopitalo/core/database/local_writer.dart';
+import 'package:lopitalo/core/database/services/care_task_store.dart';
 import 'package:lopitalo/core/database/services/clinical_reader.dart';
 import 'package:lopitalo/core/database/services/local_session_store.dart';
 import 'package:lopitalo/core/enums/enums.dart';
@@ -26,6 +27,7 @@ class HandoverLocalDataSource {
     required ClinicalContext context,
     required CurrentAccountHolder current,
     required LocalSessionStore sessions,
+    required CareTaskStore tasks,
     DateTime Function()? now,
   }) : _manager = manager,
        _writer = writer,
@@ -33,6 +35,7 @@ class HandoverLocalDataSource {
        _context = context,
        _current = current,
        _sessions = sessions,
+       _tasks = tasks,
        _now = now ?? DateTime.now;
 
   final DatabaseManager _manager;
@@ -41,6 +44,7 @@ class HandoverLocalDataSource {
   final ClinicalContext _context;
   final CurrentAccountHolder _current;
   final LocalSessionStore _sessions;
+  final CareTaskStore _tasks;
   final DateTime Function() _now;
 
   AppDatabase get _db => _manager.db;
@@ -315,33 +319,12 @@ class HandoverLocalDataSource {
   }
 
   Future<void> setTaskDone(String taskId, bool done) async {
-    final task = await (_db.select(
-      _db.reminders,
-    )..where((r) => r.id.equals(taskId))).getSingle();
-    final now = _now();
-    await _writer.transaction(() async {
-      await _writer.update('reminders', taskId, {
-        'done_at': done ? now.toUtc() : null,
-        'done_by': done ? _current.value.accountId : null,
-      });
-      // Tâche répétée : la suivante est créée à la prochaine heure prévue.
-      final every = task.repeatMin;
-      if (!done || task.doneAt != null || every == null || every <= 0) return;
-      var next = task.dueAt.add(Duration(minutes: every));
-      while (!next.isAfter(now)) {
-        next = next.add(Duration(minutes: every));
-      }
-      await _writer.insert('reminders', {
-        'patient_id': task.patientId,
-        'admission_id': task.admissionId,
-        'title': task.title,
-        'due_at': next.toUtc(),
-        'repeat_min': every,
-        'recipient_kind': task.recipientKind,
-        'recipient_account_id': task.recipientAccountId,
-        'recipient_role_id': task.recipientRoleId,
-      });
-    });
+    await _tasks.setDone(
+      taskId,
+      done: done,
+      accountId: _current.value.accountId,
+      now: _now(),
+    );
     _context.notify(ClinicalChange.data);
   }
 

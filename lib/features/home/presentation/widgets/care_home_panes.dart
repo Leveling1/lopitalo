@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:lopitalo/features/home/presentation/bloc/home_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -42,10 +44,15 @@ class CareHomePanes extends StatelessWidget {
                 children: [
                   for (final task in data.tasks)
                     ListRow(
-                      leading: AppCheckbox(value: false, onChanged: (_) {}),
+                      leading: AppCheckbox(
+                        value: false,
+                        onChanged: (_) => context.read<HomeBloc>().add(
+                          HomeTaskCompleted(task.id),
+                        ),
+                      ),
                       title: task.title,
                       subtitle: task.detail,
-                      onTap: () {},
+                      onTap: () => context.push(AppRoutes.handoverTodo),
                     ),
                 ],
               ),

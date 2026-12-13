@@ -48,7 +48,7 @@ class _Queue extends StatelessWidget {
             wait: entries[i].wait,
             step: entries[i].step,
             urgent: entries[i].urgent,
-            onTap: () => context.push(AppRoutes.labEntry),
+            onTap: () => context.push(AppRoutes.lab),
           ),
         ],
       ],

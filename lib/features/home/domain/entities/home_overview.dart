@@ -6,13 +6,24 @@ enum TodoReason { notSeen, temperature, result }
 
 /// Alarme en tête de l'accueil.
 class HomeAlarm extends Equatable {
-  const HomeAlarm({required this.title, required this.subtitle});
+  const HomeAlarm({
+    required this.title,
+    required this.subtitle,
+    this.patientId,
+    this.admissionId,
+    this.exam = false,
+  });
 
   final String title;
   final String subtitle;
+  final String? patientId;
+  final String? admissionId;
+
+  /// Examen urgent non reçu (sinon : patient non vu).
+  final bool exam;
 
   @override
-  List<Object?> get props => [title, subtitle];
+  List<Object?> get props => [title, subtitle, patientId, exam];
 }
 
 /// Patient à voir maintenant, avec la raison écrite.
@@ -25,6 +36,8 @@ class HomeTodo extends Equatable {
     required this.reason,
     required this.reasonKind,
     this.alert = false,
+    this.patientId,
+    this.admissionId,
   });
 
   final String bed;
@@ -36,6 +49,9 @@ class HomeTodo extends Equatable {
 
   /// Raison écrite en rouge.
   final bool alert;
+
+  final String? patientId;
+  final String? admissionId;
 
   @override
   List<Object?> get props => [bed, patient, priority, reason, alert];
@@ -55,13 +71,14 @@ class HomeFigure extends Equatable {
 
 /// Soin à faire avant la relève.
 class HomeTask extends Equatable {
-  const HomeTask(this.title, this.detail);
+  const HomeTask(this.title, this.detail, {this.id = ''});
 
+  final String id;
   final String title;
   final String detail;
 
   @override
-  List<Object?> get props => [title, detail];
+  List<Object?> get props => [id, title, detail];
 }
 
 /// Demande d'examen dans la file du laboratoire.
@@ -136,7 +153,7 @@ class DailyFlow extends Equatable {
 /// Tout ce qu'affiche l'accueil, selon l'espace de travail.
 class HomeOverview extends Equatable {
   const HomeOverview({
-    required this.alarm,
+    this.alarm,
     required this.todos,
     required this.serviceFigures,
     required this.tasksDeadline,
@@ -153,7 +170,7 @@ class HomeOverview extends Equatable {
     required this.openAlerts,
   });
 
-  final HomeAlarm alarm;
+  final HomeAlarm? alarm;
   final List<HomeTodo> todos;
   final List<HomeFigure> serviceFigures;
   final String tasksDeadline;
@@ -174,5 +191,17 @@ class HomeOverview extends Equatable {
   final List<OpenAlert> openAlerts;
 
   @override
-  List<Object?> get props => [alarm, todos, urgentQueue, occupancy, flow];
+  List<Object?> get props => [
+    alarm,
+    todos,
+    serviceFigures,
+    tasks,
+    urgentQueue,
+    pendingQueue,
+    directionFigures,
+    occupancy,
+    todayFigures,
+    flow,
+    openAlerts,
+  ];
 }

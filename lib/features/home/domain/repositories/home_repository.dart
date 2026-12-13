@@ -6,4 +6,13 @@ import 'package:lopitalo/features/home/domain/entities/home_overview.dart';
 abstract class HomeRepository {
   /// Lit les données depuis la base locale (hors ligne d'abord).
   Future<Either<Failure, HomeOverview>> getHomeOverview();
+
+  /// Le patient touché devient le dossier ouvert.
+  Future<Either<Failure, Unit>> openPatient(
+    String patientId,
+    String? admissionId,
+  );
+
+  /// Coche une tâche faite.
+  Future<Either<Failure, Unit>> completeTask(String taskId);
 }
