@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/di/service_locator.dart';
 import 'package:lopitalo/core/session/session_cubit.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
+import 'package:lopitalo/features/alerts/presentation/bloc/discharge_notifications_cubit.dart';
 import 'package:lopitalo/features/audit/presentation/bloc/audit_bloc.dart';
 import 'package:lopitalo/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:lopitalo/features/establishment/presentation/bloc/establishment_bloc.dart';
@@ -32,6 +33,10 @@ class BlocScope extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider<DischargeNotificationsCubit>(
+          lazy: false,
+          create: (_) => sl<DischargeNotificationsCubit>(),
+        ),
         BlocProvider<SessionCubit>(create: (_) => sl<SessionCubit>()),
         BlocProvider<OnboardingBloc>(
           create: (_) => sl<OnboardingBloc>()..add(const OnboardingRequested()),

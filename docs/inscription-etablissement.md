@@ -35,3 +35,32 @@ La décision historique de différer la vérification d’e-mail hors ligne déc
 - Le contrôle de sécurité Supabase ne signale aucune nouvelle alerte. Les alertes préexistantes de `public.rls_auto_enable()` restent hors de ce changement ; les deux catalogues sans politique restent fermés.
 
 La livraison réelle d’e-mails dépend de la configuration Auth/SMTP du projet ; aucun e-mail réel n’est envoyé par les tests.
+
+## Première connexion du propriétaire sur un appareil neuf
+
+Après authentification et vérification du propriétaire actif, `get_owner_bootstrap`
+renvoie l'ensemble des données métier de son établissement : organisation,
+personnel et affectations, paramétrage clinique, patients, visites, séjours,
+diagnostics, antécédents, allergies, soins, transmissions, examens, résultats,
+constantes, rappels et historique de consultation des dossiers.
+Le serveur déduit l'établissement de l'identité authentifiée ; le client ne
+choisit jamais un établissement ni les tables à lire. Les accès directs aux tables
+restent fermés. Les comptes sont expurgés des empreintes de mots de passe et des
+codes d'activation. Les clés d'appareil et le journal technique de synchronisation
+ne font pas partie de cette copie.
+
+L'installation est transactionnelle dans la base locale chiffrée. Tous les UUID
+sont conservés ; une ligne d'un autre établissement annule toute l'installation.
+Seul le compte connecté reçoit le dérivé local du mot de passe saisi. Les autres
+comptes ne reçoivent jamais ce dérivé. Les anciennes copies sans dossiers cliniques
+restent compatibles, et le chemin d'activation du personnel reste distinct.
+Une copie complète exige internet uniquement au premier accès ; les connexions
+suivantes utilisent la base locale. Ce mécanisme ne recharge pas une base déjà
+inscrite et ne remplace pas la synchronisation continue, encore distincte.
+
+Un import conserve le texte original et ses incertitudes dans une note de
+provenance. Un prénom absent reste vide ; aucune identité n'est découpée depuis
+un nom complet. Un diagnostic sans certitude reste à vérifier ; si sa date manque,
+la date de saisie est un repère technique, pas une date clinique déduite.
+L'occupation des lits vient des affectations des séjours, indépendamment du
+vocabulaire historique de leur état côté serveur.

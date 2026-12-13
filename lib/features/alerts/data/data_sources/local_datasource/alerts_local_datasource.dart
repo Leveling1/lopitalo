@@ -9,6 +9,8 @@ import 'package:lopitalo/core/database/local_writer.dart';
 import 'package:lopitalo/core/database/services/clinical_reader.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
+import 'package:lopitalo/features/alerts/domain/entities/discharge_calendar.dart';
+import 'discharge_calendar_zone.dart';
 import 'package:lopitalo/features/alerts/domain/repositories/alerts_repository.dart';
 
 /// Action refusée par l'état des données.
@@ -63,7 +65,7 @@ class AlertsLocalDataSource {
     'unseen': ('Patient non vu', 'Selon le niveau de priorité'),
     'urgent_exam': ('Examen urgent', 'Ne peut pas être coupé'),
     'result_available': ('Résultat disponible', 'Pour les patients du service'),
-    'discharge_overdue': ('Sortie prévue dépassée', 'Dès la date dépassée'),
+    'discharge_overdue': ('Sortie prévue', 'Aujourd’hui ou date dépassée'),
   };
 
   Future<AlertsData> readData([String? selectedId]) async {
@@ -273,24 +275,39 @@ class AlertsLocalDataSource {
     DateTime now,
   ) async {
     final items = <(AlertItem, OpenStay?)>[];
+    final account = _current.valueOrNull;
+    if (account == null) return items;
+    final establishment = await (_db.select(
+      _db.establishments,
+    )..where((e) => e.id.equals(account.establishmentId))).getSingle();
+    final localNow = DischargeCalendarZone.at(now, establishment.timezone);
     for (final s in stays) {
       final planned = s.admission.plannedDischargeAt;
-      if (planned == null || planned.isAfter(now)) continue;
+      if (planned == null) continue;
+      final localPlanned = DischargeCalendarZone.at(
+        planned,
+        establishment.timezone,
+      );
+      if (!DischargeCalendar.isDue(localPlanned, localNow)) continue;
+      final today = DischargeCalendar.isToday(localPlanned, localNow);
       items.add((
         AlertItem(
           id:
               '${AlertKind.dischargeOverdue.name}:${s.admission.id}:'
-              '${planned.millisecondsSinceEpoch}',
+              '${planned.millisecondsSinceEpoch}:${today ? 'today' : 'overdue'}',
           kind: AlertKind.dischargeOverdue,
-          title: 'Sortie prévue dépassée',
+          title: today ? 'Sortie prévue aujourd’hui' : 'Sortie prévue dépassée',
           subtitle:
               '${s.bedLabel} · ${s.name} · prévue le '
-              '${ClinicalFormat.dayMonth(planned)}',
+              '${localPlanned.day.toString().padLeft(2, '0')}/'
+              '${localPlanned.month.toString().padLeft(2, '0')}',
           time: ClinicalFormat.time(planned),
           triggeredAt: planned,
           patient: s.name,
           bed: s.bedLabel,
-          duration: ClinicalFormat.duration(now.difference(planned)),
+          duration: today
+              ? '—'
+              : ClinicalFormat.duration(now.difference(planned)),
           notified: await _responsible(s),
           patientId: s.patient.id,
           admissionId: s.admission.id,

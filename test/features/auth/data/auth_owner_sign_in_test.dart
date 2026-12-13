@@ -17,6 +17,7 @@ import 'package:lopitalo/features/auth/data/repositories/auth_repository_impl.da
 import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
 import '../../../core/database/test_database.dart';
 import 'owner_bootstrap_fixture.dart';
+import 'owner_clinical_bootstrap_fixture.dart';
 
 class _Remote implements AuthRemoteDataSource {
   int calls = 0;
@@ -115,6 +116,59 @@ void main() {
     expect(remote.calls, 1);
     expect(t.context.value.establishmentId, fakeEstablishmentId);
   });
+
+  test(
+    'première connexion : dossiers complets hors ligne, secrets du personnel exclus',
+    () async {
+      remote.json = fakeClinicalBootstrapJson();
+      final result = await repo.signIn(fakeOwnerEmail, 'Fictif12345');
+      expect(result.isRight(), isTrue, reason: result.toString());
+      final db = t.manager.db;
+      final patient = await db.select(db.patients).getSingle();
+      expect(patient.id, 'patient-fictif');
+      expect(patient.firstName, '');
+      final admission = await db.select(db.admissions).getSingle();
+      expect(admission.dischargedAt, isNull);
+      expect(admission.plannedDischargeAt, DateTime.utc(2026, 12, 12, 23));
+      expect(
+        (await db.select(db.diagnoses).getSingle()).certainty,
+        'suspected',
+      );
+      expect(
+        (await db.select(db.clinicalNotes).getSingle()).content,
+        'Observation entièrement fictive',
+      );
+      final staff = (await db.select(db.accounts).get()).singleWhere(
+        (a) => !a.isOwner,
+      );
+      expect(staff.passwordHash, isNull);
+      expect(staff.activationCodeHash, isNull);
+      await local.signOut();
+      remote.error = ConnectionExeption(message: 'Hors ligne');
+      expect(
+        (await repo.signIn(fakeOwnerEmail, 'Fictif12345')).isRight(),
+        isTrue,
+      );
+      expect(remote.calls, 1);
+      expect(await db.select(db.patients).get(), hasLength(1));
+    },
+  );
+
+  test(
+    'dossier clinique d’un autre établissement : amorçage entièrement annulé',
+    () async {
+      remote.json = fakeClinicalBootstrapJson();
+      ((remote.json['tables'] as Map)['clinical_notes'] as List)
+              .single['establishment_id'] =
+          'autre';
+      expect(
+        (await repo.signIn(fakeOwnerEmail, 'Fictif12345')).isLeft(),
+        isTrue,
+      );
+      expect(await t.manager.db.select(t.manager.db.patients).get(), isEmpty);
+      expect(await t.manager.db.select(t.manager.db.accounts).get(), isEmpty);
+    },
+  );
 
   test(
     'hors ligne au premier accès : message clair, aucune installation',

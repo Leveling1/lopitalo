@@ -67,6 +67,38 @@ void main() {
     expect(data.alerts.where((a) => a.kind == AlertKind.urgentExam), isEmpty);
   });
 
+  test(
+    'sortie prévue : signalée dès le jour prévu, sans fermer le séjour',
+    () async {
+      await patientsSource(s).admit(fakeAdmission());
+      final id = s.clinical.admissionId!;
+      now = DateTime.utc(2026, 12, 13, 6);
+      await s.t.writer.update('admissions', id, {
+        'planned_discharge_at': DateTime.utc(2026, 12, 13, 20),
+      });
+      var data = await alerts.readData();
+      final today = data.alerts.singleWhere(
+        (a) => a.kind == AlertKind.dischargeOverdue,
+      );
+      expect(today.title, 'Sortie prévue aujourd’hui');
+      expect((await s.reader.stay(id)).admission.dischargedAt, isNull);
+      now = DateTime.utc(2026, 12, 14, 6);
+      data = await alerts.readData();
+      final late = data.alerts.singleWhere(
+        (a) => a.kind == AlertKind.dischargeOverdue,
+      );
+      expect(late.title, 'Sortie prévue dépassée');
+      expect(late.id, isNot(today.id));
+      await s.t.writer.update('admissions', id, {'planned_discharge_at': null});
+      expect(
+        (await alerts.readData()).alerts.where(
+          (a) => a.kind == AlertKind.dischargeOverdue,
+        ),
+        isEmpty,
+      );
+    },
+  );
+
   test('rappel créé : alerte à son heure', () async {
     await patientsSource(s).admit(fakeAdmission());
     var data = await alerts.readData();
