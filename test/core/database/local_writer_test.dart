@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' hide isNotNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/database/device_context.dart';
 import 'package:lopitalo/core/security/device_keys.dart';
@@ -129,4 +129,48 @@ void main() {
     await t.manager.destroy();
     expect(await t.manager.exists(), isFalse);
   });
+  test(
+    'restore garde la ligne et journalise la remise à zéro de deleted_at',
+    () async {
+      final id = await t.writer.insert('roles', {
+        'name': 'Rôle fictif',
+        'scope': 'own_units',
+      });
+      await t.writer.delete('roles', id);
+      await t.writer.restore('roles', id);
+      final db = t.manager.db;
+      final role = await db.select(db.roles).getSingle();
+      expect(role.id, id);
+      expect(role.deletedAt, isNull);
+      final op = (await (db.select(
+        db.ops,
+      )..orderBy([(o) => OrderingTerm.asc(o.hlc)])).get()).last;
+      expect(op.action, 'update');
+      expect(jsonDecode(op.changesJson), {'deleted_at': null});
+      expect(op.signature, isNotEmpty);
+    },
+  );
+  test(
+    'restore refuse les autres établissements, les tables locales et en ajout seul',
+    () async {
+      final id = await t.writer.insert('roles', {
+        'name': 'Rôle fictif',
+        'scope': 'own_units',
+      });
+      t.context.value = const DeviceContext(
+        establishmentId: 'autre',
+        deviceId: 'device-1',
+        deviceCode: 'A3',
+      );
+      await expectLater(t.writer.restore('roles', id), throwsStateError);
+      await expectLater(
+        t.writer.restore('clinical_notes', 'absent'),
+        throwsStateError,
+      );
+      await expectLater(
+        t.writer.restore('local_session', '0'),
+        throwsArgumentError,
+      );
+    },
+  );
 }

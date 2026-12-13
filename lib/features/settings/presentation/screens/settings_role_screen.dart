@@ -1,91 +1,145 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
-import 'package:lopitalo/core/widgets/buttons/app_button.dart';
-import 'package:lopitalo/core/widgets/buttons/app_icon_button.dart';
-import 'package:lopitalo/core/widgets/data/list_row.dart';
-import 'package:lopitalo/core/widgets/data/section_header.dart';
-import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
-import 'package:lopitalo/core/widgets/forms/toggles.dart';
-import 'package:lopitalo/core/widgets/icons/app_icon.dart';
+import 'package:lopitalo/core/widgets/forms/app_field.dart';
+import 'package:lopitalo/core/widgets/forms/app_dropdown.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
-import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
-import 'package:lopitalo/features/settings/presentation/widgets/settings_builder.dart';
+import 'package:lopitalo/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:lopitalo/features/settings/domain/entities/settings_data.dart';
+import 'package:lopitalo/core/access/permissions.dart';
+import 'package:lopitalo/core/widgets/buttons/app_button.dart';
+import 'package:lopitalo/core/widgets/forms/toggles.dart';
+import 'package:lopitalo/core/widgets/layout/form_footer.dart';
+import '../widgets/settings_builder.dart';
+import '../widgets/settings_feedback.dart';
 
-/// Un rôle : son nom et ce qu'il peut faire.
-class SettingsRoleScreen extends StatefulWidget {
+class SettingsRoleScreen extends StatelessWidget {
   const SettingsRoleScreen({super.key});
-
   @override
-  State<SettingsRoleScreen> createState() => _SettingsRoleScreenState();
-}
-
-class _SettingsRoleScreenState extends State<SettingsRoleScreen> {
-  List<bool>? _checked;
-
-  @override
-  Widget build(BuildContext context) {
-    return SettingsBuilder(
-      builder: (context, data) {
-        final checked = _checked ??= [...data.rolePermissions];
-        final count = checked.where((c) => c).length;
+  Widget build(BuildContext context) => SettingsBuilder(
+    builder: (context, data) => BlocBuilder<SettingsBloc, SettingsState>(
+      builder: (context, state) {
+        final role = state.roleDraft;
         return AppPage(
-          topBar: AppTopBar(
-            title: 'Rôle · ${data.roleName}',
-            subtitle: data.roleAccounts,
+          topBar: const AppTopBar(
+            title: 'Rôles et permissions',
             leading: TopBarLeading.back,
-            actions: [
-              AppIconButton(
-                icon: AppIcons.moreVertical,
-                label: 'Plus',
-                onPressed: () {},
-              ),
-            ],
           ),
           footer: FormFooter(
             children: [
-              AppButton(label: 'Enregistrer', onPressed: () => context.pop()),
+              AppButton(
+                label: 'Ajouter un rôle',
+                style: AppButtonStyle.secondary,
+                onPressed: data.canManageUsers
+                    ? () => context.read<SettingsBloc>().add(
+                        const SettingsRoleEdited(
+                          SettingsRole(id: '', name: '', permissions: {}),
+                        ),
+                      )
+                    : null,
+              ),
+              AppButton(
+                label: 'Enregistrer',
+                onPressed: data.canManageUsers && role != null && !role.isSystem
+                    ? () => context.read<SettingsBloc>().add(
+                        const SettingsRoleSaved(),
+                      )
+                    : null,
+              ),
             ],
           ),
           body: CenteredContent(
             child: ListView(
+              padding: const EdgeInsets.all(AppDimens.space16),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppDimens.space16,
-                    AppDimens.space16,
-                    AppDimens.space16,
-                    AppDimens.space0,
+                const SettingsFeedback(),
+                AppDropdown(
+                  label: 'Rôle',
+                  value: role?.id ?? '',
+                  options: [for (final r in data.roleItems) r.id],
+                  optionLabel: (id) =>
+                      data.roleItems.firstWhere((r) => r.id == id).name,
+                  onChanged: (id) => context.read<SettingsBloc>().add(
+                    SettingsRoleSelected(id),
                   ),
-                  child: AppField(
+                ),
+                if (role != null) ...[
+                  if (role.isSystem)
+                    Text(
+                      'Le rôle système est protégé.',
+                      style: context.text.subtitle,
+                    ),
+                  AppField(
                     label: 'Nom du rôle',
-                    child: AppInput(initialValue: data.roleName),
-                  ),
-                ),
-                SectionHeader(
-                  title: 'Peut',
-                  meta: '$count sur ${data.permissions.length}',
-                ),
-                DividedColumn(
-                  children: [
-                    for (final (i, p) in data.permissions.indexed)
-                      CheckRow(
-                        label: p,
-                        value: checked[i],
-                        textStyle: context.text.tableCellBold,
-                        onChanged: (v) => setState(() => checked[i] = v),
+                    child: AppInput(
+                      key: ValueKey(role.id),
+                      initialValue: role.name,
+                      look: role.isSystem
+                          ? AppInputLook.readOnly
+                          : AppInputLook.normal,
+                      onChanged: (name) => context.read<SettingsBloc>().add(
+                        SettingsRoleEdited(role.copyWith(name: name)),
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                  AppField(
+                    label: 'Description',
+                    child: AppInput(
+                      key: ValueKey('description-${role.id}'),
+                      initialValue: role.description,
+                      look: role.isSystem
+                          ? AppInputLook.readOnly
+                          : AppInputLook.normal,
+                      onChanged: (value) => context.read<SettingsBloc>().add(
+                        SettingsRoleEdited(role.copyWith(description: value)),
+                      ),
+                    ),
+                  ),
+                  AppField(
+                    label: 'Périmètre',
+                    child: AppDropdown(
+                      label: 'Périmètre',
+                      value: role.scope,
+                      options: role.isSystem
+                          ? const []
+                          : const [
+                              RoleScopes.ownUnits,
+                              RoleScopes.selectedUnits,
+                              RoleScopes.establishment,
+                            ],
+                      optionLabel: (scope) => switch (scope) {
+                        RoleScopes.establishment => "Tout l'établissement",
+                        RoleScopes.selectedUnits => 'Unités sélectionnées',
+                        _ => 'Unités de rattachement',
+                      },
+                      onChanged: (value) => context.read<SettingsBloc>().add(
+                        SettingsRoleEdited(role.copyWith(scope: value)),
+                      ),
+                    ),
+                  ),
+                  for (final permission in Permissions.catalog)
+                    CheckRow(
+                      label: permission.label,
+                      value: role.permissions.contains(permission.code),
+                      onChanged: role.isSystem
+                          ? null
+                          : (value) => context.read<SettingsBloc>().add(
+                              SettingsRolePermissionChanged(
+                                permission.code,
+                                value,
+                              ),
+                            ),
+                    ),
+                ],
               ],
             ),
           ),
         );
       },
-    );
-  }
+    ),
+  );
 }

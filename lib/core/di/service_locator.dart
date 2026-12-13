@@ -90,6 +90,7 @@ import 'package:lopitalo/features/settings/data/data_sources/remote_datasource/s
 import 'package:lopitalo/features/settings/data/repositories/settings_repository_impl.dart';
 import 'package:lopitalo/features/settings/domain/repositories/settings_repository.dart';
 import 'package:lopitalo/features/settings/domain/usecases/get_settings_data.dart';
+import 'package:lopitalo/features/settings/domain/usecases/settings_usecases.dart';
 import 'package:lopitalo/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:lopitalo/features/sync/data/data_sources/local_datasource/sync_local_datasource.dart';
 import 'package:lopitalo/features/sync/data/data_sources/remote_datasource/sync_remote_datasource.dart';
@@ -241,7 +242,12 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => GetRecordAccesses(sl(), sl()));
   sl.registerLazySingleton(() => GetAccessesByAccount(sl(), sl()));
   sl.registerLazySingleton(() => GetSyncData(sl()));
-  sl.registerLazySingleton(() => GetSettingsData(sl()));
+  sl.registerLazySingleton(() => GetSettingsData(sl(), sl()));
+  sl.registerLazySingleton(() => SavePriority(sl(), sl()));
+  sl.registerLazySingleton(() => SavePriorities(sl(), sl()));
+  sl.registerLazySingleton(() => SaveSettingsRole(sl(), sl()));
+  sl.registerLazySingleton(() => SetSettingsTextSize(sl(), sl()));
+  sl.registerLazySingleton(() => SaveShiftHours(sl(), sl()));
 
   /* =============================BLOC=================================== */
   sl.registerFactory<SessionCubit>(() => SessionCubit(sl()));
@@ -343,7 +349,16 @@ Future<void> initDi() async {
     () => AuditBloc(getAuditLog: sl(), getRecordAccesses: sl(), watch: sl()),
   );
   sl.registerFactory<SyncBloc>(() => SyncBloc(sl()));
-  sl.registerFactory<SettingsBloc>(() => SettingsBloc(sl()));
+  sl.registerFactory<SettingsBloc>(
+    () => SettingsBloc(
+      getData: sl(),
+      savePriorities: sl(),
+      saveRole: sl(),
+      setTextSize: sl(),
+      saveShifts: sl(),
+      watch: sl(),
+    ),
+  );
 
   /* =============================DATASOURCES========================= */
   sl.registerLazySingleton<OnboardingLocalDataSource>(
@@ -488,7 +503,12 @@ Future<void> initDi() async {
     () => SyncRemoteDataSourceImpl(),
   );
   sl.registerLazySingleton<SettingsLocalDataSource>(
-    () => SettingsLocalDataSource(),
+    () => SettingsLocalDataSource(
+      manager: sl(),
+      writer: sl(),
+      current: sl(),
+      context: sl(),
+    ),
   );
   sl.registerLazySingleton<SettingsRemoteDataSource>(
     () => SettingsRemoteDataSourceImpl(),

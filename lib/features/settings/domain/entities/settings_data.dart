@@ -2,7 +2,22 @@ import 'package:equatable/equatable.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/access/permissions.dart';
 
-enum SettingTopic { profile, pin, textSize, info, structure, roles, priorities, labExams, shifts, security, sync, history, about }
+enum SettingTopic {
+  profile,
+  pin,
+  textSize,
+  info,
+  structure,
+  roles,
+  priorities,
+  labExams,
+  shifts,
+  security,
+  sync,
+  history,
+  about,
+}
+
 class SettingEntry extends Equatable {
   const SettingEntry(this.topic, this.label, [this.value]);
   final SettingTopic topic;
@@ -11,6 +26,7 @@ class SettingEntry extends Equatable {
   @override
   List<Object?> get props => [topic, label, value];
 }
+
 class SettingGroup extends Equatable {
   const SettingGroup(this.title, this.entries, {this.meta});
   final String title;
@@ -19,25 +35,71 @@ class SettingGroup extends Equatable {
   @override
   List<Object?> get props => [title, entries, meta];
 }
+
 class AlarmLevel extends Equatable {
-  const AlarmLevel(this.label, this.tone, this.delay, {this.id = '', this.delayMinutes});
+  const AlarmLevel(
+    this.label,
+    this.tone,
+    this.delay, {
+    this.id = '',
+    this.delayMinutes,
+  });
   final String id, label, delay;
   final PriorityTone tone;
   final int? delayMinutes;
   @override
   List<Object?> get props => [id, label, tone, delay, delayMinutes];
 }
+
 class SettingsRole extends Equatable {
-  const SettingsRole({required this.id, required this.name, required this.permissions, this.scope = RoleScopes.ownUnits, this.description = '', this.isSystem = false});
+  const SettingsRole({
+    required this.id,
+    required this.name,
+    required this.permissions,
+    this.scope = RoleScopes.ownUnits,
+    this.description = '',
+    this.isSystem = false,
+  });
   final String id, name, scope, description;
   final Set<String> permissions;
   final bool isSystem;
-  SettingsRole copyWith({String? name, Set<String>? permissions}) => SettingsRole(id: id, name: name ?? this.name, permissions: permissions ?? this.permissions, scope: scope, description: description, isSystem: isSystem);
+  SettingsRole copyWith({
+    String? name,
+    Set<String>? permissions,
+    String? scope,
+    String? description,
+  }) => SettingsRole(
+    id: id,
+    name: name ?? this.name,
+    permissions: permissions ?? this.permissions,
+    scope: scope ?? this.scope,
+    description: description ?? this.description,
+    isSystem: isSystem,
+  );
   @override
-  List<Object?> get props => [id, name, permissions, scope, description, isSystem];
+  List<Object?> get props => [
+    id,
+    name,
+    permissions,
+    scope,
+    description,
+    isSystem,
+  ];
 }
+
 class SettingsData extends Equatable {
-  const SettingsData({required this.establishment, required this.groups, required this.levels, required this.roleItems, required this.textSize, required this.dayShiftHour, required this.nightShiftHour, required this.securitySettings, required this.canManageSettings, required this.canManageUsers});
+  const SettingsData({
+    required this.establishment,
+    required this.groups,
+    required this.levels,
+    required this.roleItems,
+    required this.textSize,
+    required this.dayShiftHour,
+    required this.nightShiftHour,
+    required this.securitySettings,
+    required this.canManageSettings,
+    required this.canManageUsers,
+  });
   final String establishment;
   final List<SettingGroup> groups;
   List<SettingGroup> get tabletGroups => groups;
@@ -48,13 +110,32 @@ class SettingsData extends Equatable {
   final Map<String, String> securitySettings;
   final bool canManageSettings, canManageUsers;
   List<String> get roles => [for (final r in roleItems) r.name];
-  List<String> get permissions => [for (final p in Permissions.catalog) p.label];
-  List<List<bool>> get matrix => [for (final p in Permissions.catalog) [for (final r in roleItems) r.permissions.contains(p.code)]];
+  List<String> get permissions => [
+    for (final p in Permissions.catalog) p.label,
+  ];
+  List<List<bool>> get matrix => [
+    for (final p in Permissions.catalog)
+      [for (final r in roleItems) r.permissions.contains(p.code)],
+  ];
+  static final hours = List.generate(24, (hour) => '$hour');
   static const textSizes = ['Normale', 'Grande', 'Très grande'];
   static const textScales = [1.0, 1.15, 1.3];
   static const previewTitle = 'Aperçu du texte';
-  static const previewDetail = 'Les informations restent lisibles pendant la garde.';
-  static const levelsIntro = 'Noms, couleurs et délais des niveaux de priorité de cet établissement.';
+  static const previewDetail =
+      'Les informations restent lisibles pendant la garde.';
+  static const levelsIntro =
+      'Noms, couleurs et délais des niveaux de priorité de cet établissement.';
   @override
-  List<Object?> get props => [establishment, groups, levels, roleItems, textSize, dayShiftHour, nightShiftHour, securitySettings, canManageSettings, canManageUsers];
+  List<Object?> get props => [
+    establishment,
+    groups,
+    levels,
+    roleItems,
+    textSize,
+    dayShiftHour,
+    nightShiftHour,
+    securitySettings,
+    canManageSettings,
+    canManageUsers,
+  ];
 }

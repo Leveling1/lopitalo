@@ -23,11 +23,16 @@ AppIcons topicIcon(SettingTopic topic) => switch (topic) {
   SettingTopic.sync => AppIcons.sync,
   SettingTopic.history => AppIcons.history,
   SettingTopic.about => AppIcons.info,
+  SettingTopic.shifts => AppIcons.clock,
+  SettingTopic.security => AppIcons.key,
 };
 
 /// Écran ouvert par une rubrique (null : pas encore d'écran).
 String? topicRoute(SettingTopic topic) => switch (topic) {
   SettingTopic.textSize => AppRoutes.settingsTextSize,
+  SettingTopic.shifts => AppRoutes.settingsShifts,
+  SettingTopic.security => AppRoutes.settingsSecurity,
+  SettingTopic.pin => AppRoutes.settingsDeviceLock,
   SettingTopic.structure => AppRoutes.rooms,
   SettingTopic.roles => AppRoutes.settingsRole,
   SettingTopic.priorities => AppRoutes.settingsPriorities,

@@ -7,6 +7,7 @@ import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
 import '../entities/settings_data.dart';
 import '../repositories/settings_repository.dart';
+
 class SavePriority extends UseCase<Unit, AlarmLevel> {
   SavePriority(this.repository, this.current);
   final SettingsRepository repository;
@@ -15,10 +16,23 @@ class SavePriority extends UseCase<Unit, AlarmLevel> {
   Future<Either<Failure, Unit>> call(AlarmLevel level) async {
     final denied = current.deniedUnless({Permissions.settingsManage});
     if (denied != null) return Left(denied);
-    if (level.id.isEmpty || level.label.trim().isEmpty || (level.delayMinutes != null && level.delayMinutes! <= 0)) return const Left(ValidationFailure('Indiquez un nom et un délai positif, ou aucun délai.'));
+    final invalid = validate(level);
+    if (invalid != null) return Left(invalid);
     return repository.savePriority(level);
   }
+
+  static Failure? validate(AlarmLevel level) {
+    if (level.id.isEmpty ||
+        level.label.trim().isEmpty ||
+        (level.delayMinutes != null && level.delayMinutes! <= 0)) {
+      return const ValidationFailure(
+        'Indiquez un nom et un délai positif, ou aucun délai.',
+      );
+    }
+    return null;
+  }
 }
+
 class SaveSettingsRole extends UseCase<Unit, SettingsRole> {
   SaveSettingsRole(this.repository, this.current);
   final SettingsRepository repository;
@@ -28,10 +42,21 @@ class SaveSettingsRole extends UseCase<Unit, SettingsRole> {
     final denied = current.deniedUnless({Permissions.usersManage});
     if (denied != null) return Left(denied);
     final codes = {for (final p in Permissions.catalog) p.code};
-    if (role.name.trim().isEmpty || !codes.containsAll(role.permissions)) return const Left(ValidationFailure('Vérifiez le nom et les permissions du rôle.'));
+    if (role.name.trim().isEmpty ||
+        !codes.containsAll(role.permissions) ||
+        !{
+          RoleScopes.ownUnits,
+          RoleScopes.selectedUnits,
+          RoleScopes.establishment,
+        }.contains(role.scope)) {
+      return const Left(
+        ValidationFailure('Vérifiez le nom et les permissions du rôle.'),
+      );
+    }
     return repository.saveRole(role);
   }
 }
+
 class SetSettingsTextSize extends UseCase<Unit, int> {
   SetSettingsTextSize(this.repository, this.current);
   final SettingsRepository repository;
@@ -39,10 +64,13 @@ class SetSettingsTextSize extends UseCase<Unit, int> {
   @override
   Future<Either<Failure, Unit>> call(int size) async {
     if (current.valueOrNull == null) return const Left(PermissionFailure());
-    if (size < 0 || size >= SettingsData.textSizes.length) return const Left(ValidationFailure('Taille du texte inconnue.'));
+    if (size < 0 || size >= SettingsData.textSizes.length) {
+      return const Left(ValidationFailure('Taille du texte inconnue.'));
+    }
     return repository.setTextSize(size);
   }
 }
+
 class SaveShiftHours extends UseCase<Unit, (int, int)> {
   SaveShiftHours(this.repository, this.current);
   final SettingsRepository repository;
@@ -51,7 +79,32 @@ class SaveShiftHours extends UseCase<Unit, (int, int)> {
   Future<Either<Failure, Unit>> call((int, int) hours) async {
     final denied = current.deniedUnless({Permissions.settingsManage});
     if (denied != null) return Left(denied);
-    if (hours.$1 < 0 || hours.$1 > 23 || hours.$2 < 0 || hours.$2 > 23 || hours.$1 == hours.$2) return const Left(ValidationFailure('Choisissez deux heures distinctes entre 0 et 23 h.'));
+    if (hours.$1 < 0 ||
+        hours.$1 > 23 ||
+        hours.$2 < 0 ||
+        hours.$2 > 23 ||
+        hours.$1 == hours.$2) {
+      return const Left(
+        ValidationFailure('Choisissez deux heures distinctes entre 0 et 23 h.'),
+      );
+    }
     return repository.saveShiftHours(hours.$1, hours.$2);
+  }
+}
+
+/// Valide tous les brouillons avant une écriture atomique.
+class SavePriorities extends UseCase<Unit, List<AlarmLevel>> {
+  SavePriorities(this.repository, this.current);
+  final SettingsRepository repository;
+  final CurrentAccountHolder current;
+  @override
+  Future<Either<Failure, Unit>> call(List<AlarmLevel> levels) async {
+    final denied = current.deniedUnless({Permissions.settingsManage});
+    if (denied != null) return Left(denied);
+    for (final level in levels) {
+      final invalid = SavePriority.validate(level);
+      if (invalid != null) return Left(invalid);
+    }
+    return repository.savePriorities(levels);
   }
 }

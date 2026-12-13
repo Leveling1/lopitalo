@@ -1,38 +1,40 @@
-import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lopitalo/core/errors/failure.dart';
+import 'package:lopitalo/core/access/permissions.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
-import 'package:lopitalo/features/settings/data/data_sources/local_datasource/settings_fixtures.dart';
-import 'package:lopitalo/features/settings/domain/entities/settings_data.dart';
-import 'package:lopitalo/features/settings/domain/repositories/settings_repository.dart';
-import 'package:lopitalo/features/settings/domain/usecases/get_settings_data.dart';
-
-class _FakeRepository implements SettingsRepository {
-  _FakeRepository(this.result);
-
-  final Either<Failure, SettingsData> result;
-  int calls = 0;
-
-  @override
-  Future<Either<Failure, SettingsData>> getSettingsData() async {
-    calls++;
-    return result;
-  }
-}
+import '../../settings_test_stack.dart';
 
 void main() {
-  test('renvoie les données du repository', () async {
-    final repository = _FakeRepository(const Right(SettingsFixtures.data));
-    final result = await GetSettingsData(repository)(NoParams());
-    expect(result, const Right<Failure, SettingsData>(SettingsFixtures.data));
-    expect(repository.calls, 1);
+  late SettingsTestStack s;
+  setUp(() async => s = await SettingsTestStack.create());
+  tearDown(() => s.dispose());
+  test('lit les réglages du compte connecté', () async {
+    final result = await s.getData(NoParams());
+    expect(result.isRight(), isTrue);
   });
-
-  test("transmet l'échec du repository", () async {
-    final failure = CasheFailure();
-    final result = await GetSettingsData(_FakeRepository(Left(failure)))(
-      NoParams(),
+  test('sans connexion, refuse la lecture', () async {
+    s.clinic.current.clear();
+    expect(
+      (await s.getData(NoParams())).fold((f) => f, (_) => null),
+      isA<PermissionFailure>(),
     );
-    expect(result, Left<Failure, SettingsData>(failure));
+  });
+  test('un soignant ne lit pas les réglages administratifs', () async {
+    s.permissions({Permissions.patientRead});
+    final data = (await s.getData(
+      NoParams(),
+    )).getOrElse(() => throw StateError('lecture'));
+    expect(data.levels, isEmpty);
+    expect(data.roleItems, isEmpty);
+    expect(data.securitySettings, isEmpty);
+    expect(data.canManageSettings, isFalse);
+    expect(data.canManageUsers, isFalse);
+  });
+  test('transmet une panne locale comme Failure', () async {
+    await s.clinic.t.manager.close();
+    expect(
+      (await s.getData(NoParams())).fold((f) => f, (_) => null),
+      isA<StorageFailure>(),
+    );
   });
 }

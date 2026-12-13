@@ -35504,6 +35504,18 @@ class $LocalSessionTable extends LocalSession
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $LocalSessionTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _textSizeMeta = const VerificationMeta(
+    'textSize',
+  );
+  @override
+  late final GeneratedColumn<int> textSize = GeneratedColumn<int>(
+    'text_size',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _slotMeta = const VerificationMeta('slot');
   @override
   late final GeneratedColumn<int> slot = GeneratedColumn<int>(
@@ -35572,6 +35584,7 @@ class $LocalSessionTable extends LocalSession
       );
   @override
   List<GeneratedColumn> get $columns => [
+    textSize,
     slot,
     establishmentId,
     deviceId,
@@ -35591,6 +35604,12 @@ class $LocalSessionTable extends LocalSession
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('text_size')) {
+      context.handle(
+        _textSizeMeta,
+        textSize.isAcceptableOrUnknown(data['text_size']!, _textSizeMeta),
+      );
+    }
     if (data.containsKey('slot')) {
       context.handle(
         _slotMeta,
@@ -35648,6 +35667,10 @@ class $LocalSessionTable extends LocalSession
   LocalSessionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return LocalSessionRow(
+      textSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}text_size'],
+      )!,
       slot: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}slot'],
@@ -35682,6 +35705,8 @@ class $LocalSessionTable extends LocalSession
 }
 
 class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
+  /// Préférence de cet appareil, jamais synchronisée.
+  final int textSize;
   final int slot;
   final String establishmentId;
   final String deviceId;
@@ -35691,6 +35716,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
   final String? accountId;
   final DateTime? unlockedUntil;
   const LocalSessionRow({
+    required this.textSize,
     required this.slot,
     required this.establishmentId,
     required this.deviceId,
@@ -35701,6 +35727,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['text_size'] = Variable<int>(textSize);
     map['slot'] = Variable<int>(slot);
     map['establishment_id'] = Variable<String>(establishmentId);
     map['device_id'] = Variable<String>(deviceId);
@@ -35716,6 +35743,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
 
   LocalSessionCompanion toCompanion(bool nullToAbsent) {
     return LocalSessionCompanion(
+      textSize: Value(textSize),
       slot: Value(slot),
       establishmentId: Value(establishmentId),
       deviceId: Value(deviceId),
@@ -35735,6 +35763,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return LocalSessionRow(
+      textSize: serializer.fromJson<int>(json['textSize']),
       slot: serializer.fromJson<int>(json['slot']),
       establishmentId: serializer.fromJson<String>(json['establishmentId']),
       deviceId: serializer.fromJson<String>(json['deviceId']),
@@ -35747,6 +35776,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'textSize': serializer.toJson<int>(textSize),
       'slot': serializer.toJson<int>(slot),
       'establishmentId': serializer.toJson<String>(establishmentId),
       'deviceId': serializer.toJson<String>(deviceId),
@@ -35757,6 +35787,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
   }
 
   LocalSessionRow copyWith({
+    int? textSize,
     int? slot,
     String? establishmentId,
     String? deviceId,
@@ -35764,6 +35795,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
     Value<String?> accountId = const Value.absent(),
     Value<DateTime?> unlockedUntil = const Value.absent(),
   }) => LocalSessionRow(
+    textSize: textSize ?? this.textSize,
     slot: slot ?? this.slot,
     establishmentId: establishmentId ?? this.establishmentId,
     deviceId: deviceId ?? this.deviceId,
@@ -35775,6 +35807,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
   );
   LocalSessionRow copyWithCompanion(LocalSessionCompanion data) {
     return LocalSessionRow(
+      textSize: data.textSize.present ? data.textSize.value : this.textSize,
       slot: data.slot.present ? data.slot.value : this.slot,
       establishmentId: data.establishmentId.present
           ? data.establishmentId.value
@@ -35793,6 +35826,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
   @override
   String toString() {
     return (StringBuffer('LocalSessionRow(')
+          ..write('textSize: $textSize, ')
           ..write('slot: $slot, ')
           ..write('establishmentId: $establishmentId, ')
           ..write('deviceId: $deviceId, ')
@@ -35805,6 +35839,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
 
   @override
   int get hashCode => Object.hash(
+    textSize,
     slot,
     establishmentId,
     deviceId,
@@ -35816,6 +35851,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is LocalSessionRow &&
+          other.textSize == this.textSize &&
           other.slot == this.slot &&
           other.establishmentId == this.establishmentId &&
           other.deviceId == this.deviceId &&
@@ -35825,6 +35861,7 @@ class LocalSessionRow extends DataClass implements Insertable<LocalSessionRow> {
 }
 
 class LocalSessionCompanion extends UpdateCompanion<LocalSessionRow> {
+  final Value<int> textSize;
   final Value<int> slot;
   final Value<String> establishmentId;
   final Value<String> deviceId;
@@ -35832,6 +35869,7 @@ class LocalSessionCompanion extends UpdateCompanion<LocalSessionRow> {
   final Value<String?> accountId;
   final Value<DateTime?> unlockedUntil;
   const LocalSessionCompanion({
+    this.textSize = const Value.absent(),
     this.slot = const Value.absent(),
     this.establishmentId = const Value.absent(),
     this.deviceId = const Value.absent(),
@@ -35840,6 +35878,7 @@ class LocalSessionCompanion extends UpdateCompanion<LocalSessionRow> {
     this.unlockedUntil = const Value.absent(),
   });
   LocalSessionCompanion.insert({
+    this.textSize = const Value.absent(),
     this.slot = const Value.absent(),
     required String establishmentId,
     required String deviceId,
@@ -35850,6 +35889,7 @@ class LocalSessionCompanion extends UpdateCompanion<LocalSessionRow> {
        deviceId = Value(deviceId),
        deviceCode = Value(deviceCode);
   static Insertable<LocalSessionRow> custom({
+    Expression<int>? textSize,
     Expression<int>? slot,
     Expression<String>? establishmentId,
     Expression<String>? deviceId,
@@ -35858,6 +35898,7 @@ class LocalSessionCompanion extends UpdateCompanion<LocalSessionRow> {
     Expression<DateTime>? unlockedUntil,
   }) {
     return RawValuesInsertable({
+      if (textSize != null) 'text_size': textSize,
       if (slot != null) 'slot': slot,
       if (establishmentId != null) 'establishment_id': establishmentId,
       if (deviceId != null) 'device_id': deviceId,
@@ -35868,6 +35909,7 @@ class LocalSessionCompanion extends UpdateCompanion<LocalSessionRow> {
   }
 
   LocalSessionCompanion copyWith({
+    Value<int>? textSize,
     Value<int>? slot,
     Value<String>? establishmentId,
     Value<String>? deviceId,
@@ -35876,6 +35918,7 @@ class LocalSessionCompanion extends UpdateCompanion<LocalSessionRow> {
     Value<DateTime?>? unlockedUntil,
   }) {
     return LocalSessionCompanion(
+      textSize: textSize ?? this.textSize,
       slot: slot ?? this.slot,
       establishmentId: establishmentId ?? this.establishmentId,
       deviceId: deviceId ?? this.deviceId,
@@ -35888,6 +35931,9 @@ class LocalSessionCompanion extends UpdateCompanion<LocalSessionRow> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (textSize.present) {
+      map['text_size'] = Variable<int>(textSize.value);
+    }
     if (slot.present) {
       map['slot'] = Variable<int>(slot.value);
     }
@@ -35912,6 +35958,7 @@ class LocalSessionCompanion extends UpdateCompanion<LocalSessionRow> {
   @override
   String toString() {
     return (StringBuffer('LocalSessionCompanion(')
+          ..write('textSize: $textSize, ')
           ..write('slot: $slot, ')
           ..write('establishmentId: $establishmentId, ')
           ..write('deviceId: $deviceId, ')

@@ -115,6 +115,15 @@ class LocalWriter {
     });
   }
 
+  /// Réactive une ligne supprimée sans changer son identité ni ses clés uniques.
+  Future<void> restore(String table, String id) async {
+    if (AppDatabase.appendOnlyTables.contains(table)) {
+      throw StateError('Table en ajout seul : $table');
+    }
+    _table(table);
+    await _apply(table, id, SyncOperation.actionUpdate, {'deleted_at': null});
+  }
+
   Future<void> _apply(
     String table,
     String id,

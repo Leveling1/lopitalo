@@ -57,6 +57,9 @@ abstract final class AppRoutes {
   static const String settings = '/settings';
   static const String settingsPriorities = '/settings/priorities';
   static const String settingsRole = '/settings/role';
+  static const String settingsShifts = '/settings/shifts';
+  static const String settingsSecurity = '/settings/security';
+  static const String settingsDeviceLock = '/settings/device-lock';
   static const String settingsTextSize = '/settings/text-size';
 
   // Synchronisation

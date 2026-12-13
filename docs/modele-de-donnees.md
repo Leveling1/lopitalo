@@ -156,7 +156,7 @@ Les autres alertes se calculent à partir des données, sans table à elles :
 ### 3.10 Sur l'appareil seulement (jamais synchronisées)
 | Table | Contenu |
 |---|---|
-| `local_session` | Compte connecté, établissement, appareil, fin du déverrouillage |
+| `local_session` | Compte connecté, établissement, appareil, fin du déverrouillage, `text_size` (préférence de taille du texte propre à cet appareil) |
 | `local_credentials` | Erreurs de mot de passe à la suite, date de la dernière connexion complète (mot de passe), date de la dernière synchro réussie. La clé de la base n'est **pas** ici : elle est dans la puce de sécurité (voir [securite.md](securite.md) §7.2). |
 | `sync_state` | Vecteur de versions : jusqu'où on en est pour chaque appareil d'origine |
 | `sync_peers` | Appareils croisés, date du dernier échange, moyen utilisé |

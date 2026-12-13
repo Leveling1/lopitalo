@@ -1,3 +1,5 @@
+import 'package:lopitalo/features/settings/presentation/screens/settings_shifts_screen.dart';
+import 'package:lopitalo/features/settings/presentation/screens/settings_security_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/animations/page/app_page_transitions.dart';
@@ -82,6 +84,12 @@ final List<RouteBase> mainRoutes = [
   _push(AppRoutes.settingsPriorities, const SettingsPrioritiesScreen()),
   _push(AppRoutes.settingsRole, const SettingsRoleScreen()),
   _push(AppRoutes.settingsTextSize, const SettingsTextSizeScreen()),
+  _push(AppRoutes.settingsShifts, const SettingsShiftsScreen()),
+  _push(AppRoutes.settingsSecurity, const SettingsSecurityScreen()),
+  _push(
+    AppRoutes.settingsDeviceLock,
+    const SettingsSecurityScreen(deviceLock: true),
+  ),
 ];
 
 GoRoute _root(String path, Widget screen) => GoRoute(

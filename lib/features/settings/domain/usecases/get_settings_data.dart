@@ -5,6 +5,7 @@ import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
 import '../entities/settings_data.dart';
 import '../repositories/settings_repository.dart';
+
 class GetSettingsData extends UseCase<SettingsData, NoParams> {
   GetSettingsData(this._repository, this._current);
   final SettingsRepository _repository;

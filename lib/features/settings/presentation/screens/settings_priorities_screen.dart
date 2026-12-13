@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/settings_bloc.dart';
+import '../widgets/settings_feedback.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
@@ -23,11 +25,23 @@ class SettingsPrioritiesScreen extends StatelessWidget {
         ),
         footer: FormFooter(
           children: [
-            AppButton(label: 'Enregistrer', onPressed: () => context.pop()),
+            AppButton(
+              label: 'Enregistrer',
+              onPressed: data.canManageSettings
+                  ? () => context.read<SettingsBloc>().add(
+                      const SettingsPrioritiesSaved(),
+                    )
+                  : null,
+            ),
           ],
         ),
         body: CenteredContent(
-          child: ListView(children: [AlarmLevels(data: data)]),
+          child: ListView(
+            children: [
+              const SettingsFeedback(),
+              AlarmLevels(data: data),
+            ],
+          ),
         ),
       ),
     );

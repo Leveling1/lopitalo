@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/features/settings/presentation/widgets/settings_text_scale.dart';
 import 'package:lopitalo/app/auto_lock.dart';
 import 'package:lopitalo/core/bloc/bloc_scope.dart';
 import 'package:lopitalo/core/routes/app_router.dart';
@@ -24,7 +25,9 @@ class MyApp extends StatelessWidget {
         // noir de la fenêtre d'Android pendant un changement de page.
         builder: (context, child) => AutoLock(
           router: _appRouter,
-          child: ColoredBox(color: context.palette.background, child: child),
+          child: SettingsTextScale(
+            child: ColoredBox(color: context.palette.background, child: child),
+          ),
         ),
       ),
     );

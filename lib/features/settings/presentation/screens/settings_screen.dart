@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/settings_bloc.dart';
+import '../widgets/settings_feedback.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -59,13 +62,23 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: ListView(
-                        children: [AlarmLevels(data: data, compact: true)],
+                        children: [
+                          const SettingsFeedback(),
+                          AlarmLevels(data: data, compact: true),
+                        ],
                       ),
                     ),
                     FormFooter(
                       divider: false,
                       children: [
-                        AppButton(label: 'Enregistrer', onPressed: () {}),
+                        AppButton(
+                          label: 'Enregistrer',
+                          onPressed: data.canManageSettings
+                              ? () => context.read<SettingsBloc>().add(
+                                  const SettingsPrioritiesSaved(),
+                                )
+                              : null,
+                        ),
                       ],
                     ),
                   ],
@@ -112,10 +125,17 @@ class _DesktopSettings extends StatelessWidget {
                     label: 'Ajouter un rôle',
                     icon: AppIcons.add,
                     style: AppButtonStyle.secondary,
-                    onPressed: () {},
+                    onPressed: data.canManageUsers
+                        ? () => context.push(topicRoute(SettingTopic.roles)!)
+                        : null,
                   ),
                   const SizedBox(width: AppDimens.space10),
-                  AppButton(label: 'Enregistrer', onPressed: () {}),
+                  AppButton(
+                    label: 'Modifier un rôle',
+                    onPressed: data.canManageUsers
+                        ? () => context.push(topicRoute(SettingTopic.roles)!)
+                        : null,
+                  ),
                 ],
               ),
               const SizedBox(height: AppDimens.space6),
@@ -125,6 +145,7 @@ class _DesktopSettings extends StatelessWidget {
                 style: t.subtitle,
               ),
               const SizedBox(height: AppDimens.space16),
+              const SettingsFeedback(),
               RolesMatrix(data: data),
             ],
           ),
