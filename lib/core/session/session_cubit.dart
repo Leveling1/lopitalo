@@ -12,12 +12,17 @@ class SessionCubit extends Cubit<Session?> {
 
   final SessionGate _gate;
 
-  void open(Session session) => emit(session);
+  void open(Session session) {
+    emit(session);
+    _gate.opened();
+  }
 
   /// Change le service affiché.
   void selectService(String service) {
     final current = state;
-    if (current != null) emit(current.withService(service));
+    if (current == null) return;
+    emit(current.withService(service));
+    _gate.selectService(service);
   }
 
   /// Verrouille la session (le verrou du téléphone la rouvrira).

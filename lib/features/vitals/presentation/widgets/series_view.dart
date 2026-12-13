@@ -25,7 +25,8 @@ class _SeriesViewState extends State<SeriesView> {
   Widget build(BuildContext context) {
     final t = context.text;
     final data = widget.data;
-    final chips = [0, 2, 1, 3];
+    // Ordre de la maquette : température, tension, pouls, SpO₂.
+    final chips = [0, 2, 1, 3].where((i) => i < data.series.length).toList();
     final s = data.series[_index];
     final pressure = s.pressures != null;
     return ListView(

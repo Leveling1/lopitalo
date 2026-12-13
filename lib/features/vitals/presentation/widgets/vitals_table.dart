@@ -13,12 +13,10 @@ class VitalsTable extends StatelessWidget {
   final int? rows;
   final int? only;
 
-  static const _headers = ['°C', 'Pouls', 'TA', 'SpO₂', 'FR'];
-
   @override
   Widget build(BuildContext context) {
     final shown = only == null
-        ? [for (var i = 0; i < _headers.length; i++) i]
+        ? [for (var i = 0; i < data.tableHeaders.length; i++) i]
         : [only!];
     final lines = rows == null
         ? data.tableRows
@@ -27,7 +25,7 @@ class VitalsTable extends StatelessWidget {
       columns: [
         const AppTableColumn('Heure', flex: 1.6),
         for (final i in shown)
-          AppTableColumn(_headers[i], flex: 1, alignEnd: true),
+          AppTableColumn(data.tableHeaders[i], flex: 1, alignEnd: true),
       ],
       rows: [
         for (final (time, cells) in lines)

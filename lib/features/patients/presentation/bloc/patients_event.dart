@@ -9,7 +9,13 @@ sealed class PatientsEvent extends Equatable {
 
 /// Demande les données (à l'ouverture, ou pour réessayer).
 final class PatientsRequested extends PatientsEvent {
-  const PatientsRequested();
+  const PatientsRequested({this.reset = false});
+
+  /// Autre session : les données précédentes sont oubliées d'abord.
+  final bool reset;
+
+  @override
+  List<Object?> get props => [reset];
 }
 
 /// Texte tapé dans la recherche (traité après la fin de la frappe).

@@ -247,7 +247,7 @@ class EstablishmentLocalDataSource {
     }
     final vitalIds = <String, String>{};
     for (var i = 0; i < ClinicalDefaults.vitals.length; i++) {
-      final (code, name, short, unit, type, decimals, low, high) =
+      final (code, name, short, unit, type, decimals, low, high, chart) =
           ClinicalDefaults.vitals[i];
       final id = await _writer.insert('vital_parameters', {
         'code': code,
@@ -256,7 +256,7 @@ class EstablishmentLocalDataSource {
         'unit': unit,
         'value_type': type,
         'decimals': decimals,
-        'show_chart': type != 'text',
+        'show_chart': chart,
         'sort_order': i,
       });
       vitalIds[code] = id;

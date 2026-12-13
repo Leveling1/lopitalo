@@ -9,9 +9,10 @@ import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
 
 /// Saisie d'une constante : gros chiffres, unité, interprétation écrite.
 class VitalEntryField extends StatelessWidget {
-  const VitalEntryField({super.key, required this.field});
+  const VitalEntryField({super.key, required this.field, this.onChanged});
 
   final VitalInputField field;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) => AppField(
@@ -20,6 +21,7 @@ class VitalEntryField extends StatelessWidget {
     error: field.alert,
     child: AppInput(
       initialValue: field.value.isEmpty ? null : field.value,
+      onChanged: onChanged,
       placeholder: '—',
       size: AppInputSize.vital,
       unit: field.unit,

@@ -4,6 +4,9 @@ import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
 
 /// Accès aux données de la feature « Signes vitaux ».
 abstract class VitalsRepository {
-  /// Lit les données depuis la base locale (hors ligne d'abord).
+  /// Relevés du patient ouvert, lus dans la base locale.
   Future<Either<Failure, VitalsData>> getVitalsData();
+
+  /// Enregistre un relevé (valeurs déjà lues et vérifiées).
+  Future<Either<Failure, Unit>> record(Map<String, (double, double?)> values);
 }

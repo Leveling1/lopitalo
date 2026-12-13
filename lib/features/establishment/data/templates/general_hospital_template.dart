@@ -111,17 +111,18 @@ abstract final class GeneralHospitalTemplate {
 
 /// Catalogues cliniques de départ, créés avec l'établissement.
 abstract final class ClinicalDefaults {
-  /// (code, nom, abrégé, unité, type, décimales, normale basse, haute).
+  /// (code, nom, abrégé, unité, type, décimales, normale basse, haute,
+  /// courbe sur la feuille de surveillance). Dans l'ordre de la feuille.
   static const vitals =
-      <(String, String, String, String?, String, int, double?, double?)>[
-        ('bp', 'Tension artérielle', 'TA', 'mmHg', 'pair', 0, 90, 140),
-        ('pulse', 'Pouls', 'Pouls', 'bpm', 'number', 0, 60, 100),
-        ('resp', 'Fréquence respiratoire', 'FR', '/min', 'number', 0, 12, 20),
-        ('temp', 'Température', 'T°', '°C', 'number', 1, 36, 37.5),
-        ('spo2', 'Saturation', 'SpO₂', '%', 'number', 0, 95, 100),
-        ('glucose', 'Glycémie', 'Glyc.', 'mg/dL', 'number', 0, 70, 140),
-        ('pain', 'Douleur', 'EVA', '/10', 'scale', 0, 0, 3),
-        ('weight', 'Poids', 'Poids', 'kg', 'number', 1, null, null),
+      <(String, String, String, String?, String, int, double?, double?, bool)>[
+        ('temp', 'Température', '°C', '°C', 'number', 1, 36, 37.5, true),
+        ('pulse', 'Pouls', 'Pouls', '/min', 'number', 0, 60, 100, true),
+        ('bp', 'Tension', 'TA', 'mmHg', 'pair', 0, 100, 140, true),
+        ('spo2', 'SpO₂', 'SpO₂', '%', 'number', 0, 95, 100, true),
+        ('resp', 'Fréq. resp.', 'FR', '/min', 'number', 0, 12, 20, true),
+        ('glucose', 'Glycémie', 'Glyc.', 'mg/dL', 'number', 0, 70, 140, false),
+        ('pain', 'Douleur', 'EVA', '/10', 'scale', 0, 0, 3, false),
+        ('weight', 'Poids', 'Poids', 'kg', 'number', 1, null, null, false),
       ];
 
   /// (nom, code, type de résultat, paramètres : (nom, unité, basse, haute)).

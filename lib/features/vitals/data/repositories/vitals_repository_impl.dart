@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/features/vitals/data/data_sources/local_datasource/vitals_local_datasource.dart';
 import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
@@ -11,11 +12,25 @@ class VitalsRepositoryImpl implements VitalsRepository {
   final VitalsLocalDataSource _local;
 
   @override
-  Future<Either<Failure, VitalsData>> getVitalsData() async {
+  Future<Either<Failure, VitalsData>> getVitalsData() =>
+      _guard(_local.readData);
+
+  @override
+  Future<Either<Failure, Unit>> record(Map<String, (double, double?)> values) =>
+      _guard(() async {
+        await _local.record(values);
+        return unit;
+      });
+
+  static Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
     try {
-      return Right(await _local.readVitalsData());
+      return Right(await run());
+    } on NoOpenPatientException {
+      return const Left(
+        ValidationFailure("Ouvrez d'abord la fiche d'un patient."),
+      );
     } catch (_) {
-      return Left(CasheFailure());
+      return const Left(StorageFailure());
     }
   }
 }

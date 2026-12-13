@@ -1,10 +1,305 @@
-import 'package:lopitalo/features/vitals/data/data_sources/local_datasource/vitals_fixtures.dart';
+import 'dart:math' as math;
+
+import 'package:drift/drift.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
+import 'package:lopitalo/core/clinical/clinical_format.dart';
+import 'package:lopitalo/core/clinical/vital_flags.dart';
+import 'package:lopitalo/core/database/app_database.dart';
+import 'package:lopitalo/core/database/database_manager.dart';
+import 'package:lopitalo/core/database/local_writer.dart';
+import 'package:lopitalo/core/database/services/clinical_reader.dart';
 import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
 
+/// Aucun dossier de patient n'est ouvert.
+class NoOpenPatientException implements Exception {
+  const NoOpenPatientException();
+}
+
 /// Base locale de la feature « Signes vitaux ».
-///
-/// Pour l'instant, renvoie des données fictives ([VitalsFixtures]) : la base
-/// locale et la synchronisation seront branchées plus tard.
 class VitalsLocalDataSource {
-  Future<VitalsData> readVitalsData() async => VitalsFixtures.data;
+  VitalsLocalDataSource({
+    required DatabaseManager manager,
+    required LocalWriter writer,
+    required ClinicalReader reader,
+    required ClinicalContext context,
+    required CurrentAccountHolder current,
+    DateTime Function()? now,
+  }) : _manager = manager,
+       _current = current,
+       _writer = writer,
+       _reader = reader,
+       _context = context,
+       _now = now ?? DateTime.now;
+
+  final DatabaseManager _manager;
+  final LocalWriter _writer;
+  final ClinicalReader _reader;
+  final ClinicalContext _context;
+  final CurrentAccountHolder _current;
+  final DateTime Function() _now;
+
+  AppDatabase get _db => _manager.db;
+
+  /// Relevés affichés sur la feuille de surveillance.
+  static const _chartReadings = 12;
+
+  Future<PatientRow> _patient() async {
+    final id = _context.patientId;
+    if (id == null) throw const NoOpenPatientException();
+    return (_db.select(
+      _db.patients,
+    )..where((p) => p.id.equals(id))).getSingle();
+  }
+
+  Future<List<VitalParameterRow>> _parameters() =>
+      (_db.select(_db.vitalParameters)
+            ..where((p) => p.deletedAt.isNull() & p.archivedAt.isNull())
+            ..orderBy([(p) => OrderingTerm.asc(p.sortOrder)]))
+          .get();
+
+  Future<VitalsData> readData() async {
+    final now = _now();
+    final patient = await _patient();
+    final stay = await _reader.openStayOf(patient.id);
+    final parameters = await _parameters();
+    final ranges = {
+      for (final p in parameters) p.id: await _reader.rangeFor(p, patient, now),
+    };
+    final readings =
+        await (_db.select(_db.vitalReadings)
+              ..where(
+                (r) => r.deletedAt.isNull() & r.patientId.equals(patient.id),
+              )
+              ..orderBy([(r) => OrderingTerm.desc(r.takenAt)]))
+            .get();
+    final values = {
+      for (final r in readings.take(40))
+        r.id: await _reader.readingValues(r.id),
+    };
+    final charted = [
+      for (final p in parameters)
+        if (p.showChart && p.valueType != 'scale') p,
+    ];
+    final recent = readings.take(_chartReadings).toList().reversed.toList();
+    final latest = readings.isEmpty ? null : values[readings.first.id];
+    final pressure = latest == null
+        ? null
+        : ClinicalReader.valueOf(latest, 'bp');
+    final painParam = parameters
+        .where((p) => p.valueType == 'scale')
+        .firstOrNull;
+    final lastPain = latest == null || painParam == null
+        ? null
+        : ClinicalReader.valueOf(latest, painParam.code);
+    final name = '${patient.lastName} ${patient.firstName}';
+    return VitalsData(
+      patient: stay == null ? name : '$name · ${stay.bedLabel}',
+      readingTime: ClinicalFormat.time(now),
+      series: [
+        for (final p in charted) _series(p, ranges[p.id]!, recent, values),
+      ],
+      xLabels: _xLabels(recent),
+      sheetXLabels: [
+        for (final (i, r) in recent.indexed)
+          i == 0 || !_sameDay(recent[i - 1].takenAt, r.takenAt)
+              ? '${ClinicalFormat.dayMonth(r.takenAt)} ${ClinicalFormat.time(r.takenAt)}'
+              : ClinicalFormat.time(r.takenAt),
+      ],
+      times: [for (final r in recent) _stamp(r.takenAt)],
+      periods: const ['24 h', '48 h', 'Séjour'],
+      inputs: [
+        for (final p in parameters)
+          if (p.valueType == 'number' || p.valueType == 'pair')
+            VitalInputField(
+              p.name,
+              '',
+              p.unit ?? '',
+              code: p.code,
+              pair: p.valueType == 'pair',
+              decimals: p.decimals,
+              range: ranges[p.id]!,
+            ),
+      ],
+      pain: lastPain?.value.valueNum?.round() ?? 0,
+      painEnabled: painParam != null,
+      lastPressure: pressure == null
+          ? '—'
+          : '${pressure.text} ${pressure.parameter.unit ?? ''}'.trim(),
+      lastPressureFlag: pressure?.flag?.label() ?? '',
+      readingCount: readings.length,
+      history: [
+        for (final r in readings.take(20))
+          ReadingEntry(
+            ClinicalFormat.moment(r.takenAt, now),
+            await _reader.shortName(r.takenBy),
+            [
+              for (final v in values[r.id] ?? const <ShownVital>[])
+                if (charted.any((p) => p.id == v.parameter.id))
+                  (v.text, v.flag?.isAlert ?? false),
+            ],
+          ),
+      ],
+      tableHeaders: [for (final p in charted) p.shortName ?? p.name],
+      tableRows: [
+        for (final r in readings.take(_chartReadings))
+          (
+            _stamp(r.takenAt),
+            [
+              for (final p in charted)
+                if (ClinicalReader.valueOf(values[r.id]!, p.code) case final v)
+                  v == null
+                      ? ('—', false)
+                      : (
+                          v.text.replaceAll(' ${p.unit ?? ''}', ''),
+                          v.flag?.isAlert ?? false,
+                        ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  VitalSeries _series(
+    VitalParameterRow p,
+    VitalRange range,
+    List<VitalReadingRow> recent,
+    Map<String, List<ShownVital>> values,
+  ) {
+    final points = [
+      for (final r in recent)
+        ClinicalReader.valueOf(values[r.id]!, p.code)?.value,
+    ];
+    final pair = p.valueType == 'pair';
+    final numbers = [
+      for (final v in points)
+        if (v?.valueNum != null) v!.valueNum!,
+      for (final v in points)
+        if (v?.valueNum2 != null) v!.valueNum2!,
+      ?range.normalLow,
+      ?range.normalHigh,
+    ];
+    final (min, max, ticks) = _scale(numbers);
+    final low = range.normalLow ?? min;
+    final high = range.normalHigh ?? max;
+    String n(double v) => ClinicalFormat.number(v, p.decimals);
+    final normal = range.normalLow != null && range.normalHigh != null
+        ? '${n(low)}–${n(high)}'
+        : range.normalLow != null
+        ? '≥ ${n(low)}'
+        : range.normalHigh != null
+        ? '≤ ${n(high)}'
+        : '';
+    final unit = p.unit ?? '';
+    return VitalSeries(
+      code: p.code,
+      name: p.name,
+      shortName: p.name,
+      unit: unit,
+      range: [unit, if (normal.isNotEmpty) normal].join(' · '),
+      min: min,
+      max: max,
+      normalLow: low,
+      normalHigh: high,
+      ticks: ticks,
+      sheetTicks: ticks.length > 3
+          ? [ticks.first, ticks[ticks.length ~/ 2], ticks.last]
+          : ticks,
+      // Mesure absente : on reprend la précédente pour garder la courbe.
+      values: pair ? null : _filled([for (final v in points) v?.valueNum]),
+      pressures: pair
+          ? [
+              for (final v in points)
+                (
+                  (v?.valueNum ?? low).round(),
+                  (v?.valueNum2 ?? v?.valueNum ?? low).round(),
+                ),
+            ]
+          : null,
+      decimals: p.decimals,
+      note: normal.isEmpty
+          ? null
+          : pair
+          ? 'Chaque trait relie la diastolique (bas) à la systolique (haut), '
+                'comme sur la feuille papier. Zone grise : systolique '
+                'normale ($normal).'
+          : 'Zone grise : normale ($normal). Points rouges : hors norme.',
+    );
+  }
+
+  static List<double> _filled(List<double?> values) {
+    final first = values.whereType<double>().firstOrNull ?? 0;
+    var last = first;
+    return [for (final v in values) last = v ?? last];
+  }
+
+  /// Bornes et graduations lisibles autour des valeurs.
+  static (double, double, List<double>) _scale(List<double> numbers) {
+    if (numbers.isEmpty) return (0, 10, const [0, 5, 10]);
+    var lo = numbers.reduce(math.min);
+    var hi = numbers.reduce(math.max);
+    if (hi - lo < 1) {
+      lo -= 1;
+      hi += 1;
+    }
+    final raw = (hi - lo) / 3;
+    final magnitude = math.pow(10, (math.log(raw) / math.ln10).floor());
+    final step = [
+      1,
+      2,
+      5,
+      10,
+    ].map((m) => m * magnitude).firstWhere((s) => s >= raw).toDouble();
+    final min = (lo / step).floor() * step;
+    final max = (hi / step).ceil() * step;
+    return (min, max, [for (var t = min; t <= max + step / 2; t += step) t]);
+  }
+
+  static List<String> _xLabels(List<VitalReadingRow> recent) => [
+    for (final (i, r) in recent.indexed)
+      i == recent.length - 1
+          ? ClinicalFormat.time(r.takenAt)
+          : i == 0 || !_sameDay(recent[i - 1].takenAt, r.takenAt)
+          ? ClinicalFormat.dayMonth(r.takenAt)
+          : '',
+  ];
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      ClinicalFormat.calendarDays(a, b) == 0;
+
+  static String _stamp(DateTime d) =>
+      '${ClinicalFormat.dayMonth(d)} ${ClinicalFormat.time(d)}';
+
+  /// Enregistre un relevé ; chaque valeur est lue selon les normes du
+  /// patient (normale, basse, élevée, critique).
+  Future<void> record(Map<String, (double, double?)> entered) async {
+    final now = _now();
+    final patient = await _patient();
+    final stay = await _reader.openStayOf(patient.id);
+    final parameters = {for (final p in await _parameters()) p.code: p};
+    final rows = <Map<String, Object?>>[];
+    for (final MapEntry(key: code, value: (first, second)) in entered.entries) {
+      final p = parameters[code];
+      if (p == null) continue;
+      final range = await _reader.rangeFor(p, patient, now);
+      rows.add({
+        'parameter_id': p.id,
+        'value_num': first,
+        'value_num2': second,
+        'flag': range.evaluate(first)?.code,
+      });
+    }
+    await _writer.transaction(() async {
+      final readingId = await _writer.insert('vital_readings', {
+        'patient_id': patient.id,
+        'admission_id': stay?.admission.id,
+        'taken_at': now.toUtc(),
+        'taken_by': _current.valueOrNull?.accountId,
+      });
+      for (final row in rows) {
+        await _writer.insert('vital_values', {'reading_id': readingId, ...row});
+      }
+    });
+    _context.notify(ClinicalChange.data);
+  }
 }

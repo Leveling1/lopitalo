@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -26,25 +27,45 @@ class VitalsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
     return VitalsBuilder(
-      builder: (context, data) => switch (layout) {
-        AppLayout.phone => AppPage(
-          topBar: AppTopBar(
-            title: 'Constantes',
-            subtitle: data.patient,
-            leading: TopBarLeading.back,
-            actions: [
-              AppIconButton(
-                icon: AppIcons.calendar,
-                label: 'Période',
-                onPressed: () => context.push(AppRoutes.vitalsHistory),
+      builder: (context, data) => data.readingCount == 0
+          ? AppPage(
+              topBar: AppTopBar(
+                title: 'Constantes',
+                subtitle: data.patient,
+                leading: TopBarLeading.back,
               ),
-            ],
-          ),
-          body: SeriesView(data: data),
-        ),
-        AppLayout.tablet => _TabletSheet(data: data),
-        AppLayout.desktop => _DesktopSheet(data: data),
-      },
+              body: Center(
+                child: EmptyState(
+                  icon: AppIcons.vitalSigns,
+                  title: 'Aucun relevé pour ce patient',
+                  detail: 'Les courbes apparaîtront après le premier relevé.',
+                  action: AppButton(
+                    label: 'Nouveau relevé',
+                    icon: AppIcons.add,
+                    onPressed: () => context.push(AppRoutes.vitalsNew),
+                  ),
+                ),
+              ),
+            )
+          : switch (layout) {
+              AppLayout.phone => AppPage(
+                topBar: AppTopBar(
+                  title: 'Constantes',
+                  subtitle: data.patient,
+                  leading: TopBarLeading.back,
+                  actions: [
+                    AppIconButton(
+                      icon: AppIcons.calendar,
+                      label: 'Période',
+                      onPressed: () => context.push(AppRoutes.vitalsHistory),
+                    ),
+                  ],
+                ),
+                body: SeriesView(data: data),
+              ),
+              AppLayout.tablet => _TabletSheet(data: data),
+              AppLayout.desktop => _DesktopSheet(data: data),
+            },
     );
   }
 }

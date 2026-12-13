@@ -1,56 +1,66 @@
-import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
-import 'package:lopitalo/core/errors/failure.dart';
-import 'package:lopitalo/features/vitals/data/data_sources/local_datasource/vitals_fixtures.dart';
-import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
-import 'package:lopitalo/features/vitals/domain/repositories/vitals_repository.dart';
-import 'package:lopitalo/features/vitals/domain/usecases/get_vitals_data.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
+import 'package:lopitalo/features/vitals/data/data_sources/local_datasource/vitals_local_datasource.dart';
+import 'package:lopitalo/features/vitals/data/repositories/vitals_repository_impl.dart';
+import 'package:lopitalo/features/vitals/domain/usecases/vitals_usecases.dart';
 import 'package:lopitalo/features/vitals/presentation/bloc/vitals_bloc.dart';
 
-class _FakeRepository implements VitalsRepository {
-  _FakeRepository(this.result);
-
-  final Either<Failure, VitalsData> result;
-
-  @override
-  Future<Either<Failure, VitalsData>> getVitalsData() async => result;
-}
-
-VitalsBloc _bloc(Either<Failure, VitalsData> result) =>
-    VitalsBloc(GetVitalsData(_FakeRepository(result)));
+import '../../../../support/clinic_stack.dart';
+import '../../../patients/patients_test_stack.dart';
 
 void main() {
-  test("commence à l'état initial", () {
-    final bloc = _bloc(const Right(VitalsFixtures.data));
-    expect(bloc.state.status, LoadStatus.initial);
-    bloc.close();
+  late ClinicStack s;
+  late VitalsBloc bloc;
+
+  setUp(() async {
+    s = await ClinicStack.create();
+    final r = VitalsRepositoryImpl(
+      VitalsLocalDataSource(
+        manager: s.t.manager,
+        writer: s.t.writer,
+        reader: s.reader,
+        context: s.clinical,
+        current: s.current,
+      ),
+    );
+    bloc = VitalsBloc(
+      getVitalsData: GetVitalsData(r, s.current),
+      record: RecordVitals(r, s.current),
+      watch: WatchClinicalChanges(s.clinical),
+    );
+  });
+  tearDown(() async {
+    await bloc.close();
+    await s.dispose();
   });
 
-  test('charge les données', () async {
-    final bloc = _bloc(const Right(VitalsFixtures.data));
-    bloc.add(const VitalsRequested());
-    await expectLater(
-      bloc.stream,
-      emitsInOrder([
-        const VitalsState(status: LoadStatus.loading),
-        const VitalsState(
-          status: LoadStatus.success,
-          data: VitalsFixtures.data,
-        ),
-      ]),
+  Future<VitalsState> next(bool Function(VitalsState) test) =>
+      bloc.stream.firstWhere(test);
+
+  test("ouvrir un dossier recharge les constantes ; la saisie s'interprète, "
+      "puis s'enregistre", () async {
+    await patientsSource(s).admit(fakeAdmission());
+    final loaded = await next(
+      (x) => x.status == LoadStatus.success && x.data != null,
     );
-    await bloc.close();
+    expect(loaded.data!.readingCount, 0);
+
+    bloc.add(const VitalInputChanged('temp', '39'));
+    final typed = await next((x) => x.entries['temp'] == '39');
+    expect(typed.data!.inputs.first.alert, isTrue);
+
+    bloc.add(const VitalsSubmitted());
+    final saved = await next((x) => x.submitStatus == LoadStatus.success);
+    expect(saved.data!.readingCount, 1);
+    expect(saved.entries, isEmpty);
   });
 
-  test("signale l'échec", () async {
-    final failure = CasheFailure();
-    final bloc = _bloc(Left(failure));
-    bloc.add(const VitalsRequested());
-    await expectLater(
-      bloc.stream,
-      emitsThrough(VitalsState(status: LoadStatus.failure, failure: failure)),
-    );
-    await bloc.close();
+  test('relevé vide : message', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    await next((x) => x.status == LoadStatus.success && x.data != null);
+    bloc.add(const VitalsSubmitted());
+    final failed = await next((x) => x.submitStatus == LoadStatus.failure);
+    expect(failed.submitFailure!.message, contains('au moins une'));
   });
 }

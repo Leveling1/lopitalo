@@ -1,33 +1,119 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
 import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
-import 'package:lopitalo/features/vitals/domain/usecases/get_vitals_data.dart';
+import 'package:lopitalo/features/vitals/domain/usecases/vitals_usecases.dart';
 
 part 'vitals_event.dart';
 part 'vitals_state.dart';
 
 /// État des écrans « Signes vitaux ».
 class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
-  VitalsBloc(this._getVitalsData) : super(const VitalsState()) {
-    on<VitalsRequested>(_onRequested);
+  VitalsBloc({
+    required GetVitalsData getVitalsData,
+    required RecordVitals record,
+    InterpretVitalInput interpret = const InterpretVitalInput(),
+    WatchClinicalChanges? watch,
+  }) : _getVitalsData = getVitalsData,
+       _record = record,
+       _interpret = interpret,
+       super(const VitalsState()) {
+    on<VitalsRequested>((e, emit) {
+      if (e.reset) emit(const VitalsState());
+      return _load(emit);
+    });
+    on<VitalInputChanged>(_onInput);
+    on<VitalPainChanged>(_onPain);
+    on<VitalsSubmitted>(_onSubmitted);
+    _changes = watch
+        ?.call({
+          ClinicalChange.session,
+          ClinicalChange.patient,
+          ClinicalChange.data,
+        })
+        .listen((c) => add(VitalsRequested(reset: c != ClinicalChange.data)));
+  }
+
+  StreamSubscription<ClinicalChange>? _changes;
+
+  @override
+  Future<void> close() async {
+    await _changes?.cancel();
+    return super.close();
   }
 
   final GetVitalsData _getVitalsData;
+  final RecordVitals _record;
+  final InterpretVitalInput _interpret;
 
-  Future<void> _onRequested(
-    VitalsRequested event,
-    Emitter<VitalsState> emit,
-  ) async {
-    if (state.status == LoadStatus.loading) return;
+  Future<void> _load(Emitter<VitalsState> emit) async {
     emit(state.copyWith(status: LoadStatus.loading));
     final result = await _getVitalsData(NoParams());
     result.fold(
       (failure) =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
-      (data) => emit(state.copyWith(status: LoadStatus.success, data: data)),
+      (data) => emit(
+        state.copyWith(
+          status: LoadStatus.success,
+          data: data,
+          entries: const {},
+          pain: () => null,
+        ),
+      ),
     );
+  }
+
+  void _onInput(VitalInputChanged event, Emitter<VitalsState> emit) {
+    final data = state.data;
+    if (data == null) return;
+    final inputs = [
+      for (final f in data.inputs)
+        f.code == event.code ? _interpret(f, event.text) : f,
+    ];
+    emit(
+      state.copyWith(
+        data: data.withInputs(inputs, data.pain),
+        entries: {...state.entries, event.code: event.text},
+      ),
+    );
+  }
+
+  void _onPain(VitalPainChanged event, Emitter<VitalsState> emit) =>
+      emit(state.copyWith(pain: () => event.pain));
+
+  Future<void> _onSubmitted(
+    VitalsSubmitted event,
+    Emitter<VitalsState> emit,
+  ) async {
+    final data = state.data;
+    if (data == null || state.submitStatus == LoadStatus.loading) return;
+    emit(
+      state.copyWith(
+        submitStatus: LoadStatus.loading,
+        submitFailure: () => null,
+      ),
+    );
+    final result = await _record((
+      VitalsEntry(values: state.entries, pain: state.pain),
+      data.inputs,
+    ));
+    final failure = result.fold((f) => f, (_) => null);
+    if (failure != null) {
+      emit(
+        state.copyWith(
+          submitStatus: LoadStatus.failure,
+          submitFailure: () => failure,
+        ),
+      );
+      return;
+    }
+    await _load(emit);
+    emit(state.copyWith(submitStatus: LoadStatus.success));
   }
 }

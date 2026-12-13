@@ -473,6 +473,7 @@ class PatientsLocalDataSource {
       });
     });
     _context.bedId = null;
+    _context.notify(ClinicalChange.data);
     _context.openPatient(
       (await _reader.stay(admissionId)).patient.id,
       admissionId: admissionId,
@@ -490,6 +491,7 @@ class PatientsLocalDataSource {
       'content': 'Patient vu',
       'written_at': _now().toUtc(),
     });
+    _context.notify(ClinicalChange.data);
   }
 
   Future<void> discharge(String admissionId, String kind) async {
@@ -508,6 +510,7 @@ class PatientsLocalDataSource {
       _context.patientId = null;
       _context.admissionId = null;
     }
+    _context.notify(ClinicalChange.data);
   }
 
   static (String, PriorityTone) _priority(PriorityLevelRow? level) =>

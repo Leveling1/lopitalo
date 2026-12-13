@@ -1,7 +1,11 @@
 import 'package:dartz/dartz.dart' show Either;
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'dart:async';
+
 import 'package:lopitalo/core/bloc/debounce.dart';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
@@ -20,6 +24,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     required MarkPatientSeen markSeen,
     required DischargePatient discharge,
     SearchPatients? searchPatients,
+    WatchClinicalChanges? watch,
   }) : _getPatientsData = getPatientsData,
        _openFile = openFile,
        _admit = admit,
@@ -27,7 +32,10 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
        _discharge = discharge,
        _searchPatients = searchPatients ?? SearchPatients(),
        super(const PatientsState()) {
-    on<PatientsRequested>((e, emit) => _load(emit));
+    on<PatientsRequested>((e, emit) {
+      if (e.reset) emit(const PatientsState());
+      return _load(emit);
+    });
     on<PatientsSearchChanged>(_onSearchChanged, transformer: debounce());
     on<PatientSelected>(_onSelected);
     on<PatientFileOpened>((e, emit) => _trace());
@@ -36,6 +44,23 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     );
     on<PatientSeen>(_onSeen);
     on<PatientDischarged>(_onDischarged);
+    _changes = watch
+        ?.call({
+          ClinicalChange.session,
+          ClinicalChange.unit,
+          ClinicalChange.data,
+        })
+        .listen(
+          (c) => add(PatientsRequested(reset: c == ClinicalChange.session)),
+        );
+  }
+
+  StreamSubscription<ClinicalChange>? _changes;
+
+  @override
+  Future<void> close() async {
+    await _changes?.cancel();
+    return super.close();
   }
 
   final GetPatientsData _getPatientsData;

@@ -7,6 +7,7 @@ import 'package:lopitalo/core/database/local_writer.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/database/services/account_directory.dart';
 import 'package:lopitalo/core/database/services/clinical_reader.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:lopitalo/core/database/services/local_session_store.dart';
 import 'package:lopitalo/core/security/device_keys.dart';
 import 'package:lopitalo/core/security/device_lock.dart';
@@ -99,7 +100,7 @@ import 'package:lopitalo/features/vitals/data/data_sources/local_datasource/vita
 import 'package:lopitalo/features/vitals/data/data_sources/remote_datasource/vitals_remote_datasource.dart';
 import 'package:lopitalo/features/vitals/data/repositories/vitals_repository_impl.dart';
 import 'package:lopitalo/features/vitals/domain/repositories/vitals_repository.dart';
-import 'package:lopitalo/features/vitals/domain/usecases/get_vitals_data.dart';
+import 'package:lopitalo/features/vitals/domain/usecases/vitals_usecases.dart';
 import 'package:lopitalo/features/vitals/presentation/bloc/vitals_bloc.dart';
 import 'package:lopitalo/features/ward/data/data_sources/local_datasource/ward_local_datasource.dart';
 import 'package:lopitalo/features/ward/data/data_sources/remote_datasource/ward_remote_datasource.dart';
@@ -128,7 +129,10 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => LocalWriter(sl(), sl(), sl()));
   sl.registerLazySingleton(() => LocalSessionStore(sl(), sl()));
   sl.registerLazySingleton(() => AccountDirectory(sl()));
-  sl.registerLazySingleton<SessionGate>(() => AuthSessionGate(sl(), sl()));
+  sl.registerLazySingleton<SessionGate>(
+    () => AuthSessionGate(sl(), sl(), sl()),
+  );
+  sl.registerLazySingleton(() => WatchClinicalChanges(sl()));
   sl.registerLazySingleton(ClinicalContext.new);
   sl.registerLazySingleton(() => ClinicalReader(sl(), sl(), sl()));
 
@@ -177,7 +181,8 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => MarkPatientSeen(sl(), sl()));
   sl.registerLazySingleton(() => DischargePatient(sl(), sl()));
   sl.registerLazySingleton(SearchPatients.new);
-  sl.registerLazySingleton(() => GetVitalsData(sl()));
+  sl.registerLazySingleton(() => GetVitalsData(sl(), sl()));
+  sl.registerLazySingleton(() => RecordVitals(sl(), sl()));
   sl.registerLazySingleton(() => GetHandoverData(sl()));
   sl.registerLazySingleton(() => GetLabData(sl()));
   sl.registerLazySingleton(() => GetAlertsData(sl()));
@@ -214,9 +219,12 @@ Future<void> initDi() async {
       markSeen: sl(),
       discharge: sl(),
       searchPatients: sl(),
+      watch: sl(),
     ),
   );
-  sl.registerFactory<VitalsBloc>(() => VitalsBloc(sl()));
+  sl.registerFactory<VitalsBloc>(
+    () => VitalsBloc(getVitalsData: sl(), record: sl(), watch: sl()),
+  );
   sl.registerFactory<HandoverBloc>(() => HandoverBloc(sl()));
   sl.registerFactory<LabBloc>(() => LabBloc(sl()));
   sl.registerFactory<AlertsBloc>(() => AlertsBloc(sl()));
@@ -293,7 +301,13 @@ Future<void> initDi() async {
     () => PatientsRemoteDataSourceImpl(),
   );
   sl.registerLazySingleton<VitalsLocalDataSource>(
-    () => VitalsLocalDataSource(),
+    () => VitalsLocalDataSource(
+      manager: sl(),
+      writer: sl(),
+      reader: sl(),
+      context: sl(),
+      current: sl(),
+    ),
   );
   sl.registerLazySingleton<VitalsRemoteDataSource>(
     () => VitalsRemoteDataSourceImpl(),

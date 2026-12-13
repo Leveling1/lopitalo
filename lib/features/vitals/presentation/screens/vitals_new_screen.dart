@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
@@ -7,27 +9,34 @@ import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
 import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
+import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
+import 'package:lopitalo/features/vitals/presentation/bloc/vitals_bloc.dart';
 import 'package:lopitalo/features/vitals/presentation/widgets/vital_entry.dart';
 import 'package:lopitalo/features/vitals/presentation/widgets/vitals_builder.dart';
 
 /// Nouveau relevé : une valeur hors norme passe tout de suite en rouge, avec
 /// le mot et la plage normale.
-class VitalsNewScreen extends StatefulWidget {
+class VitalsNewScreen extends StatelessWidget {
   const VitalsNewScreen({super.key});
 
   @override
-  State<VitalsNewScreen> createState() => _VitalsNewScreenState();
-}
-
-class _VitalsNewScreenState extends State<VitalsNewScreen> {
-  int? _pain;
-
-  @override
   Widget build(BuildContext context) {
-    return VitalsBuilder(
-      builder: (context, data) {
-        final f = data.inputs;
-        return AppPage(
+    final bloc = context.read<VitalsBloc>();
+    return BlocListener<VitalsBloc, VitalsState>(
+      listenWhen: (a, b) => a.submitStatus != b.submitStatus,
+      listener: (context, state) {
+        if (state.submitStatus == LoadStatus.success) {
+          context.pop();
+        } else if (state.submitStatus == LoadStatus.failure) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text(state.submitFailure?.message ?? '')),
+            );
+        }
+      },
+      child: VitalsBuilder(
+        builder: (context, data) => AppPage(
           topBar: AppTopBar(
             title: 'Nouveau relevé',
             subtitle: '${data.patient} · ${data.readingTime}',
@@ -35,7 +44,10 @@ class _VitalsNewScreenState extends State<VitalsNewScreen> {
           ),
           footer: FormFooter(
             children: [
-              AppButton(label: 'Enregistrer', onPressed: () => context.pop()),
+              AppButton(
+                label: 'Enregistrer',
+                onPressed: () => bloc.add(const VitalsSubmitted()),
+              ),
             ],
           ),
           body: CenteredContent(
@@ -44,26 +56,55 @@ class _VitalsNewScreenState extends State<VitalsNewScreen> {
                 FormStack(
                   gap: AppDimens.space14,
                   children: [
-                    TwoColumns(
-                      left: VitalEntryField(field: f[0]),
-                      right: VitalEntryField(field: f[1]),
-                    ),
-                    VitalEntryField(field: f[2]),
-                    TwoColumns(
-                      left: VitalEntryField(field: f[3]),
-                      right: VitalEntryField(field: f[4]),
-                    ),
-                    PainScale(
-                      selected: _pain ?? data.pain,
-                      onChanged: (k) => setState(() => _pain = k),
-                    ),
+                    for (final row in _rows(data.inputs))
+                      row.length == 1
+                          ? _Entry(field: row.first)
+                          : TwoColumns(
+                              left: _Entry(field: row.first),
+                              right: _Entry(field: row.last),
+                            ),
+                    if (data.painEnabled)
+                      BlocSelector<VitalsBloc, VitalsState, int?>(
+                        selector: (s) => s.pain,
+                        builder: (context, pain) => PainScale(
+                          selected: pain ?? data.pain,
+                          onChanged: (k) => bloc.add(VitalPainChanged(k)),
+                        ),
+                      ),
                   ],
                 ),
               ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
+
+  /// Deux champs par ligne ; la tension (deux valeurs) prend toute la ligne.
+  static List<List<VitalInputField>> _rows(List<VitalInputField> inputs) {
+    final rows = <List<VitalInputField>>[];
+    for (final f in inputs) {
+      final last = rows.isEmpty ? null : rows.last;
+      if (!f.pair && last != null && last.length == 1 && !last.first.pair) {
+        last.add(f);
+      } else {
+        rows.add([f]);
+      }
+    }
+    return rows;
+  }
+}
+
+class _Entry extends StatelessWidget {
+  const _Entry({required this.field});
+
+  final VitalInputField field;
+
+  @override
+  Widget build(BuildContext context) => VitalEntryField(
+    field: field,
+    onChanged: (text) =>
+        context.read<VitalsBloc>().add(VitalInputChanged(field.code, text)),
+  );
 }
