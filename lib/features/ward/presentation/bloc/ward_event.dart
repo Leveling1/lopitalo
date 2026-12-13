@@ -113,3 +113,11 @@ final class WardServicesSearchChanged extends WardEvent {
   @override
   List<Object?> get props => [query];
 }
+
+/// Puce de filtre touchée sur le plan des lits.
+final class WardBedFilterChanged extends WardEvent {
+  const WardBedFilterChanged(this.filter);
+  final WardBedFilter filter;
+  @override
+  List<Object?> get props => [filter];
+}

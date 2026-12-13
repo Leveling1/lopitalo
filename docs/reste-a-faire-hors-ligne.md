@@ -162,7 +162,6 @@ Ces changements ont été faits pour que les écrans marchent. Ils ne sont pas e
 - Nouveaux écrans vides (« Aucune salle dans ce service », « Aucune demande en attente », « Ouvrez d'abord la fiche d'un patient »…).
 - Admission : la puce « Date » est retirée, et le champ du médecin n'est plus modifiable.
 - Lecture des constantes : les mots sont toujours au féminin (« Normale », y compris pour le pouls).
-- Plan des lits : les puces de filtre ne filtrent pas encore.
 - Services : l'icône de modification est devenue « Retirer ».
 - Salles : affichage en puces sur téléphone.
 - Invitation : « Renvoyer l'invitation » est retiré. Le bouton SMS de l’écran d’activation reste désactivé. La publication et le QR d’invitation sont implémentés, distincts de l’enrôlement local.

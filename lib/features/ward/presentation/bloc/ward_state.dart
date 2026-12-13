@@ -11,6 +11,8 @@ class WardState extends Equatable {
     this.failure,
     this.actionStatus = LoadStatus.initial,
     this.actionFailure,
+    this.bedFilter = WardBedFilter.all,
+    this.visibleRooms = const [],
   });
 
   final bool onlyFree;
@@ -25,6 +27,10 @@ class WardState extends Equatable {
   final LoadStatus actionStatus;
   final Failure? actionFailure;
 
+  /// Filtre choisi sur le plan et salles qui en résultent.
+  final WardBedFilter bedFilter;
+  final List<WardRoom> visibleRooms;
+
   WardState copyWith({
     bool? onlyFree,
     String? serviceQuery,
@@ -35,6 +41,8 @@ class WardState extends Equatable {
     Failure? failure,
     LoadStatus? actionStatus,
     Failure? Function()? actionFailure,
+    WardBedFilter? bedFilter,
+    List<WardRoom>? visibleRooms,
   }) => WardState(
     onlyFree: onlyFree ?? this.onlyFree,
     serviceQuery: serviceQuery ?? this.serviceQuery,
@@ -45,6 +53,8 @@ class WardState extends Equatable {
     failure: failure ?? this.failure,
     actionStatus: actionStatus ?? this.actionStatus,
     actionFailure: actionFailure != null ? actionFailure() : this.actionFailure,
+    bedFilter: bedFilter ?? this.bedFilter,
+    visibleRooms: visibleRooms ?? this.visibleRooms,
   );
 
   @override
@@ -58,5 +68,7 @@ class WardState extends Equatable {
     failure,
     actionStatus,
     actionFailure,
+    bedFilter,
+    visibleRooms,
   ];
 }

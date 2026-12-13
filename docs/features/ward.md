@@ -18,7 +18,8 @@
   - la **date de sortie prévue**, avec un marqueur si elle est dépassée ;
   - un badge « examen en attente ».
 - **Indicateurs** en haut de l'écran : patients hospitalisés / nombre de lits, lits libres, opérés du jour, cas prioritaires.
-- **Recherche de services** accessible au compte. Sur le plan des lits, les puces affichent les compteurs mais leurs appuis ne filtrent pas encore les lits.
+- **Recherche de services** accessible au compte.
+- **Filtres du plan** : « Tous », « Prioritaires », « À surveiller », « Libres », avec leur nombre de lits. Le use case `FilterWardBeds` garde les lits correspondants et retire les salles sans lit correspondant ; le filtre choisi reste appliqué quand le plan est relu. Si aucun lit ne correspond, l'écran l'indique.
 - Toucher un lit libre ouvre l'admission (`patients`). Toucher un lit occupé ouvre la fiche du patient.
 - **Changer de service**, pour les rôles qui voient tous les services.
 
@@ -26,7 +27,7 @@
 
 **Données** : `WardPlan`, `WardService`, `WardRoom`, `WardBed`, `BedDetail` ; données locales de `units`, `rooms`, `beds` et des séjours ouverts.
 
-**Use cases présents** : `GetWardPlan`, `SelectWardBed`, `MarkBedSeen`, `ChangeBed`, `SetBedAvailable`, `AddWardRoom`, `SelectWardService`, `SearchWardServices`, `UpdateWardRoom`, `DeleteWardRoom`.
+**Use cases présents** : `GetWardPlan`, `SelectWardBed`, `MarkBedSeen`, `ChangeBed`, `SetBedAvailable`, `AddWardRoom`, `SelectWardService`, `SearchWardServices`, `FilterWardBeds`, `UpdateWardRoom`, `DeleteWardRoom`.
 
 **Qui peut s’en servir** : comptes autorisés à lire les patients dans le périmètre concerné ; les actions de structure exigent `organization.manage`.
 

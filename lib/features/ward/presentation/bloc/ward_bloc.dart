@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:lopitalo/core/bloc/debounce.dart';
+import 'package:lopitalo/features/ward/domain/usecases/filter_ward_beds.dart';
 import 'package:lopitalo/features/ward/domain/usecases/search_ward_services.dart';
 
 import 'package:lopitalo/features/ward/domain/usecases/manage_ward_rooms.dart';
@@ -73,6 +74,13 @@ class WardBloc extends Bloc<WardEvent, WardState> {
         },
       );
     });
+    on<WardBedFilterChanged>((e, emit) async {
+      final data = state.data;
+      final rooms = data == null
+          ? const <WardRoom>[]
+          : await _visibleRooms(data, e.filter);
+      emit(state.copyWith(bedFilter: e.filter, visibleRooms: rooms));
+    });
     on<WardBedSelected>((e, emit) async {
       await _selectBed(e.bed);
       await _load(emit);
@@ -118,13 +126,29 @@ class WardBloc extends Bloc<WardEvent, WardState> {
       (failure) async =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
       (data) async {
-        emit(state.copyWith(status: LoadStatus.success, data: data));
+        final rooms = await _visibleRooms(data, state.bedFilter);
+        emit(
+          state.copyWith(
+            status: LoadStatus.success,
+            data: data,
+            visibleRooms: rooms,
+          ),
+        );
         await _searchServices(emit);
       },
     );
   }
 
   final SearchWardServices _search = SearchWardServices();
+  final FilterWardBeds _filter = FilterWardBeds();
+
+  Future<List<WardRoom>> _visibleRooms(
+    WardPlan data,
+    WardBedFilter filter,
+  ) async {
+    final result = await _filter(FilterWardBedsParams(data.rooms, filter));
+    return result.getOrElse(() => data.rooms);
+  }
 
   Future<void> _searchServices(Emitter<WardState> emit) async {
     final data = state.data;

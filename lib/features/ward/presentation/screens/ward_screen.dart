@@ -88,7 +88,7 @@ class _WardScreenState extends State<WardScreen> {
                         ),
                         child: WardFilters(filters: data.filters),
                       ),
-                      WardRooms(rooms: data.rooms, columns: 2, onBed: onBed),
+                      WardRooms(columns: 2, onBed: onBed),
                     ],
                   ),
                   AppLayout.tablet => SplitPanes(
@@ -110,7 +110,6 @@ class _WardScreenState extends State<WardScreen> {
                               child: WardFilters(filters: data.filters),
                             ),
                             WardRooms(
-                              rooms: data.rooms,
                               columns: 2,
                               onBed: onBed,
                               selectedBed: selected,
@@ -176,7 +175,6 @@ class _DesktopWard extends StatelessWidget {
                 ),
               ),
               WardRooms(
-                rooms: data.rooms,
                 columns: 6,
                 gap: AppDimens.space10,
                 horizontalPadding: AppDimens.space8,

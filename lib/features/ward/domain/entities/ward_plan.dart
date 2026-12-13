@@ -4,6 +4,9 @@ import 'package:lopitalo/core/enums/enums.dart';
 /// État d'un lit.
 enum BedState { occupied, free, unavailable }
 
+/// Filtre du plan des lits.
+enum WardBedFilter { all, priority, watch, free }
+
 /// Lit du plan, avec son patient s'il est occupé.
 class WardBed extends Equatable {
   const WardBed({
@@ -172,8 +175,8 @@ class WardPlan extends Equatable {
   final int patientCount;
   final int freeCount;
 
-  /// Filtres et leur nombre (« Tous · 18 »).
-  final List<(String, int)> filters;
+  /// Filtres, leur libellé et leur nombre de lits (« Tous · 18 »).
+  final List<(WardBedFilter, String, int)> filters;
   final List<WardRoom> rooms;
 
   /// Lit occupé affiché à droite ; `null` si le service est vide.
