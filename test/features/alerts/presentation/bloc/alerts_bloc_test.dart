@@ -29,6 +29,7 @@ void main() {
       snooze: SnoozeAlert(r, s.current),
       createReminder: CreateReminder(r, s.current),
       setRule: SetAlertRule(r, s.current),
+      resolveTime: ResolveReminderTime(now: () => now),
       watch: WatchClinicalChanges(s.clinical),
     );
   });
@@ -51,6 +52,34 @@ void main() {
     bloc.add(AlertSelected(alert));
     await next((x) => x.selectedId == alert.id);
     expect(s.clinical.admissionId, alert.admissionId);
+  });
+
+  test('heure libre et patient choisi sont transmis au rappel', () async {
+    bloc.add(const AlertsRequested());
+    final loaded = await next((s) => s.status == LoadStatus.success);
+    final patient = loaded.data!.reminderPatients.single;
+    bloc.add(
+      AlertReminderDraftChanged(
+        text: 'Contrôle libre',
+        admissionId: patient.admissionId,
+      ),
+    );
+    await next((s) => s.draft.text.isNotEmpty);
+    bloc.add(const AlertReminderTimeChosen(23, 47));
+    final timed = await next((s) => s.draft.customTime != null);
+    expect(timed.draft.customTime!.hour, 23);
+    expect(timed.draft.customTime!.minute, 47);
+    bloc.add(const AlertReminderSubmitted());
+    await next((s) => s.actionStatus == LoadStatus.success);
+    final row = await s.t.manager.db
+        .select(s.t.manager.db.reminders)
+        .getSingle();
+    expect(row.dueAt, timed.draft.customTime!.toUtc());
+    expect(row.admissionId, patient.admissionId);
+    expect(s.clinical.admissionId, isNull);
+    bloc.add(const AlertReminderStarted());
+    await next((s) => s.draft.customTime == null);
+    expect(bloc.state.draft.text, isEmpty);
   });
 
   test('règle verrouillée : refusée', () async {

@@ -25,6 +25,7 @@ abstract class AlertsRepository {
 
   /// Rappel pour le patient du dossier ouvert.
   Future<Either<Failure, Unit>> createReminder({
+    String? admissionId,
     required String text,
     required DateTime dueAt,
     required int? repeatMin,

@@ -88,3 +88,33 @@ final class AlertRuleToggled extends AlertsEvent {
   @override
   List<Object?> get props => [setting];
 }
+
+/// Saisies du formulaire de rappel (aucune modification du dossier ouvert).
+final class AlertReminderDraftChanged extends AlertsEvent {
+  const AlertReminderDraftChanged({
+    this.text,
+    this.when,
+    this.repeat,
+    this.recipient,
+    this.admissionId,
+  });
+  final String? text;
+  final int? when;
+  final int? repeat;
+  final int? recipient;
+  final String? admissionId;
+}
+
+final class AlertReminderTimeChosen extends AlertsEvent {
+  const AlertReminderTimeChosen(this.hour, this.minute);
+  final int hour;
+  final int minute;
+}
+
+final class AlertReminderStarted extends AlertsEvent {
+  const AlertReminderStarted();
+}
+
+final class AlertReminderSubmitted extends AlertsEvent {
+  const AlertReminderSubmitted();
+}

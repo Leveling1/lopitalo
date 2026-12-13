@@ -8,6 +8,7 @@ import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
+import 'package:lopitalo/features/alerts/domain/repositories/alerts_repository.dart';
 import 'package:lopitalo/features/alerts/domain/usecases/alerts_usecases.dart';
 
 part 'alerts_event.dart';
@@ -24,6 +25,7 @@ class AlertsBloc extends Bloc<AlertsEvent, AlertsState> {
     required CreateReminder createReminder,
     required SetAlertRule setRule,
     WatchClinicalChanges? watch,
+    ResolveReminderTime? resolveTime,
     Duration refreshEvery = const Duration(minutes: 1),
   }) : _getAlertsData = getAlertsData,
        _markSeen = markSeen,
@@ -55,6 +57,45 @@ class AlertsBloc extends Bloc<AlertsEvent, AlertsState> {
     on<AlertReminderCreated>(
       (e, emit) => _act(emit, () => _createReminder(e.reminder)),
     );
+    on<AlertReminderStarted>(
+      (e, emit) => emit(
+        state.copyWith(
+          draft: const ReminderDraft(),
+          actionStatus: LoadStatus.initial,
+        ),
+      ),
+    );
+    on<AlertReminderDraftChanged>(
+      (e, emit) => emit(state.copyWith(draft: state.draft.changed(e))),
+    );
+    on<AlertReminderTimeChosen>((e, emit) async {
+      final result = await (resolveTime ?? ResolveReminderTime())((
+        e.hour,
+        e.minute,
+      ));
+      result.fold(
+        (_) {},
+        (time) => emit(state.copyWith(draft: state.draft.at(time))),
+      );
+    });
+    on<AlertReminderSubmitted>((e, emit) {
+      final data = state.data;
+      if (data == null) return null;
+      final draft = state.draft;
+      const repeatMinutes = <int?>[null, 240, 720];
+      return _act(
+        emit,
+        () => _createReminder(
+          NewReminder(
+            text: draft.text,
+            admissionId: draft.admissionId ?? data.openAdmissionId,
+            dueAt: draft.customTime ?? data.newWhenTimes[draft.when],
+            repeatMin: repeatMinutes[draft.repeat],
+            recipient: ReminderRecipient.values[draft.recipient],
+          ),
+        ),
+      );
+    });
     on<AlertRuleToggled>((e, emit) => _act(emit, () => _setRule(e.setting)));
     _changes = watch
         ?.call({

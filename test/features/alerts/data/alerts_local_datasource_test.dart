@@ -124,6 +124,44 @@ void main() {
     expect(data.alerts.where((a) => a.kind == AlertKind.notSeen), isEmpty);
   });
 
+  test(
+    'rappel pour un autre patient sans déplacer le dossier ouvert',
+    () async {
+      await patientsSource(s).admit(fakeAdmission(firstName: 'Alice'));
+      final first = s.clinical.admissionId!;
+      await patientsSource(s).admit(fakeAdmission(firstName: 'Benoît'));
+      final opened = s.clinical.admissionId!;
+      final data = await alerts.readData();
+      expect(data.reminderPatients, hasLength(2));
+      await alerts.createReminder(
+        admissionId: first,
+        text: 'Contrôle',
+        dueAt: now,
+        repeatMin: null,
+        recipient: ReminderRecipient.me,
+      );
+      final row = await s.t.manager.db
+          .select(s.t.manager.db.reminders)
+          .getSingle();
+      expect(row.admissionId, first);
+      expect(s.clinical.admissionId, opened);
+    },
+  );
+
+  test('séjour sélectionné introuvable : rappel refusé', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    await expectLater(
+      alerts.createReminder(
+        admissionId: 'absent',
+        text: 'Contrôle',
+        dueAt: now,
+        repeatMin: null,
+        recipient: ReminderRecipient.me,
+      ),
+      throwsA(isA<AlertActionException>()),
+    );
+  });
+
   test('sans dossier ouvert : rappel refusé', () async {
     await expectLater(
       alerts.createReminder(

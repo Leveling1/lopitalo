@@ -87,17 +87,19 @@ class NewReminder extends Equatable {
   const NewReminder({
     required this.text,
     required this.dueAt,
+    this.admissionId,
     this.repeatMin,
     this.recipient = ReminderRecipient.team,
   });
 
   final String text;
+  final String? admissionId;
   final DateTime dueAt;
   final int? repeatMin;
   final ReminderRecipient recipient;
 
   @override
-  List<Object?> get props => [text, dueAt, repeatMin, recipient];
+  List<Object?> get props => [text, dueAt, repeatMin, recipient, admissionId];
 }
 
 /// Crée un rappel pour le patient ouvert.
@@ -113,6 +115,7 @@ class CreateReminder extends _AlertsUseCase<Unit, NewReminder> {
       return const Left(ValidationFailure('Écrivez le rappel.'));
     }
     return repository.createReminder(
+      admissionId: reminder.admissionId,
       text: text,
       dueAt: reminder.dueAt,
       repeatMin: reminder.repeatMin,
@@ -133,5 +136,20 @@ class SetAlertRule extends _AlertsUseCase<Unit, AlertSetting> {
       return const Left(ValidationFailure('Ce réglage ne peut pas changer.'));
     }
     return repository.setRule(setting.id, !setting.value);
+  }
+}
+
+/// Prochaine occurrence de l'heure choisie sur cet appareil.
+class ResolveReminderTime extends UseCase<DateTime, (int, int)> {
+  ResolveReminderTime({DateTime Function()? now}) : _now = now ?? DateTime.now;
+  final DateTime Function() _now;
+  @override
+  Future<Either<Failure, DateTime>> call((int, int) clock) async {
+    final now = _now();
+    var date = DateTime(now.year, now.month, now.day, clock.$1, clock.$2);
+    if (!date.isAfter(now)) {
+      date = DateTime(now.year, now.month, now.day + 1, clock.$1, clock.$2);
+    }
+    return Right(date);
   }
 }

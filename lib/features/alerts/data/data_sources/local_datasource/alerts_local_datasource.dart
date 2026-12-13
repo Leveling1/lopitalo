@@ -121,6 +121,15 @@ class AlertsLocalDataSource {
       examReminder: exam == null
           ? null
           : await _examReminder(exam.$1, urgentEvery, now),
+      reminderPatients: [
+        for (final s in stays)
+          ReminderPatient(
+            s.patient.id,
+            s.admission.id,
+            '${s.bedLabel} · ${s.name}',
+          ),
+      ],
+      openAdmissionId: open?.admission.id,
       newPatient: open == null ? '' : '${open.bedLabel} · ${open.name}',
       newWhen: ['Dans 1 h', ClinicalFormat.time(later)],
       newWhenTimes: [hour, later],
@@ -638,21 +647,29 @@ class AlertsLocalDataSource {
   }
 
   Future<void> createReminder({
+    String? admissionId,
     required String text,
     required DateTime dueAt,
     required int? repeatMin,
     required ReminderRecipient recipient,
   }) async {
-    final patientId = _context.patientId;
-    if (patientId == null) {
-      throw const AlertActionException("Ouvrez d'abord la fiche d'un patient.");
+    final target = admissionId ?? _context.admissionId;
+    final unit = await _reader.activeUnit();
+    final stays = unit == null
+        ? <OpenStay>[]
+        : await _reader.openStays(unit.id);
+    final stay = stays.where((s) => s.admission.id == target).firstOrNull;
+    if (stay == null) {
+      throw const AlertActionException(
+        'Choisissez un patient hospitalisé dans ce service.',
+      );
     }
     final roles = recipient == ReminderRecipient.myRole
         ? await _myRoleIds()
         : const <String>[];
     await _writer.insert('reminders', {
-      'patient_id': patientId,
-      'admission_id': _context.admissionId,
+      'patient_id': stay.patient.id,
+      'admission_id': stay.admission.id,
       'title': text,
       'due_at': dueAt.toUtc(),
       'repeat_min': repeatMin,

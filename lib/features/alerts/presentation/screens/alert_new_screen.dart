@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:lopitalo/features/alerts/domain/usecases/alerts_usecases.dart';
-import 'package:lopitalo/features/alerts/domain/repositories/alerts_repository.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
 import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/features/alerts/presentation/widgets/reminder_patient_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -26,16 +25,16 @@ class AlertNewScreen extends StatefulWidget {
 }
 
 class _AlertNewScreenState extends State<AlertNewScreen> {
-  int _when = 1;
-  int _repeat = 0;
-  int _for = 0;
-  String _text = '';
-
-  /// Répétition de chaque choix, en minutes ; « Chaque garde » : 12 h.
-  static const _repeatMin = <int?>[null, 240, 720];
+  @override
+  void initState() {
+    super.initState();
+    context.read<AlertsBloc>().add(const AlertReminderStarted());
+  }
 
   @override
   Widget build(BuildContext context) {
+    final bloc = context.read<AlertsBloc>();
+    final draft = context.watch<AlertsBloc>().state.draft;
     return BlocListener<AlertsBloc, AlertsState>(
       listenWhen: (a, b) => a.actionStatus != b.actionStatus,
       listener: (context, state) {
@@ -59,16 +58,7 @@ class _AlertNewScreenState extends State<AlertNewScreen> {
             children: [
               AppButton(
                 label: 'Créer le rappel',
-                onPressed: () => context.read<AlertsBloc>().add(
-                  AlertReminderCreated(
-                    NewReminder(
-                      text: _text,
-                      dueAt: data.newWhenTimes[_when],
-                      repeatMin: _repeatMin[_repeat],
-                      recipient: ReminderRecipient.values[_for],
-                    ),
-                  ),
-                ),
+                onPressed: () => bloc.add(const AlertReminderSubmitted()),
               ),
             ],
           ),
@@ -87,28 +77,44 @@ class _AlertNewScreenState extends State<AlertNewScreen> {
                       label: 'Rappel',
                       child: AppInput(
                         placeholder: 'Par ex. : contrôler la température',
-                        onChanged: (v) => setState(() => _text = v),
+                        onChanged: (v) =>
+                            bloc.add(AlertReminderDraftChanged(text: v)),
                       ),
                     ),
                     AppField(
                       label: 'Patient',
-                      child: AppInput(
-                        initialValue: data.newPatient.isEmpty
-                            ? "Ouvrez d'abord la fiche d'un patient"
-                            : data.newPatient,
-                        leadingIcon: AppIcons.user,
-                        trailingIcon: AppIcons.chevronDown,
-                        onTap: () {},
-                      ),
+                      child: ReminderPatientPicker(data: data, draft: draft),
                     ),
                     AppField(
                       label: 'Quand',
                       child: _Choices(
                         labels: data.newWhen,
-                        selected: _when,
-                        onTap: (i) => setState(() => _when = i),
-                        extra: const AppChip(
-                          label: 'Heure',
+                        selected: draft.customTime == null ? draft.when : -1,
+                        onTap: (i) =>
+                            bloc.add(AlertReminderDraftChanged(when: i)),
+                        extra: AppChip(
+                          label: draft.customTime == null
+                              ? 'Heure'
+                              : TimeOfDay.fromDateTime(
+                                  draft.customTime!,
+                                ).format(context),
+                          selected: draft.customTime != null,
+                          onTap: () async {
+                            final time = await showTimePicker(
+                              context: context,
+                              initialTime: draft.customTime == null
+                                  ? TimeOfDay.now()
+                                  : TimeOfDay.fromDateTime(draft.customTime!),
+                              helpText: 'Heure du rappel',
+                              cancelText: 'Annuler',
+                              confirmText: 'Choisir',
+                            );
+                            if (time != null && context.mounted) {
+                              bloc.add(
+                                AlertReminderTimeChosen(time.hour, time.minute),
+                              );
+                            }
+                          },
                           icon: AppIcons.clock,
                         ),
                       ),
@@ -117,16 +123,18 @@ class _AlertNewScreenState extends State<AlertNewScreen> {
                       label: 'Répéter',
                       child: _Choices(
                         labels: data.newRepeat,
-                        selected: _repeat,
-                        onTap: (i) => setState(() => _repeat = i),
+                        selected: draft.repeat,
+                        onTap: (i) =>
+                            bloc.add(AlertReminderDraftChanged(repeat: i)),
                       ),
                     ),
                     AppField(
                       label: 'Pour',
                       child: _Choices(
                         labels: data.newFor,
-                        selected: _for,
-                        onTap: (i) => setState(() => _for = i),
+                        selected: draft.recipient,
+                        onTap: (i) =>
+                            bloc.add(AlertReminderDraftChanged(recipient: i)),
                       ),
                     ),
                   ],

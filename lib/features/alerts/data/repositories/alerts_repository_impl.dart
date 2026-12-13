@@ -33,12 +33,14 @@ class AlertsRepositoryImpl implements AlertsRepository {
 
   @override
   Future<Either<Failure, Unit>> createReminder({
+    String? admissionId,
     required String text,
     required DateTime dueAt,
     required int? repeatMin,
     required ReminderRecipient recipient,
   }) => _run(
     () => _local.createReminder(
+      admissionId: admissionId,
       text: text,
       dueAt: dueAt,
       repeatMin: repeatMin,

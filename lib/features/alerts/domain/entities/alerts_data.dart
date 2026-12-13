@@ -139,6 +139,16 @@ class ExamReminder extends Equatable {
   List<Object?> get props => [alertId, requestId, wait, detail];
 }
 
+/// Patient hospitalisé proposé lors de la création d'un rappel.
+class ReminderPatient extends Equatable {
+  const ReminderPatient(this.patientId, this.admissionId, this.label);
+  final String patientId;
+  final String admissionId;
+  final String label;
+  @override
+  List<Object?> get props => [patientId, admissionId, label];
+}
+
 /// Tout ce qu'affichent les écrans des alertes.
 class AlertsData extends Equatable {
   const AlertsData({
@@ -154,6 +164,8 @@ class AlertsData extends Equatable {
     required this.newFor,
     required this.settings,
     required this.soundSettings,
+    this.reminderPatients = const [],
+    this.openAdmissionId,
     this.detail,
     this.examReminder,
   });
@@ -178,6 +190,8 @@ class AlertsData extends Equatable {
 
   /// Patient du nouveau rappel : le dossier ouvert.
   final String newPatient;
+  final List<ReminderPatient> reminderPatients;
+  final String? openAdmissionId;
   final List<String> newWhen;
 
   /// Heure de chaque choix de [newWhen].
@@ -195,6 +209,8 @@ class AlertsData extends Equatable {
     detail,
     examReminder,
     newPatient,
+    reminderPatients,
+    openAdmissionId,
     newWhenTimes,
     settings,
   ];
