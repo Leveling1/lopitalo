@@ -301,7 +301,10 @@ class EstablishmentLocalDataSource {
         'recipient_kind': recipient,
       });
     }
-    for (final entry in ClinicalDefaults.securitySettings.entries) {
+    for (final entry in {
+      ...ClinicalDefaults.careSettings,
+      ...ClinicalDefaults.securitySettings,
+    }.entries) {
       await _writer.insert('establishment_settings', {
         'key': entry.key,
         'value_json': jsonEncode(entry.value),

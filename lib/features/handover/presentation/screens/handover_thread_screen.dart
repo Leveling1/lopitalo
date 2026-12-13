@@ -30,15 +30,16 @@ class HandoverThreadScreen extends StatelessWidget {
                 children: [PatientThread(data: data)],
               ),
             ),
-            Positioned(
-              right: AppDimens.space16,
-              bottom: AppDimens.space16,
-              child: AppFab(
-                icon: AppIcons.add,
-                label: 'Note',
-                onPressed: () => NewHandoverSheet.show(context, data),
+            if (data.hasPatient)
+              Positioned(
+                right: AppDimens.space16,
+                bottom: AppDimens.space16,
+                child: AppFab(
+                  icon: AppIcons.add,
+                  label: 'Note',
+                  onPressed: () => NewHandoverSheet.show(context, data),
+                ),
               ),
-            ),
           ],
         ),
       ),

@@ -1,56 +1,59 @@
-import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
-import 'package:lopitalo/core/errors/failure.dart';
-import 'package:lopitalo/features/handover/data/data_sources/local_datasource/handover_fixtures.dart';
-import 'package:lopitalo/features/handover/domain/entities/handover_data.dart';
-import 'package:lopitalo/features/handover/domain/repositories/handover_repository.dart';
-import 'package:lopitalo/features/handover/domain/usecases/get_handover_data.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
+import 'package:lopitalo/features/handover/data/repositories/handover_repository_impl.dart';
+import 'package:lopitalo/features/handover/domain/usecases/handover_usecases.dart';
 import 'package:lopitalo/features/handover/presentation/bloc/handover_bloc.dart';
 
-class _FakeRepository implements HandoverRepository {
-  _FakeRepository(this.result);
-
-  final Either<Failure, HandoverData> result;
-
-  @override
-  Future<Either<Failure, HandoverData>> getHandoverData() async => result;
-}
-
-HandoverBloc _bloc(Either<Failure, HandoverData> result) =>
-    HandoverBloc(GetHandoverData(_FakeRepository(result)));
+import '../../../../support/clinic_stack.dart';
+import '../../../patients/patients_test_stack.dart';
+import '../../handover_test_stack.dart';
 
 void main() {
-  test("commence à l'état initial", () {
-    final bloc = _bloc(const Right(HandoverFixtures.data));
-    expect(bloc.state.status, LoadStatus.initial);
-    bloc.close();
+  late ClinicStack s;
+  late HandoverBloc bloc;
+
+  setUp(() async {
+    s = await ClinicStack.create();
+    await patientsSource(s).admit(fakeAdmission());
+    final r = HandoverRepositoryImpl(handoverSource(s));
+    bloc = HandoverBloc(
+      getHandoverData: GetHandoverData(r, s.current),
+      addHandover: AddHandover(r, s.current),
+      setTaskDone: SetTaskDone(r, s.current),
+      openTask: OpenTaskPatient(r, s.current),
+      watch: WatchClinicalChanges(s.clinical),
+    );
+  });
+  tearDown(() async {
+    await bloc.close();
+    await s.dispose();
   });
 
-  test('charge les données', () async {
-    final bloc = _bloc(const Right(HandoverFixtures.data));
+  Future<HandoverState> next(bool Function(HandoverState) test) =>
+      bloc.stream.firstWhere(test);
+
+  test('une tâche ajoutée, cochée : elle passe dans « Faites »', () async {
     bloc.add(const HandoverRequested());
-    await expectLater(
-      bloc.stream,
-      emitsInOrder([
-        const HandoverState(status: LoadStatus.loading),
-        const HandoverState(
-          status: LoadStatus.success,
-          data: HandoverFixtures.data,
-        ),
-      ]),
+    final loaded = await next((x) => x.status == LoadStatus.success);
+    bloc.add(
+      HandoverAdded(
+        NewHandover.task('Changer le pansement', loaded.data!.taskDueTimes[0]),
+      ),
     );
-    await bloc.close();
+    final added = await next(
+      (x) => x.actionStatus == LoadStatus.success && x.data!.todo.isNotEmpty,
+    );
+    bloc.add(HandoverTaskToggled(added.data!.todo.single));
+    final done = await next(
+      (x) => x.actionStatus == LoadStatus.success && x.data!.doneCount == 1,
+    );
+    expect(done.data!.todo, isEmpty);
   });
 
-  test("signale l'échec", () async {
-    final failure = CasheFailure();
-    final bloc = _bloc(Left(failure));
-    bloc.add(const HandoverRequested());
-    await expectLater(
-      bloc.stream,
-      emitsThrough(HandoverState(status: LoadStatus.failure, failure: failure)),
-    );
-    await bloc.close();
+  test('texte vide : refusé', () async {
+    bloc.add(const HandoverAdded(NewHandover.note('  ')));
+    final failed = await next((x) => x.actionStatus == LoadStatus.failure);
+    expect(failed.actionFailure!.message, 'Écrivez la transmission.');
   });
 }

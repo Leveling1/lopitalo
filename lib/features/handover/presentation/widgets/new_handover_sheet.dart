@@ -1,4 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:lopitalo/features/handover/domain/usecases/handover_usecases.dart';
+import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/features/handover/presentation/bloc/handover_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -31,74 +35,107 @@ class _NewHandoverSheetState extends State<NewHandoverSheet> {
   bool _task = true;
   late int _time = widget.data.taskTime;
   int _recipient = 0;
+  String _text = '';
+
+  void _submit() {
+    final d = widget.data;
+    context.read<HandoverBloc>().add(
+      HandoverAdded(
+        _task
+            ? NewHandover.task(
+                _text,
+                d.taskDueTimes[_time],
+                forMe: _recipient == 1,
+              )
+            : NewHandover.note(_text),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final d = widget.data;
     final close = Navigator.of(context).pop;
-    return AppSheet(
-      children: [
-        Text('Nouvelle transmission', style: context.text.titleLarge),
-        TwoColumns(
-          left: _TypeOption(
-            icon: AppIcons.edit,
-            label: 'Note',
-            selected: !_task,
-            onTap: () => setState(() => _task = false),
-          ),
-          right: _TypeOption(
-            icon: AppIcons.check,
-            label: 'Tâche',
-            selected: _task,
-            onTap: () => setState(() => _task = true),
-          ),
-        ),
-        AppField(
-          label: 'Texte',
-          child: AppInput(
-            initialValue: _task ? 'Contrôler la température' : null,
-            multiline: true,
-          ),
-        ),
-        if (_task) ...[
-          AppField(
-            label: 'À faire à',
-            child: ChipWrap(
-              children: [
-                for (var i = 0; i < d.taskTimes.length; i++)
-                  AppChip(
-                    label: d.taskTimes[i],
-                    selected: i == _time,
-                    onTap: () => setState(() => _time = i),
-                  ),
-              ],
+    return BlocListener<HandoverBloc, HandoverState>(
+      listenWhen: (a, b) => a.actionStatus != b.actionStatus,
+      listener: (context, state) {
+        if (state.actionStatus == LoadStatus.success) {
+          close();
+        } else if (state.actionStatus == LoadStatus.failure) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text(state.actionFailure?.message ?? '')),
+            );
+        }
+      },
+      child: AppSheet(
+        children: [
+          Text('Nouvelle transmission', style: context.text.titleLarge),
+          TwoColumns(
+            left: _TypeOption(
+              icon: AppIcons.edit,
+              label: 'Note',
+              selected: !_task,
+              onTap: () => setState(() => _task = false),
+            ),
+            right: _TypeOption(
+              icon: AppIcons.check,
+              label: 'Tâche',
+              selected: _task,
+              onTap: () => setState(() => _task = true),
             ),
           ),
           AppField(
-            label: 'Pour',
-            child: ChipWrap(
-              children: [
-                for (var i = 0; i < d.recipients.length; i++)
-                  AppChip(
-                    label: d.recipients[i],
-                    selected: i == _recipient,
-                    onTap: () => setState(() => _recipient = i),
-                  ),
-              ],
+            label: 'Texte',
+            child: AppInput(
+              placeholder: _task
+                  ? 'Par ex. : contrôler la température'
+                  : 'Ce que l’équipe doit savoir',
+              multiline: true,
+              onChanged: (v) => setState(() => _text = v),
             ),
+          ),
+          if (_task) ...[
+            AppField(
+              label: 'À faire à',
+              child: ChipWrap(
+                children: [
+                  for (var i = 0; i < d.taskTimes.length; i++)
+                    AppChip(
+                      label: d.taskTimes[i],
+                      selected: i == _time,
+                      onTap: () => setState(() => _time = i),
+                    ),
+                ],
+              ),
+            ),
+            AppField(
+              label: 'Pour',
+              child: ChipWrap(
+                children: [
+                  for (var i = 0; i < d.recipients.length; i++)
+                    AppChip(
+                      label: d.recipients[i],
+                      selected: i == _recipient,
+                      onTap: () => setState(() => _recipient = i),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          SheetActions(
+            children: [
+              AppButton(
+                label: 'Annuler',
+                style: AppButtonStyle.secondary,
+                onPressed: close,
+              ),
+              AppButton(label: 'Ajouter', onPressed: _submit),
+            ],
           ),
         ],
-        SheetActions(
-          children: [
-            AppButton(
-              label: 'Annuler',
-              style: AppButtonStyle.secondary,
-              onPressed: close,
-            ),
-            AppButton(label: 'Ajouter', onPressed: close),
-          ],
-        ),
-      ],
+      ),
     );
   }
 }

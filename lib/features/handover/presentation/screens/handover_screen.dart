@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/features/handover/presentation/bloc/handover_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -51,10 +53,23 @@ class _PhoneTodo extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: AppDimens.space16),
     children: [
       TaskSwitch(data: data),
-      const SectionHeader(title: 'Cet après-midi', meta: 'par heure'),
-      TaskList(tasks: data.todo),
-      const SectionHeader(title: 'Faites récemment'),
-      TaskList(tasks: data.recentDone),
+      BlocSelector<HandoverBloc, HandoverState, bool>(
+        selector: (s) => s.showDone,
+        builder: (context, showDone) => showDone
+            ? TaskList(tasks: data.recentDone)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionHeader(
+                    title: 'Cet après-midi',
+                    meta: 'par heure',
+                  ),
+                  TaskList(tasks: data.todo),
+                  const SectionHeader(title: 'Faites récemment'),
+                  TaskList(tasks: data.latestDone),
+                ],
+              ),
+      ),
       const SectionHeader(title: 'Équipe suivante'),
       RelayLink(data: data),
     ],
@@ -77,7 +92,11 @@ class _TabletView extends StatelessWidget {
             child: ListView(
               children: [
                 TaskSwitch(data: data),
-                TaskList(tasks: data.todo),
+                BlocSelector<HandoverBloc, HandoverState, bool>(
+                  selector: (s) => s.showDone,
+                  builder: (context, showDone) =>
+                      TaskList(tasks: showDone ? data.recentDone : data.todo),
+                ),
                 RelayLink(data: data),
               ],
             ),
@@ -97,15 +116,16 @@ class _TabletView extends StatelessWidget {
           ),
         ],
       ),
-      Positioned(
-        right: AppDimens.space24,
-        bottom: AppDimens.space36,
-        child: AppFab(
-          icon: AppIcons.add,
-          label: 'Note',
-          onPressed: () => NewHandoverSheet.show(context, data),
+      if (data.hasPatient)
+        Positioned(
+          right: AppDimens.space24,
+          bottom: AppDimens.space36,
+          child: AppFab(
+            icon: AppIcons.add,
+            label: 'Note',
+            onPressed: () => NewHandoverSheet.show(context, data),
+          ),
         ),
-      ),
     ],
   );
 }
@@ -158,7 +178,7 @@ class _DesktopView extends StatelessWidget {
             PatientThread(
               data: data,
               title: data.patient,
-              action: 'Ajouter',
+              action: data.hasPatient ? 'Ajouter' : null,
               onAction: () => NewHandoverSheet.show(context, data),
             ),
           ],

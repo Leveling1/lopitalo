@@ -51,7 +51,7 @@ import 'package:lopitalo/features/handover/data/data_sources/local_datasource/ha
 import 'package:lopitalo/features/handover/data/data_sources/remote_datasource/handover_remote_datasource.dart';
 import 'package:lopitalo/features/handover/data/repositories/handover_repository_impl.dart';
 import 'package:lopitalo/features/handover/domain/repositories/handover_repository.dart';
-import 'package:lopitalo/features/handover/domain/usecases/get_handover_data.dart';
+import 'package:lopitalo/features/handover/domain/usecases/handover_usecases.dart';
 import 'package:lopitalo/features/handover/presentation/bloc/handover_bloc.dart';
 import 'package:lopitalo/features/home/data/data_sources/local_datasource/home_local_datasource.dart';
 import 'package:lopitalo/features/home/data/data_sources/remote_datasource/home_remote_datasource.dart';
@@ -188,7 +188,10 @@ Future<void> initDi() async {
   sl.registerLazySingleton(SearchPatients.new);
   sl.registerLazySingleton(() => GetVitalsData(sl(), sl()));
   sl.registerLazySingleton(() => RecordVitals(sl(), sl()));
-  sl.registerLazySingleton(() => GetHandoverData(sl()));
+  sl.registerLazySingleton(() => GetHandoverData(sl(), sl()));
+  sl.registerLazySingleton(() => AddHandover(sl(), sl()));
+  sl.registerLazySingleton(() => SetTaskDone(sl(), sl()));
+  sl.registerLazySingleton(() => OpenTaskPatient(sl(), sl()));
   sl.registerLazySingleton(() => GetLabData(sl(), sl()));
   sl.registerLazySingleton(() => RequestExams(sl(), sl()));
   sl.registerLazySingleton(() => ReceiveSample(sl(), sl()));
@@ -243,7 +246,15 @@ Future<void> initDi() async {
   sl.registerFactory<VitalsBloc>(
     () => VitalsBloc(getVitalsData: sl(), record: sl(), watch: sl()),
   );
-  sl.registerFactory<HandoverBloc>(() => HandoverBloc(sl()));
+  sl.registerFactory<HandoverBloc>(
+    () => HandoverBloc(
+      getHandoverData: sl(),
+      addHandover: sl(),
+      setTaskDone: sl(),
+      openTask: sl(),
+      watch: sl(),
+    ),
+  );
   sl.registerFactory<LabBloc>(
     () => LabBloc(
       getLabData: sl(),
@@ -346,7 +357,14 @@ Future<void> initDi() async {
     () => VitalsRemoteDataSourceImpl(),
   );
   sl.registerLazySingleton<HandoverLocalDataSource>(
-    () => HandoverLocalDataSource(),
+    () => HandoverLocalDataSource(
+      manager: sl(),
+      writer: sl(),
+      reader: sl(),
+      context: sl(),
+      current: sl(),
+      sessions: sl(),
+    ),
   );
   sl.registerLazySingleton<HandoverRemoteDataSource>(
     () => HandoverRemoteDataSourceImpl(),

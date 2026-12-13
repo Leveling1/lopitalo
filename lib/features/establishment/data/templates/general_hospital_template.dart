@@ -163,6 +163,12 @@ abstract final class ClinicalDefaults {
     ('result_available', null, null, 'responsible'),
   ];
 
+  /// Heures de début des gardes (de jour, de nuit), réglables.
+  static const careSettings = <String, Object>{
+    'care.day_shift_start_hour': 6,
+    'care.night_shift_start_hour': 18,
+  };
+
   /// Réglages de sécurité (docs/securite.md §12).
   static const securitySettings = <String, Object>{
     'security.lock_after_min': 5,

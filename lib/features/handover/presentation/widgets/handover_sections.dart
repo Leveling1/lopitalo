@@ -1,4 +1,8 @@
 import 'package:flutter/widgets.dart';
+import 'package:lopitalo/core/widgets/icons/app_icon.dart';
+import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
+import 'package:lopitalo/features/handover/presentation/bloc/handover_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -22,10 +26,15 @@ class TaskSwitch extends StatelessWidget {
       AppDimens.space16,
       AppDimens.space4,
     ),
-    child: SegmentedControl(
-      labels: ['À faire · ${data.todo.length}', 'Faites · ${data.doneCount}'],
-      selected: 0,
-      onChanged: (_) {},
+    child: BlocSelector<HandoverBloc, HandoverState, bool>(
+      selector: (s) => s.showDone,
+      builder: (context, showDone) => SegmentedControl(
+        labels: ['À faire · ${data.todo.length}', 'Faites · ${data.doneCount}'],
+        selected: showDone ? 1 : 0,
+        onChanged: (i) => context.read<HandoverBloc>().add(
+          HandoverTabChanged(showDone: i == 1),
+        ),
+      ),
     ),
   );
 }
@@ -51,13 +60,21 @@ class PatientThread extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SectionHeader(
-        title: title ?? data.shift,
-        meta: title == null ? data.shiftDate : null,
-        action: action,
-        onAction: onAction,
-      ),
-      NoteThread(notes: data.notes),
+      if (!data.hasPatient)
+        const EmptyState(
+          icon: AppIcons.user,
+          title: "Ouvrez d'abord la fiche d'un patient",
+          detail: 'Touchez une tâche ou un lit pour voir ses transmissions.',
+        )
+      else ...[
+        SectionHeader(
+          title: title ?? data.shift,
+          meta: title == null ? data.shiftDate : null,
+          action: action,
+          onAction: onAction,
+        ),
+        NoteThread(notes: data.notes),
+      ],
     ],
   );
 }

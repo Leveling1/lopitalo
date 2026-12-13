@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:lopitalo/features/handover/presentation/bloc/handover_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -90,7 +92,8 @@ class TaskList extends StatelessWidget {
               value: task.done,
               large: true,
               alert: task.late,
-              onChanged: (_) {},
+              onChanged: (_) =>
+                  context.read<HandoverBloc>().add(HandoverTaskToggled(task)),
             ),
             titleWidget: Text(
               task.title,
@@ -123,7 +126,10 @@ class TaskList extends StatelessWidget {
             ),
             onTap: task.done
                 ? null
-                : () => context.push(AppRoutes.handoverThread),
+                : () {
+                    context.read<HandoverBloc>().add(HandoverTaskOpened(task));
+                    context.push(AppRoutes.handoverThread);
+                  },
           ),
       ],
     );
