@@ -9,5 +9,82 @@ sealed class AlertsEvent extends Equatable {
 
 /// Demande les données (à l'ouverture, ou pour réessayer).
 final class AlertsRequested extends AlertsEvent {
-  const AlertsRequested();
+  const AlertsRequested({this.reset = false});
+
+  /// Autre session : les données précédentes sont oubliées d'abord.
+  final bool reset;
+
+  @override
+  List<Object?> get props => [reset];
+}
+
+/// Onglet « À traiter » ou « Traitées ».
+final class AlertsTabChanged extends AlertsEvent {
+  const AlertsTabChanged({required this.handled});
+
+  final bool handled;
+
+  @override
+  List<Object?> get props => [handled];
+}
+
+/// Alerte touchée : détaillée, et son patient devient le dossier ouvert.
+final class AlertSelected extends AlertsEvent {
+  const AlertSelected(this.alert);
+
+  final AlertItem alert;
+
+  @override
+  List<Object?> get props => [alert];
+}
+
+/// « Marquer vu ».
+final class AlertSeen extends AlertsEvent {
+  const AlertSeen(this.alert);
+
+  final AlertItem alert;
+
+  @override
+  List<Object?> get props => [alert];
+}
+
+/// « Marquer reçu » sur le rappel d'un examen urgent.
+final class AlertExamReceived extends AlertsEvent {
+  const AlertExamReceived(this.reminder);
+
+  final ExamReminder reminder;
+
+  @override
+  List<Object?> get props => [reminder];
+}
+
+/// « Rappeler dans 10 min ».
+final class AlertSnoozed extends AlertsEvent {
+  const AlertSnoozed(this.alertId, {this.minutes = 10});
+
+  final String alertId;
+  final int minutes;
+
+  @override
+  List<Object?> get props => [alertId, minutes];
+}
+
+/// « Créer le rappel ».
+final class AlertReminderCreated extends AlertsEvent {
+  const AlertReminderCreated(this.reminder);
+
+  final NewReminder reminder;
+
+  @override
+  List<Object?> get props => [reminder];
+}
+
+/// Interrupteur d'une règle d'alerte.
+final class AlertRuleToggled extends AlertsEvent {
+  const AlertRuleToggled(this.setting);
+
+  final AlertSetting setting;
+
+  @override
+  List<Object?> get props => [setting];
 }

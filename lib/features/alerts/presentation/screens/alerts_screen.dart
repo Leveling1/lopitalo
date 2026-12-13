@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -12,6 +13,7 @@ import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
+import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
 import 'package:lopitalo/features/alerts/presentation/widgets/alert_parts.dart';
 import 'package:lopitalo/features/alerts/presentation/widgets/alerts_builder.dart';
 
@@ -39,66 +41,81 @@ class AlertsScreen extends StatelessWidget {
             ),
           ],
         ),
-        body: switch (layout) {
-          AppLayout.phone => ListView(
-            children: [
-              _Tabs(data: data),
-              _AlertList(data: data, actions: true),
-            ],
-          ),
-          AppLayout.tablet => SplitPanes(
-            children: [
-              Pane(
-                width: AppDimens.alertListWidth,
-                divider: PaneDivider.right,
-                child: ListView(
-                  children: [
-                    _Tabs(data: data),
-                    _AlertList(data: data),
-                  ],
-                ),
+        body: BlocSelector<AlertsBloc, AlertsState, bool>(
+          selector: (s) => s.showHandled,
+          builder: (context, handled) {
+            final shown = handled ? data.handled : data.alerts;
+            return switch (layout) {
+              AppLayout.phone => ListView(
+                children: [
+                  _Tabs(data: data, handled: handled),
+                  _AlertList(alerts: shown, actions: !handled),
+                ],
               ),
-              Pane(child: AlertDetail(data: data)),
-            ],
-          ),
-          AppLayout.desktop => SplitPanes(
-            children: [
-              Pane(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimens.space24,
-                    vertical: AppDimens.space16,
-                  ),
-                  children: [
-                    ChipWrap(
+              AppLayout.tablet => SplitPanes(
+                children: [
+                  Pane(
+                    width: AppDimens.alertListWidth,
+                    divider: PaneDivider.right,
+                    child: ListView(
                       children: [
-                        for (final (i, f) in data.tableFilters.indexed)
-                          AppChip(label: f, selected: i == 0),
-                        const AppChip(label: 'Type', icon: AppIcons.filter),
+                        _Tabs(data: data, handled: handled),
+                        _AlertList(alerts: shown, navigate: false),
                       ],
                     ),
-                    const SizedBox(height: AppDimens.space8),
-                    AlertTable(data: data),
-                  ],
-                ),
+                  ),
+                  Pane(child: AlertDetail(detail: data.detail)),
+                ],
               ),
-              Pane(
-                width: AppDimens.labEntryPaneWidth,
-                divider: PaneDivider.left,
-                child: AlertDetail(data: data),
+              AppLayout.desktop => SplitPanes(
+                children: [
+                  Pane(
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimens.space24,
+                        vertical: AppDimens.space16,
+                      ),
+                      children: [
+                        ChipWrap(
+                          children: [
+                            for (final (i, f) in data.tableFilters.indexed)
+                              AppChip(
+                                label: f,
+                                selected: (i == 1) == handled,
+                                onTap: () => context.read<AlertsBloc>().add(
+                                  AlertsTabChanged(handled: i == 1),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppDimens.space8),
+                        AlertTable(
+                          alerts: shown,
+                          selectedId: data.detail?.alert.id,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Pane(
+                    width: AppDimens.labEntryPaneWidth,
+                    divider: PaneDivider.left,
+                    child: AlertDetail(detail: data.detail),
+                  ),
+                ],
               ),
-            ],
-          ),
-        },
+            };
+          },
+        ),
       ),
     );
   }
 }
 
 class _Tabs extends StatelessWidget {
-  const _Tabs({required this.data});
+  const _Tabs({required this.data, required this.handled});
 
   final AlertsData data;
+  final bool handled;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -108,24 +125,34 @@ class _Tabs extends StatelessWidget {
       AppDimens.space16,
       AppDimens.space4,
     ),
-    child: SegmentedControl(labels: data.tabs, selected: 0, onChanged: (_) {}),
+    child: SegmentedControl(
+      labels: data.tabs,
+      selected: handled ? 1 : 0,
+      onChanged: (i) =>
+          context.read<AlertsBloc>().add(AlertsTabChanged(handled: i == 1)),
+    ),
   );
 }
 
 class _AlertList extends StatelessWidget {
-  const _AlertList({required this.data, this.actions = false});
+  const _AlertList({
+    required this.alerts,
+    this.actions = false,
+    this.navigate = true,
+  });
 
-  final AlertsData data;
+  final List<AlertItem> alerts;
   final bool actions;
+  final bool navigate;
 
   @override
   Widget build(BuildContext context) => DividedColumn(
     children: [
-      for (final (i, a) in data.alerts.indexed)
+      for (final (i, a) in alerts.indexed)
         AlertRow(
           alert: a,
           actions: actions && i == 0,
-          onTap: () => openAlert(context, data, a),
+          onTap: () => openAlert(context, a, navigate: navigate),
         ),
     ],
   );

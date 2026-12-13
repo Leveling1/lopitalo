@@ -1,0 +1,137 @@
+import 'package:dartz/dartz.dart';
+import 'package:equatable/equatable.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/access/permission_check.dart';
+import 'package:lopitalo/core/access/permissions.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
+import 'package:lopitalo/core/errors/failure.dart';
+import 'package:lopitalo/core/usecases/usecase.dart';
+import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
+import 'package:lopitalo/features/alerts/domain/repositories/alerts_repository.dart';
+
+/// Base commune : un dépôt et le compte connecté.
+abstract class _AlertsUseCase<T, P> extends UseCase<T, P> {
+  _AlertsUseCase(this.repository, this.current);
+
+  final AlertsRepository repository;
+  final CurrentAccountHolder current;
+}
+
+/// Lit les alertes du service. Paramètre : alerte détaillée.
+class GetAlertsData extends _AlertsUseCase<AlertsData, String?> {
+  GetAlertsData(super.repository, super.current);
+
+  @override
+  Future<Either<Failure, AlertsData>> call(String? selectedId) async {
+    final denied = current.deniedUnless({Permissions.patientRead});
+    if (denied != null) return Left(denied);
+    return repository.getAlertsData(selectedId);
+  }
+}
+
+/// « Marquer vu » depuis une alerte.
+class MarkAlertSeen extends _AlertsUseCase<Unit, AlertItem> {
+  MarkAlertSeen(super.repository, super.current);
+
+  @override
+  Future<Either<Failure, Unit>> call(AlertItem alert) async {
+    final denied = current.deniedUnless({
+      Permissions.vitalsWrite,
+      Permissions.careWrite,
+    });
+    if (denied != null) return Left(denied);
+    if (alert.kind != AlertKind.notSeen) {
+      return const Left(ValidationFailure('Cette alerte ne se marque pas vu.'));
+    }
+    return repository.markSeen(alert);
+  }
+}
+
+/// Ouvre le patient d'une alerte.
+class OpenAlert extends _AlertsUseCase<Unit, AlertItem> {
+  OpenAlert(super.repository, super.current);
+
+  @override
+  Future<Either<Failure, Unit>> call(AlertItem alert) async {
+    final denied = current.deniedUnless({Permissions.patientRead});
+    if (denied != null) return Left(denied);
+    return repository.open(alert);
+  }
+}
+
+/// « Marquer reçu » depuis le rappel d'un examen urgent.
+class ReceiveUrgentExam extends _AlertsUseCase<Unit, ExamReminder> {
+  ReceiveUrgentExam(super.repository, super.current);
+
+  @override
+  Future<Either<Failure, Unit>> call(ExamReminder reminder) async {
+    final denied = current.deniedUnless({Permissions.labResultWrite});
+    if (denied != null) return Left(denied);
+    return repository.receiveExam(reminder);
+  }
+}
+
+/// « Rappeler dans 10 min ».
+class SnoozeAlert extends _AlertsUseCase<Unit, (String, int)> {
+  SnoozeAlert(super.repository, super.current);
+
+  @override
+  Future<Either<Failure, Unit>> call((String, int) params) async {
+    final denied = current.deniedUnless({Permissions.patientRead});
+    if (denied != null) return Left(denied);
+    return repository.snooze(params.$1, params.$2);
+  }
+}
+
+class NewReminder extends Equatable {
+  const NewReminder({
+    required this.text,
+    required this.dueAt,
+    this.repeatMin,
+    this.recipient = ReminderRecipient.team,
+  });
+
+  final String text;
+  final DateTime dueAt;
+  final int? repeatMin;
+  final ReminderRecipient recipient;
+
+  @override
+  List<Object?> get props => [text, dueAt, repeatMin, recipient];
+}
+
+/// Crée un rappel pour le patient ouvert.
+class CreateReminder extends _AlertsUseCase<Unit, NewReminder> {
+  CreateReminder(super.repository, super.current);
+
+  @override
+  Future<Either<Failure, Unit>> call(NewReminder reminder) async {
+    final denied = current.deniedUnless({Permissions.careWrite});
+    if (denied != null) return Left(denied);
+    final text = reminder.text.trim();
+    if (text.isEmpty) {
+      return const Left(ValidationFailure('Écrivez le rappel.'));
+    }
+    return repository.createReminder(
+      text: text,
+      dueAt: reminder.dueAt,
+      repeatMin: reminder.repeatMin,
+      recipient: reminder.recipient,
+    );
+  }
+}
+
+/// Active ou coupe une règle ; une règle verrouillée reste active.
+class SetAlertRule extends _AlertsUseCase<Unit, AlertSetting> {
+  SetAlertRule(super.repository, super.current);
+
+  @override
+  Future<Either<Failure, Unit>> call(AlertSetting setting) async {
+    final denied = current.deniedUnless({Permissions.alarmsManage});
+    if (denied != null) return Left(denied);
+    if (setting.locked || setting.id.isEmpty) {
+      return const Left(ValidationFailure('Ce réglage ne peut pas changer.'));
+    }
+    return repository.setRule(setting.id, !setting.value);
+  }
+}

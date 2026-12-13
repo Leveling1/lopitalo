@@ -19,7 +19,7 @@ import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/aler
 import 'package:lopitalo/features/alerts/data/data_sources/remote_datasource/alerts_remote_datasource.dart';
 import 'package:lopitalo/features/alerts/data/repositories/alerts_repository_impl.dart';
 import 'package:lopitalo/features/alerts/domain/repositories/alerts_repository.dart';
-import 'package:lopitalo/features/alerts/domain/usecases/get_alerts_data.dart';
+import 'package:lopitalo/features/alerts/domain/usecases/alerts_usecases.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
 import 'package:lopitalo/features/audit/data/data_sources/local_datasource/audit_local_datasource.dart';
 import 'package:lopitalo/features/audit/data/data_sources/remote_datasource/audit_remote_datasource.dart';
@@ -196,7 +196,13 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => RequestExams(sl(), sl()));
   sl.registerLazySingleton(() => ReceiveSample(sl(), sl()));
   sl.registerLazySingleton(() => RecordLabResult(sl(), sl()));
-  sl.registerLazySingleton(() => GetAlertsData(sl()));
+  sl.registerLazySingleton(() => GetAlertsData(sl(), sl()));
+  sl.registerLazySingleton(() => MarkAlertSeen(sl(), sl()));
+  sl.registerLazySingleton(() => OpenAlert(sl(), sl()));
+  sl.registerLazySingleton(() => ReceiveUrgentExam(sl(), sl()));
+  sl.registerLazySingleton(() => SnoozeAlert(sl(), sl()));
+  sl.registerLazySingleton(() => CreateReminder(sl(), sl()));
+  sl.registerLazySingleton(() => SetAlertRule(sl(), sl()));
   sl.registerLazySingleton(() => GetStaffData(sl(), sl()));
   sl.registerLazySingleton(() => CreateStaffAccount(sl(), sl()));
   sl.registerLazySingleton(() => IssueActivationCode(sl(), sl()));
@@ -264,7 +270,18 @@ Future<void> initDi() async {
       watch: sl(),
     ),
   );
-  sl.registerFactory<AlertsBloc>(() => AlertsBloc(sl()));
+  sl.registerFactory<AlertsBloc>(
+    () => AlertsBloc(
+      getAlertsData: sl(),
+      markSeen: sl(),
+      openAlert: sl(),
+      receiveExam: sl(),
+      snooze: sl(),
+      createReminder: sl(),
+      setRule: sl(),
+      watch: sl(),
+    ),
+  );
   sl.registerFactory<UsersBloc>(
     () => UsersBloc(
       getStaffData: sl(),
@@ -382,7 +399,13 @@ Future<void> initDi() async {
     () => LabRemoteDataSourceImpl(),
   );
   sl.registerLazySingleton<AlertsLocalDataSource>(
-    () => AlertsLocalDataSource(),
+    () => AlertsLocalDataSource(
+      manager: sl(),
+      writer: sl(),
+      reader: sl(),
+      context: sl(),
+      current: sl(),
+    ),
   );
   sl.registerLazySingleton<AlertsRemoteDataSource>(
     () => AlertsRemoteDataSourceImpl(),

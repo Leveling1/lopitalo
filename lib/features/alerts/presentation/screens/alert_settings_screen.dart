@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/forms/toggles.dart';
@@ -49,7 +51,9 @@ class _Switches extends StatelessWidget {
           subtitle: s.detail,
           value: s.value,
           locked: s.locked,
-          onChanged: s.locked ? null : (_) {},
+          onChanged: s.locked || s.id.isEmpty
+              ? null
+              : (_) => context.read<AlertsBloc>().add(AlertRuleToggled(s)),
         ),
     ],
   );

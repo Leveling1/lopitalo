@@ -1,10 +1,668 @@
-import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/alerts_fixtures.dart';
+import 'package:drift/drift.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
+import 'package:lopitalo/core/clinical/clinical_format.dart';
+import 'package:lopitalo/core/clinical/exam_status.dart';
+import 'package:lopitalo/core/database/app_database.dart';
+import 'package:lopitalo/core/database/database_manager.dart';
+import 'package:lopitalo/core/database/local_writer.dart';
+import 'package:lopitalo/core/database/services/clinical_reader.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
+import 'package:lopitalo/features/alerts/domain/repositories/alerts_repository.dart';
 
-/// Base locale de la feature « Alertes ».
-///
-/// Pour l'instant, renvoie des données fictives ([AlertsFixtures]) : la base
-/// locale et la synchronisation seront branchées plus tard.
+/// Action refusée par l'état des données.
+class AlertActionException implements Exception {
+  const AlertActionException(this.message);
+
+  final String message;
+}
+
+/// Base locale de la feature « Alertes ». Les alertes ne sont pas
+/// enregistrées : elles se calculent à partir des données. Ce téléphone
+/// garde seulement ce qui a été traité ou repoussé (`notifications`).
 class AlertsLocalDataSource {
-  Future<AlertsData> readAlertsData() async => AlertsFixtures.data;
+  AlertsLocalDataSource({
+    required DatabaseManager manager,
+    required LocalWriter writer,
+    required ClinicalReader reader,
+    required ClinicalContext context,
+    required CurrentAccountHolder current,
+    DateTime Function()? now,
+  }) : _manager = manager,
+       _writer = writer,
+       _reader = reader,
+       _context = context,
+       _current = current,
+       _now = now ?? DateTime.now;
+
+  final DatabaseManager _manager;
+  final LocalWriter _writer;
+  final ClinicalReader _reader;
+  final ClinicalContext _context;
+  final CurrentAccountHolder _current;
+  final DateTime Function() _now;
+
+  AppDatabase get _db => _manager.db;
+  String get _me => _current.valueOrNull?.accountId ?? '';
+
+  /// Types des lignes de `notifications` tenues par les alertes.
+  static const _handled = 'alert_handled';
+  static const _snoozed = 'alert_snoozed';
+
+  /// Résultats signalés : ceux des dernières 24 h.
+  static const _resultWindow = Duration(hours: 24);
+
+  /// (type de règle, libellé, détail).
+  static const _ruleLabels = {
+    'unseen': ('Patient non vu', 'Selon le niveau de priorité'),
+    'urgent_exam': ('Examen urgent', 'Ne peut pas être coupé'),
+    'result_available': ('Résultat disponible', 'Pour les patients du service'),
+    'discharge_overdue': ('Sortie prévue dépassée', 'Dès la date dépassée'),
+  };
+
+  Future<AlertsData> readData([String? selectedId]) async {
+    final now = _now();
+    final rules = await (_db.select(
+      _db.alertRules,
+    )..where((r) => r.deletedAt.isNull())).get();
+    bool on(String type) =>
+        rules.where((r) => r.alertType == type).firstOrNull?.enabled ?? true;
+    final unit = await _reader.activeUnit();
+    final stays = unit == null
+        ? const <OpenStay>[]
+        : await _reader.openStays(unit.id);
+    final hidden = await _hiddenIds(now);
+    final all = <(AlertItem, OpenStay?)>[
+      if (on('unseen')) ..._unseen(stays, now),
+      if (on('discharge_overdue')) ...await _discharges(stays, now),
+      if (on('urgent_exam')) ...await _urgentExams(stays, now),
+      if (on('result_available')) ...await _results(stays, now),
+      ...await _dueReminders(stays, now),
+    ];
+    final alerts =
+        [
+          for (final (a, s) in all)
+            if (!hidden.contains(a.id)) (a, s),
+        ]..sort((x, y) {
+          if (x.$1.urgent != y.$1.urgent) return x.$1.urgent ? -1 : 1;
+          return x.$1.time.compareTo(y.$1.time);
+        });
+    final handled = await _handledToday(now);
+    final chosen =
+        alerts.where((x) => x.$1.id == selectedId).firstOrNull ??
+        alerts.firstOrNull;
+    final exam =
+        alerts
+            .where(
+              (x) => x.$1.kind == AlertKind.urgentExam && x.$1.id == selectedId,
+            )
+            .firstOrNull ??
+        alerts.where((x) => x.$1.kind == AlertKind.urgentExam).firstOrNull;
+    final open = _context.admissionId == null
+        ? null
+        : await _reader.stay(_context.admissionId!);
+    final hour = now.add(const Duration(hours: 1));
+    final later = DateTime(hour.year, hour.month, hour.day, hour.hour + 1);
+    final urgentEvery = rules
+        .where((r) => r.alertType == 'urgent_exam')
+        .firstOrNull
+        ?.repeatMin;
+    return AlertsData(
+      service: unit?.name ?? '',
+      tabs: ['À traiter · ${alerts.length}', 'Traitées · ${handled.length}'],
+      alerts: [for (final (a, _) in alerts) a],
+      handled: handled,
+      tableFilters: [
+        'À traiter · ${alerts.length}',
+        "Traitées aujourd'hui · ${handled.length}",
+      ],
+      detail: chosen == null ? null : await _detail(chosen.$1, chosen.$2, now),
+      examReminder: exam == null
+          ? null
+          : await _examReminder(exam.$1, urgentEvery, now),
+      newPatient: open == null ? '' : '${open.bedLabel} · ${open.name}',
+      newWhen: ['Dans 1 h', ClinicalFormat.time(later)],
+      newWhenTimes: [hour, later],
+      newRepeat: const ['Une fois', 'Toutes les 4 h', 'Chaque garde'],
+      newFor: ['Équipe de garde', 'Moi', await _myRoleName()],
+      settings: [
+        for (final r in rules)
+          if (_ruleLabels[r.alertType] case (final label, final detail))
+            AlertSetting(
+              label,
+              r.alertType == 'urgent_exam' && urgentEvery != null
+                  ? 'Toutes les ${ClinicalFormat.duration(Duration(minutes: urgentEvery))}'
+                        ' · ne peut pas être coupé'
+                  : detail,
+              id: r.id,
+              value: r.enabled,
+              locked: r.alertType == 'urgent_exam',
+            ),
+        const AlertSetting(
+          'Rappels',
+          'Créés par moi ou mon équipe',
+          locked: true,
+        ),
+      ],
+      soundSettings: const [
+        AlertSetting('Vibrer', null),
+        AlertSetting('Son même en mode silencieux', null),
+      ],
+    );
+  }
+
+  static PriorityTone _tone(String? code) => PriorityTone.values.firstWhere(
+    (t) => t.name == code,
+    orElse: () => PriorityTone.standard,
+  );
+
+  /// Alertes traitées ou repoussées encore cachées sur ce téléphone.
+  Future<Set<String>> _hiddenIds(DateTime now) async {
+    final rows =
+        await (_db.select(_db.notifications)..where(
+              (n) =>
+                  n.accountId.equals(_me) &
+                  (n.type.equals(_handled) |
+                      (n.type.equals(_snoozed) &
+                          n.readAt.isBiggerThanValue(now.toUtc()))),
+            ))
+            .get();
+    return {for (final r in rows) r.refId ?? ''};
+  }
+
+  Future<List<AlertItem>> _handledToday(DateTime now) async {
+    final local = now.toLocal();
+    final start = DateTime(local.year, local.month, local.day).toUtc();
+    final rows =
+        await (_db.select(_db.notifications)
+              ..where(
+                (n) =>
+                    n.accountId.equals(_me) &
+                    n.type.equals(_handled) &
+                    n.readAt.isBiggerOrEqualValue(start),
+              )
+              ..orderBy([(n) => OrderingTerm.desc(n.readAt)]))
+            .get();
+    return [
+      for (final r in rows)
+        AlertItem(
+          id: r.refId ?? r.id,
+          kind: AlertKind.values.firstWhere(
+            (k) => (r.refId ?? '').startsWith('${k.name}:'),
+            orElse: () => AlertKind.reminder,
+          ),
+          title: r.title,
+          subtitle: r.body,
+          time: ClinicalFormat.time(r.readAt!),
+          patient: '',
+          bed: '',
+          duration: '—',
+          notified: '',
+          patientId: r.patientId,
+        ),
+    ];
+  }
+
+  Iterable<(AlertItem, OpenStay?)> _unseen(
+    List<OpenStay> stays,
+    DateTime now,
+  ) sync* {
+    for (final s in stays) {
+      final delay = s.unseenDelayMin;
+      if (delay == null) continue;
+      final since = s.lastSeenAt ?? s.admission.admittedAt;
+      final elapsed = now.difference(since);
+      if (elapsed.inMinutes < delay) continue;
+      final duration = ClinicalFormat.duration(elapsed);
+      // Une nouvelle visite donne une nouvelle alerte.
+      yield (
+        AlertItem(
+          id:
+              '${AlertKind.notSeen.name}:${s.admission.id}:'
+              '${since.millisecondsSinceEpoch}',
+          kind: AlertKind.notSeen,
+          title: '${s.priority?.name ?? 'Patient'} non vu',
+          subtitle: '${s.bedLabel} · ${s.name} · depuis $duration',
+          time: ClinicalFormat.time(since.add(Duration(minutes: delay))),
+          patient: s.name,
+          bed: s.bedLabel,
+          duration: duration,
+          notified: 'Équipe de garde',
+          urgent: _tone(s.priority?.tone) == PriorityTone.urgent,
+          patientId: s.patient.id,
+          admissionId: s.admission.id,
+        ),
+        s,
+      );
+    }
+  }
+
+  Future<List<(AlertItem, OpenStay?)>> _discharges(
+    List<OpenStay> stays,
+    DateTime now,
+  ) async {
+    final items = <(AlertItem, OpenStay?)>[];
+    for (final s in stays) {
+      final planned = s.admission.plannedDischargeAt;
+      if (planned == null || planned.isAfter(now)) continue;
+      items.add((
+        AlertItem(
+          id:
+              '${AlertKind.dischargeOverdue.name}:${s.admission.id}:'
+              '${planned.millisecondsSinceEpoch}',
+          kind: AlertKind.dischargeOverdue,
+          title: 'Sortie prévue dépassée',
+          subtitle:
+              '${s.bedLabel} · ${s.name} · prévue le '
+              '${ClinicalFormat.dayMonth(planned)}',
+          time: ClinicalFormat.time(planned),
+          patient: s.name,
+          bed: s.bedLabel,
+          duration: ClinicalFormat.duration(now.difference(planned)),
+          notified: await _responsible(s),
+          patientId: s.patient.id,
+          admissionId: s.admission.id,
+        ),
+        s,
+      ));
+    }
+    return items;
+  }
+
+  Future<String> _responsible(OpenStay s) async {
+    final name = await _reader.shortName(s.admission.responsibleAccountId);
+    return name.isEmpty ? 'Équipe de garde' : name;
+  }
+
+  Future<String> _examName(String typeId) async {
+    final t = await (_db.select(
+      _db.examTypes,
+    )..where((x) => x.id.equals(typeId))).getSingleOrNull();
+    return t?.name ?? 'Examen';
+  }
+
+  /// Examens urgents non reçus : ceux du service, ou tous pour le labo.
+  Future<List<(AlertItem, OpenStay?)>> _urgentExams(
+    List<OpenStay> stays,
+    DateTime now,
+  ) async {
+    final lab = _current.valueOrNull?.permissions.contains('lab.result.write');
+    final byPatient = {for (final s in stays) s.patient.id: s};
+    final waiting = [ExamStatus.requested.code, ExamStatus.delivered.code];
+    final rows =
+        await (_db.select(_db.examRequests)
+              ..where(
+                (r) =>
+                    r.deletedAt.isNull() &
+                    r.isUrgent.equals(true) &
+                    r.currentStatus.isIn(waiting),
+              )
+              ..orderBy([(r) => OrderingTerm.asc(r.requestedAt)]))
+            .get();
+    final items = <(AlertItem, OpenStay?)>[];
+    for (final r in rows) {
+      final stay = byPatient[r.patientId];
+      if (stay == null && lab != true) continue;
+      final name = stay?.name ?? await _patientName(r.patientId);
+      final bed = stay?.bedLabel ?? '';
+      final exam = await _examName(r.examTypeId);
+      items.add((
+        AlertItem(
+          id: '${AlertKind.urgentExam.name}:${r.id}',
+          kind: AlertKind.urgentExam,
+          title: 'Examen urgent non reçu',
+          subtitle: [exam, bed, name].where((x) => x.isNotEmpty).join(' · '),
+          time: ClinicalFormat.time(r.requestedAt),
+          patient: name,
+          bed: bed,
+          duration: ClinicalFormat.duration(now.difference(r.requestedAt)),
+          notified: 'Laboratoire',
+          urgent: true,
+          patientId: r.patientId,
+          admissionId: r.admissionId,
+          refId: r.id,
+        ),
+        stay,
+      ));
+    }
+    return items;
+  }
+
+  Future<String> _patientName(String patientId) async {
+    final p = await (_db.select(
+      _db.patients,
+    )..where((x) => x.id.equals(patientId))).getSingleOrNull();
+    return p == null ? '' : '${p.lastName} ${p.firstName}'.trim();
+  }
+
+  /// Résultats récents des patients du service.
+  Future<List<(AlertItem, OpenStay?)>> _results(
+    List<OpenStay> stays,
+    DateTime now,
+  ) async {
+    if (stays.isEmpty) return const [];
+    final byPatient = {for (final s in stays) s.patient.id: s};
+    final since = now.subtract(_resultWindow).toUtc();
+    final rows =
+        await (_db.select(_db.examResults)..where(
+              (r) =>
+                  r.deletedAt.isNull() &
+                  r.patientId.isIn(byPatient.keys) &
+                  r.enteredAt.isBiggerOrEqualValue(since),
+            ))
+            .get();
+    final items = <(AlertItem, OpenStay?)>[];
+    for (final r in rows) {
+      final s = byPatient[r.patientId]!;
+      final request = await (_db.select(
+        _db.examRequests,
+      )..where((x) => x.id.equals(r.requestId))).getSingleOrNull();
+      final exam = request == null
+          ? 'Examen'
+          : await _examName(request.examTypeId);
+      final abnormal =
+          await (_db.select(_db.examResultValues)..where(
+                (v) =>
+                    v.resultId.equals(r.id) &
+                    v.flag.isNotNull() &
+                    v.flag.equals('normal').not(),
+              ))
+              .get();
+      final n = abnormal.length;
+      items.add((
+        AlertItem(
+          id: '${AlertKind.result.name}:${r.id}',
+          kind: AlertKind.result,
+          title: 'Résultat disponible',
+          subtitle:
+              '$exam · ${s.bedLabel} · '
+              '${n == 0 ? 'valeurs normales' : '$n valeur${n > 1 ? 's' : ''} hors norme'}',
+          time: ClinicalFormat.time(r.enteredAt),
+          patient: s.name,
+          bed: s.bedLabel,
+          duration: '—',
+          notified: await _responsible(s),
+          urgent: false,
+          patientId: s.patient.id,
+          admissionId: s.admission.id,
+          refId: r.id,
+        ),
+        s,
+      ));
+    }
+    return items;
+  }
+
+  /// Rappels arrivés à l'heure, pour l'équipe ou pour moi.
+  Future<List<(AlertItem, OpenStay?)>> _dueReminders(
+    List<OpenStay> stays,
+    DateTime now,
+  ) async {
+    if (stays.isEmpty) return const [];
+    final byPatient = {for (final s in stays) s.patient.id: s};
+    final roles = await _myRoleIds();
+    final rows =
+        await (_db.select(_db.reminders)..where(
+              (r) =>
+                  r.deletedAt.isNull() &
+                  r.doneAt.isNull() &
+                  r.patientId.isIn(byPatient.keys) &
+                  r.dueAt.isSmallerOrEqualValue(now.toUtc()) &
+                  (r.recipientKind.equals('unit_team') |
+                      r.recipientAccountId.equals(_me) |
+                      r.recipientRoleId.isIn(roles)),
+            ))
+            .get();
+    return [
+      for (final r in rows)
+        (
+          AlertItem(
+            id: '${AlertKind.reminder.name}:${r.id}',
+            kind: AlertKind.reminder,
+            title: 'Rappel',
+            subtitle: '${r.title} · ${byPatient[r.patientId]!.bedLabel}',
+            time: ClinicalFormat.time(r.dueAt),
+            patient: byPatient[r.patientId]!.name,
+            bed: byPatient[r.patientId]!.bedLabel,
+            duration: ClinicalFormat.duration(now.difference(r.dueAt)),
+            notified: r.recipientAccountId == _me ? 'Moi' : 'Équipe de garde',
+            patientId: r.patientId,
+            admissionId: r.admissionId,
+            refId: r.id,
+          ),
+          byPatient[r.patientId],
+        ),
+    ];
+  }
+
+  Future<List<String>> _myRoleIds() async {
+    final rows = await (_db.select(
+      _db.accountRoles,
+    )..where((r) => r.deletedAt.isNull() & r.accountId.equals(_me))).get();
+    return [for (final r in rows) r.roleId];
+  }
+
+  Future<String> _myRoleName() async {
+    final ids = await _myRoleIds();
+    if (ids.isEmpty) return 'Mon rôle';
+    final role = await (_db.select(
+      _db.roles,
+    )..where((r) => r.id.equals(ids.first))).getSingleOrNull();
+    return role?.name ?? 'Mon rôle';
+  }
+
+  Future<AlertDetailInfo> _detail(
+    AlertItem a,
+    OpenStay? s,
+    DateTime now,
+  ) async {
+    final facts = <(String, String)>[];
+    if (a.kind == AlertKind.notSeen && s != null) {
+      final since = s.lastSeenAt ?? s.admission.admittedAt;
+      final by = await _lastSeenBy(s);
+      final delay = s.unseenDelayMin ?? 0;
+      final over = now.difference(since) - Duration(minutes: delay);
+      facts.addAll([
+        (
+          'Dernière visite',
+          [
+            s.lastSeenAt == null ? 'Aucune' : ClinicalFormat.time(since),
+            if (by.isNotEmpty) by,
+          ].join(' · '),
+        ),
+        (
+          'Seuil',
+          '${ClinicalFormat.duration(Duration(minutes: delay))} · dépassé de '
+              '${ClinicalFormat.duration(over)}',
+        ),
+      ]);
+    } else {
+      facts.add(('Depuis', a.time));
+      if (a.duration != '—') facts.add(('Durée', a.duration));
+    }
+    facts.add(('Prévenus', a.notified));
+    return AlertDetailInfo(
+      alert: a,
+      patient: s == null ? a.patient : '${s.name} · ${s.bedLabel}',
+      priority: s?.priority?.name ?? '—',
+      tone: _tone(s?.priority?.tone),
+      facts: facts,
+    );
+  }
+
+  /// Auteur de la dernière visite : relevé ou note « vu ».
+  Future<String> _lastSeenBy(OpenStay s) async {
+    final note =
+        await (_db.select(_db.clinicalNotes)
+              ..where(
+                (n) =>
+                    n.deletedAt.isNull() &
+                    n.admissionId.equals(s.admission.id) &
+                    n.kind.equals('seen'),
+              )
+              ..orderBy([(n) => OrderingTerm.desc(n.writtenAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    final reading =
+        await (_db.select(_db.vitalReadings)
+              ..where(
+                (r) => r.deletedAt.isNull() & r.patientId.equals(s.patient.id),
+              )
+              ..orderBy([(r) => OrderingTerm.desc(r.takenAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (note == null && reading == null) return '';
+    final useNote =
+        reading == null ||
+        (note != null && note.writtenAt.isAfter(reading.takenAt));
+    return _reader.shortName(useNote ? note!.createdBy : reading.takenBy);
+  }
+
+  Future<ExamReminder> _examReminder(
+    AlertItem a,
+    int? every,
+    DateTime now,
+  ) async {
+    final r = await (_db.select(
+      _db.examRequests,
+    )..where((x) => x.id.equals(a.refId!))).getSingle();
+    final unit = r.requestingUnitId == null
+        ? null
+        : await (_db.select(
+            _db.units,
+          )..where((u) => u.id.equals(r.requestingUnitId!))).getSingleOrNull();
+    final elapsed = now.difference(r.requestedAt).inMinutes;
+    final count = every == null || every <= 0 ? 0 : elapsed ~/ every;
+    return ExamReminder(
+      alertId: a.id,
+      requestId: r.id,
+      wait: a.duration,
+      exam: await _examName(r.examTypeId),
+      place: [
+        unit?.name ?? '',
+        a.bed,
+        a.patient,
+      ].where((x) => x.isNotEmpty).join(' · '),
+      detail: [
+        'Demandé à ${ClinicalFormat.time(r.requestedAt)}',
+        if (count > 0) 'rappel n° $count',
+      ].join(' · '),
+    );
+  }
+
+  Future<void> _remember(
+    String type,
+    AlertItem a, {
+    required DateTime until,
+  }) async {
+    await _db
+        .into(_db.notifications)
+        .insertOnConflictUpdate(
+          NotificationsCompanion.insert(
+            id: '$type:${a.id}:$_me',
+            accountId: _me,
+            type: type,
+            patientId: Value(a.patientId),
+            refId: Value(a.id),
+            title: a.title,
+            body: a.subtitle,
+            createdAt: _now().toUtc(),
+            readAt: Value(until.toUtc()),
+          ),
+        );
+  }
+
+  Future<void> markSeen(AlertItem a) async {
+    final admissionId = a.admissionId;
+    if (admissionId == null) {
+      throw const AlertActionException('Patient introuvable.');
+    }
+    final stay = await _reader.stay(admissionId);
+    await _writer.insert('clinical_notes', {
+      'patient_id': stay.patient.id,
+      'admission_id': admissionId,
+      'unit_id': stay.admission.unitId,
+      'kind': 'seen',
+      'content': 'Patient vu',
+      'written_at': _now().toUtc(),
+    });
+    await _remember(_handled, a, until: _now());
+    _context.notify(ClinicalChange.data);
+  }
+
+  Future<void> open(AlertItem a) async {
+    final patientId = a.patientId;
+    if (patientId == null) return;
+    _context.openPatient(patientId, admissionId: a.admissionId);
+    if (a.kind == AlertKind.result) {
+      await _remember(_handled, a, until: _now());
+      _context.notify(ClinicalChange.data);
+    }
+  }
+
+  Future<void> receiveExam(ExamReminder reminder) async {
+    final r = await (_db.select(
+      _db.examRequests,
+    )..where((x) => x.id.equals(reminder.requestId))).getSingleOrNull();
+    if (r == null || !ExamStatus.fromCode(r.currentStatus).isOpen) {
+      throw const AlertActionException("Cette demande n'est plus en attente.");
+    }
+    final at = _now().toUtc();
+    await _writer.transaction(() async {
+      await _writer.insert('exam_request_events', {
+        'request_id': r.id,
+        'event': ExamStatus.received.code,
+        'at': at,
+        'by_account_id': _me,
+      });
+      await _writer.update('exam_requests', r.id, {
+        'current_status': ExamStatus.received.code,
+      });
+    });
+    _context.notify(ClinicalChange.data);
+  }
+
+  Future<void> snooze(String alertId, int minutes) async {
+    final data = await readData(alertId);
+    final a = data.alerts.where((x) => x.id == alertId).firstOrNull;
+    if (a == null) return;
+    await _remember(_snoozed, a, until: _now().add(Duration(minutes: minutes)));
+    _context.notify(ClinicalChange.data);
+  }
+
+  Future<void> createReminder({
+    required String text,
+    required DateTime dueAt,
+    required int? repeatMin,
+    required ReminderRecipient recipient,
+  }) async {
+    final patientId = _context.patientId;
+    if (patientId == null) {
+      throw const AlertActionException("Ouvrez d'abord la fiche d'un patient.");
+    }
+    final roles = recipient == ReminderRecipient.myRole
+        ? await _myRoleIds()
+        : const <String>[];
+    await _writer.insert('reminders', {
+      'patient_id': patientId,
+      'admission_id': _context.admissionId,
+      'title': text,
+      'due_at': dueAt.toUtc(),
+      'repeat_min': repeatMin,
+      'recipient_kind': switch (recipient) {
+        ReminderRecipient.team => 'unit_team',
+        ReminderRecipient.me => 'account',
+        ReminderRecipient.myRole => 'role',
+      },
+      'recipient_account_id': recipient == ReminderRecipient.me ? _me : null,
+      'recipient_role_id': roles.firstOrNull,
+    });
+    _context.notify(ClinicalChange.data);
+  }
+
+  Future<void> setRule(String ruleId, bool enabled) async {
+    await _writer.update('alert_rules', ruleId, {'enabled': enabled});
+    _context.notify(ClinicalChange.data);
+  }
 }
