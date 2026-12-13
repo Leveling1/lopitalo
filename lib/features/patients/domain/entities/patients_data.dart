@@ -17,14 +17,16 @@ class VitalReading extends Equatable {
 
 /// Niveau de priorité de l'établissement, avec son délai d'alarme.
 class PriorityLevel extends Equatable {
-  const PriorityLevel(this.label, this.tone, this.alarm);
+  const PriorityLevel(this.label, this.tone, this.alarm, {this.id = ""});
+
+  final String id;
 
   final String label;
   final PriorityTone tone;
   final String alarm;
 
   @override
-  List<Object?> get props => [label, tone, alarm];
+  List<Object?> get props => [id, label, tone, alarm];
 }
 
 /// Séjour : dates et événements de la frise.
@@ -53,6 +55,9 @@ class Stay extends Equatable {
 class PatientFile extends Equatable {
   const PatientFile({
     this.archived = false,
+    this.editInput,
+    this.priorityLevels = const [],
+    this.priorityId,
     this.canAddClinical = false,
     this.clinicalHistory = const [],
     this.clinicalSummary = const [],
@@ -80,6 +85,9 @@ class PatientFile extends Equatable {
     required this.dischargeDate,
   });
 
+  final PatientEditInput? editInput;
+  final List<PriorityLevel> priorityLevels;
+  final String? priorityId;
   final bool canAddClinical;
   final List<ClinicalEntry> clinicalHistory;
   final List<ClinicalEntry> clinicalSummary;
@@ -116,6 +124,9 @@ class PatientFile extends Equatable {
   @override
   List<Object?> get props => [
     archived,
+    editInput,
+    priorityLevels,
+    priorityId,
     canAddClinical,
     clinicalHistory,
     clinicalSummary,
@@ -402,4 +413,36 @@ class PatientTransmission extends Equatable {
   final bool done;
   @override
   List<Object?> get props => [patient, text, meta, isTask, done];
+}
+
+/// Identité et motif modifiables sans créer un nouveau séjour.
+class PatientEditInput extends Equatable {
+  const PatientEditInput({
+    required this.admissionId,
+    required this.lastName,
+    required this.firstName,
+    required this.sex,
+    required this.age,
+    required this.contactPhone,
+    required this.reason,
+  });
+  final String admissionId;
+  final String lastName;
+  final String firstName;
+  final int sex;
+  final String age;
+  final String? contactPhone;
+  final String reason;
+  @override
+  bool? get stringify => false;
+  @override
+  List<Object?> get props => [
+    admissionId,
+    lastName,
+    firstName,
+    sex,
+    age,
+    contactPhone,
+    reason,
+  ];
 }

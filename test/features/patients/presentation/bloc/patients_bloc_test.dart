@@ -22,6 +22,7 @@ void main() {
       admit: AdmitPatient(r, s.current),
       markSeen: MarkPatientSeen(r, s.current),
       addClinicalFollowup: AddClinicalFollowup(r, s.current),
+      updatePatient: UpdatePatient(r, s.current),
       discharge: DischargePatient(r, s.current),
     );
   });

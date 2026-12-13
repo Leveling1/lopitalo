@@ -12,7 +12,7 @@ import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/app_tabs.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
-import 'package:lopitalo/features/patients/presentation/widgets/discharge_sheet.dart';
+import 'package:lopitalo/features/patients/presentation/widgets/patient_file_actions.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/file_tabs.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/patients_builder.dart';
 
@@ -66,7 +66,7 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
                 AppIconButton(
                   icon: AppIcons.moreVertical,
                   label: 'Plus',
-                  onPressed: () => DischargeSheet.show(context, file),
+                  onPressed: () => PatientFileActions.show(context, file),
                 ),
             ],
           ),
@@ -79,9 +79,9 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
                     labels: [
                       'Résumé',
                       'Constantes',
+                      'Suivi clinique',
                       'Examens',
                       'Notes',
-                      'Suivi clinique',
                       if (wide) 'Historique',
                     ],
                     selected: _tab,

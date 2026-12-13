@@ -38,6 +38,7 @@ void main() {
       markSeen: MarkPatientSeen(repository, stack.current),
       discharge: DischargePatient(repository, stack.current),
       addClinicalFollowup: AddClinicalFollowup(repository, stack.current),
+      updatePatient: UpdatePatient(repository, stack.current),
     );
   });
   tearDown(() async {

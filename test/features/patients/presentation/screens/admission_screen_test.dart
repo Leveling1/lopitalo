@@ -42,6 +42,7 @@ void main() {
       admit: AdmitPatient(repository, stack.current),
       markSeen: MarkPatientSeen(repository, stack.current),
       addClinicalFollowup: AddClinicalFollowup(repository, stack.current),
+      updatePatient: UpdatePatient(repository, stack.current),
       discharge: DischargePatient(repository, stack.current),
     );
     final beds = WardRepositoryImpl(wardSource(stack));

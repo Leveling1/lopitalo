@@ -28,6 +28,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     required MarkPatientSeen markSeen,
     required DischargePatient discharge,
     required AddClinicalFollowup addClinicalFollowup,
+    required UpdatePatient updatePatient,
     SearchPatients? searchPatients,
     WatchClinicalChanges? watch,
   }) : _getPatientsData = getPatientsData,
@@ -36,6 +37,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
        _markSeen = markSeen,
        _discharge = discharge,
        _addClinicalFollowup = addClinicalFollowup,
+       _updatePatient = updatePatient,
        _searchPatients = searchPatients ?? SearchPatients(),
        super(const PatientsState()) {
     on<PatientsRequested>((e, emit) {
@@ -73,6 +75,10 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
         () => _addClinicalFollowup(e.input),
       ),
     );
+    on<PatientUpdated>(
+      (e, emit) =>
+          _act(emit, PatientAction.edit, () => _updatePatient(e.input)),
+    );
     on<PatientDischarged>(_onDischarged);
     _changes = watch
         ?.call({
@@ -102,6 +108,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
   final DischargePatient _discharge;
   final AddClinicalFollowup _addClinicalFollowup;
   final SearchPatients _searchPatients;
+  final UpdatePatient _updatePatient;
 
   int _loadVersion = 0;
   bool _openingFile = false;

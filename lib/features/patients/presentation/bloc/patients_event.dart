@@ -87,3 +87,10 @@ final class ClinicalFollowupAdded extends PatientsEvent {
   @override
   List<Object?> get props => [input];
 }
+
+final class PatientUpdated extends PatientsEvent {
+  const PatientUpdated(this.input);
+  final PatientEditInput input;
+  @override
+  List<Object?> get props => [input];
+}

@@ -191,6 +191,24 @@ class PatientsLocalDataSource {
             .get();
     return PatientFile(
       archived: a.dischargedAt != null,
+      priorityId: a.priorityLevelId,
+      priorityLevels:
+          (_current.valueOrNull?.can(Permissions.patientAdmit) ?? false)
+          ? [for (final l in await _levels()) l.$2]
+          : const [],
+      editInput:
+          a.dischargedAt == null &&
+              (_current.valueOrNull?.can(Permissions.patientAdmit) ?? false)
+          ? PatientEditInput(
+              admissionId: a.id,
+              lastName: p.lastName,
+              firstName: p.firstName,
+              sex: _sexCodes.indexOf(p.sex ?? ''),
+              age: _age(p.birthDate, now),
+              contactPhone: p.contactPhone,
+              reason: a.reason ?? '',
+            )
+          : null,
       canAddClinical:
           a.dischargedAt == null &&
           (_current.valueOrNull?.can(Permissions.notesWrite) ?? false),
@@ -407,6 +425,7 @@ class PatientsLocalDataSource {
                 ? "Pas d'alarme"
                 : 'Alarme si non vu depuis '
                       '${ClinicalFormat.duration(Duration(minutes: l.defaultUnseenDelayMin!))}',
+            id: l.id,
           ),
         ),
     ];
@@ -608,15 +627,45 @@ class PatientsLocalDataSource {
 
   Future<void> addClinicalFollowup(ClinicalFollowupInput input) async {
     final stay = await _reader.stay(input.admissionId);
-    if (stay.admission.dischargedAt != null) {
+    if (!(await _reader.careUnits()).any(
+      (u) => u.id == stay.admission.unitId,
+    )) {
+      throw const PatientActionException(
+        'Ce séjour est hors de votre périmètre.',
+      );
+    }
+    if (stay.admission.dischargedAt != null ||
+        stay.admission.deletedAt != null ||
+        stay.patient.deletedAt != null) {
       throw const PatientActionException('Ce séjour est terminé.');
     }
     final values = input.values.entries.where((e) => e.value.trim().isNotEmpty);
-    if (values.isEmpty) {
+    if (values.isEmpty && input.priorityId == null) {
       throw const PatientActionException('Renseignez au moins une rubrique.');
+    }
+    final level = input.priorityId == null
+        ? null
+        : (await _levels())
+              .where((l) => l.$1.id == input.priorityId)
+              .firstOrNull;
+    if (input.priorityId != null && level == null) {
+      throw const PatientActionException('Ce statut n’est plus disponible.');
     }
     final now = _now().toUtc();
     await _writer.transaction(() async {
+      if (level != null && level.$1.id != stay.admission.priorityLevelId) {
+        await _writer.update('admissions', input.admissionId, {
+          'priority_level_id': level.$1.id,
+        });
+        await _writer.insert('clinical_notes', {
+          'patient_id': stay.patient.id,
+          'admission_id': input.admissionId,
+          'unit_id': stay.admission.unitId,
+          'kind': ClinicalSection.priority.code,
+          'content': '${stay.priority?.name ?? '—'} → ${level.$1.name}',
+          'written_at': now,
+        });
+      }
       for (final entry in values) {
         await _writer.insert('clinical_notes', {
           'patient_id': stay.patient.id,
@@ -627,6 +676,50 @@ class PatientsLocalDataSource {
           'written_at': now,
         });
       }
+    });
+    _context.notify(ClinicalChange.data);
+  }
+
+  static String _age(DateTime? birthDate, DateTime now) {
+    if (birthDate == null) return '';
+    final birthdayPassed =
+        now.month > birthDate.month ||
+        (now.month == birthDate.month && now.day >= birthDate.day);
+    return '${now.year - birthDate.year - (birthdayPassed ? 0 : 1)}';
+  }
+
+  Future<void> updatePatient(PatientEditInput input) async {
+    final stay = await _reader.stay(input.admissionId);
+    if (!(await _reader.careUnits()).any(
+      (u) => u.id == stay.admission.unitId,
+    )) {
+      throw const PatientActionException(
+        'Ce séjour est hors de votre périmètre.',
+      );
+    }
+    if (stay.admission.dischargedAt != null ||
+        stay.admission.deletedAt != null ||
+        stay.patient.deletedAt != null) {
+      throw const PatientActionException('Ce séjour n’est plus modifiable.');
+    }
+    final now = _now().toUtc();
+    final ageChanged =
+        int.tryParse(_age(stay.patient.birthDate, now)) !=
+        int.parse(input.age.trim());
+    await _writer.transaction(() async {
+      await _writer.update('patients', stay.patient.id, {
+        'last_name': input.lastName.trim(),
+        'first_name': input.firstName.trim(),
+        'sex': _sexCodes[input.sex],
+        'contact_phone': input.contactPhone,
+        if (ageChanged) ...{
+          'birth_date': DateTime.utc(now.year - int.parse(input.age.trim())),
+          'birth_date_estimated': true,
+        },
+      });
+      await _writer.update('admissions', input.admissionId, {
+        'reason': input.reason.trim(),
+      });
     });
     _context.notify(ClinicalChange.data);
   }

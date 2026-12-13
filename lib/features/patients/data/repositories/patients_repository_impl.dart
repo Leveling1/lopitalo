@@ -51,6 +51,13 @@ class PatientsRepositoryImpl implements PatientsRepository {
     return unit;
   });
 
+  @override
+  Future<Either<Failure, Unit>> updatePatient(PatientEditInput input) =>
+      _guard(() async {
+        await _local.updatePatient(input);
+        return unit;
+      });
+
   static Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
     try {
       return Right(await run());

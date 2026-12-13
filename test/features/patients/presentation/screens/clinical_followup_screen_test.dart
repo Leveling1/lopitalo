@@ -11,6 +11,9 @@ import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart'
 import 'package:lopitalo/features/patients/presentation/screens/patient_file_screen.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/clinical_followup_sheet.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/clinical_followup_view.dart';
+import 'package:lopitalo/core/widgets/navigation/app_tabs.dart';
+import 'package:lopitalo/core/widgets/forms/priority_option.dart';
+import 'package:lopitalo/features/patients/presentation/widgets/patient_edit_sheet.dart';
 import '../../../../support/clinic_stack.dart';
 import '../../patients_test_stack.dart';
 
@@ -29,6 +32,7 @@ void main() {
       markSeen: MarkPatientSeen(repository, stack.current),
       discharge: DischargePatient(repository, stack.current),
       addClinicalFollowup: AddClinicalFollowup(repository, stack.current),
+      updatePatient: UpdatePatient(repository, stack.current),
     );
     bloc.add(const PatientsRequested());
     await bloc.stream.firstWhere((s) => s.status == LoadStatus.success);
@@ -42,6 +46,74 @@ void main() {
     const Size(834, 1194),
     const Size(1440, 1000),
   ]) {
+    testWidgets('modifie le patient et son statut sur $size', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: bloc,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const PatientFileScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tabs = tester.widget<AppTabs>(find.byType(AppTabs));
+      expect(tabs.labels.take(4), [
+        'Résumé',
+        'Constantes',
+        'Suivi clinique',
+        'Examens',
+      ]);
+      await tester.tap(find.bySemanticsLabel('Plus'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Modifier le patient'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PatientEditSheet), findsOneWidget);
+      expect(find.text('Testeur'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'Fictif');
+      await tester.ensureVisible(find.text('Enregistrer'));
+      var saved = bloc.stream.firstWhere(
+        (s) =>
+            s.action == PatientAction.edit &&
+            s.actionStatus == LoadStatus.success,
+      );
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pump();
+      await tester.runAsync(() => saved.timeout(const Duration(seconds: 15)));
+      await tester.pumpAndSettle();
+      expect(find.byType(PatientEditSheet), findsNothing);
+      expect(find.text('Fictif Paul'), findsOneWidget);
+      await tester.ensureVisible(find.text('Suivi clinique').first);
+      await tester.tap(find.text('Suivi clinique').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ajouter au suivi clinique'));
+      await tester.pumpAndSettle();
+      final level = bloc.state.data!.selected!.priorityLevels.firstWhere(
+        (l) => l.id != bloc.state.data!.selected!.priorityId,
+      );
+      final option = find.byWidgetPredicate(
+        (w) => w is PriorityOption && w.label == level.label,
+      );
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await tester.ensureVisible(find.text('Enregistrer'));
+      saved = bloc.stream.firstWhere(
+        (s) =>
+            s.action == PatientAction.clinical &&
+            s.actionStatus == LoadStatus.success,
+      );
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pump();
+      await tester.runAsync(() => saved.timeout(const Duration(seconds: 15)));
+      await tester.pumpAndSettle();
+      expect(bloc.state.data!.selected!.priority, level.label);
+      expect(find.text('Statut du patient'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
     testWidgets('ajout et résumé partiel du suivi clinique sur $size', (
       tester,
     ) async {
