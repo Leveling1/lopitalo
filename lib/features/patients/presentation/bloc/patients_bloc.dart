@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:lopitalo/core/bloc/debounce.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
+import 'package:lopitalo/core/usecases/usecase.dart';
 import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/errors/failure.dart';
@@ -48,6 +49,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
         ?.call({
           ClinicalChange.session,
           ClinicalChange.unit,
+          ClinicalChange.patient,
           ClinicalChange.data,
         })
         .listen(
@@ -72,7 +74,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
 
   Future<void> _load(Emitter<PatientsState> emit) async {
     emit(state.copyWith(status: LoadStatus.loading));
-    final result = await _getPatientsData(state.selectedId);
+    final result = await _getPatientsData(NoParams());
     result.fold(
       (failure) =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
@@ -80,6 +82,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
         state.copyWith(
           status: LoadStatus.success,
           data: data,
+          selectedId: data.selected?.admissionId,
           results: _filter(data.patients),
         ),
       ),
@@ -108,15 +111,14 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     PatientSelected event,
     Emitter<PatientsState> emit,
   ) async {
-    emit(state.copyWith(selectedId: event.admissionId));
+    await _openFile(event.admissionId);
     await _load(emit);
-    await _trace();
   }
 
   /// Trace l'ouverture de la fiche affichée.
   Future<void> _trace() async {
     final file = state.data?.selected;
-    if (file != null) await _openFile(file);
+    if (file != null) await _openFile(file.admissionId);
   }
 
   Future<void> _onSeen(PatientSeen event, Emitter<PatientsState> emit) async {
@@ -153,7 +155,6 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     );
     final result = await run();
     final failure = result.fold((f) => f, (_) => null);
-    final admitted = result.fold((_) => null, (v) => v is String ? v : null);
     if (failure != null) {
       emit(
         state.copyWith(
@@ -163,7 +164,6 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
       );
       return;
     }
-    if (admitted != null) emit(state.copyWith(selectedId: admitted));
     await _load(emit);
     emit(state.copyWith(actionStatus: LoadStatus.success));
   }

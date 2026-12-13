@@ -7,6 +7,8 @@ enum BedState { occupied, free, unavailable }
 /// Lit du plan, avec son patient s'il est occupé.
 class WardBed extends Equatable {
   const WardBed({
+    this.bedId = '',
+    this.admissionId,
     required this.bed,
     required this.room,
     this.state = BedState.occupied,
@@ -19,8 +21,9 @@ class WardBed extends Equatable {
     this.note,
   });
 
-  const WardBed.free(this.bed, this.room)
+  const WardBed.free(this.bed, this.room, {this.bedId = ''})
     : state = BedState.free,
+      admissionId = null,
       patient = null,
       priority = null,
       tone = PriorityTone.standard,
@@ -29,6 +32,10 @@ class WardBed extends Equatable {
       late = null,
       note = null;
 
+  final String bedId;
+
+  /// Séjour du patient couché dans ce lit.
+  final String? admissionId;
   final String bed;
   final String room;
   final BedState state;
@@ -47,7 +54,18 @@ class WardBed extends Equatable {
   final String? note;
 
   @override
-  List<Object?> get props => [bed, state, patient, priority, late];
+  List<Object?> get props => [
+    bedId,
+    admissionId,
+    bed,
+    state,
+    patient,
+    priority,
+    diagnosis,
+    day,
+    late,
+    note,
+  ];
 }
 
 /// Salle et ses lits.
@@ -75,6 +93,7 @@ class WardRoom extends Equatable {
 /// Fiche courte du lit sélectionné.
 class BedDetail extends Equatable {
   const BedDetail({
+    this.admissionId = '',
     required this.bed,
     required this.patient,
     required this.priority,
@@ -89,6 +108,7 @@ class BedDetail extends Equatable {
     required this.lastReadingTime,
   });
 
+  final String admissionId;
   final String bed;
   final String patient;
   final String priority;
@@ -109,7 +129,7 @@ class BedDetail extends Equatable {
   final String lastReadingTime;
 
   @override
-  List<Object?> get props => [bed, patient, alarm];
+  List<Object?> get props => [admissionId, bed, patient, alarm, lastReading];
 }
 
 /// Plan des lits d'un service.
@@ -127,6 +147,7 @@ class WardPlan extends Equatable {
     required this.transferTo,
     required this.transferReasons,
     required this.newRoom,
+    this.details = const {},
   });
 
   final String service;
@@ -136,7 +157,12 @@ class WardPlan extends Equatable {
   /// Filtres et leur nombre (« Tous · 18 »).
   final List<(String, int)> filters;
   final List<WardRoom> rooms;
-  final BedDetail selected;
+
+  /// Lit occupé affiché à droite ; `null` si le service est vide.
+  final BedDetail? selected;
+
+  /// Détail de chaque lit occupé, par identifiant de lit.
+  final Map<String, BedDetail> details;
 
   final String transferPatient;
   final String transferFrom;
@@ -148,5 +174,15 @@ class WardPlan extends Equatable {
   final WardRoom newRoom;
 
   @override
-  List<Object?> get props => [service, rooms, selected];
+  List<Object?> get props => [
+    service,
+    filters,
+    rooms,
+    selected,
+    details,
+    transferFrom,
+    transferBeds,
+    transferTo,
+    newRoom,
+  ];
 }

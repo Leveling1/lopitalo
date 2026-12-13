@@ -106,7 +106,7 @@ import 'package:lopitalo/features/ward/data/data_sources/local_datasource/ward_l
 import 'package:lopitalo/features/ward/data/data_sources/remote_datasource/ward_remote_datasource.dart';
 import 'package:lopitalo/features/ward/data/repositories/ward_repository_impl.dart';
 import 'package:lopitalo/features/ward/domain/repositories/ward_repository.dart';
-import 'package:lopitalo/features/ward/domain/usecases/get_ward_plan.dart';
+import 'package:lopitalo/features/ward/domain/usecases/ward_usecases.dart';
 import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
 
 final sl = GetIt.instance;
@@ -174,7 +174,12 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => GetRegistrationTemplate(sl()));
   sl.registerLazySingleton(() => RegisterEstablishment(sl()));
   sl.registerLazySingleton(() => GetHomeOverview(sl()));
-  sl.registerLazySingleton(() => GetWardPlan(sl()));
+  sl.registerLazySingleton(() => GetWardPlan(sl(), sl()));
+  sl.registerLazySingleton(() => SelectWardBed(sl(), sl()));
+  sl.registerLazySingleton(() => MarkBedSeen(sl(), sl()));
+  sl.registerLazySingleton(() => ChangeBed(sl(), sl()));
+  sl.registerLazySingleton(() => SetBedAvailable(sl(), sl()));
+  sl.registerLazySingleton(() => AddWardRoom(sl(), sl()));
   sl.registerLazySingleton(() => GetPatientsData(sl(), sl()));
   sl.registerLazySingleton(() => OpenPatientFile(sl(), sl()));
   sl.registerLazySingleton(() => AdmitPatient(sl(), sl()));
@@ -210,7 +215,17 @@ Future<void> initDi() async {
   );
   sl.registerFactory<EstablishmentBloc>(() => EstablishmentBloc(sl(), sl()));
   sl.registerFactory<HomeBloc>(() => HomeBloc(sl()));
-  sl.registerFactory<WardBloc>(() => WardBloc(sl()));
+  sl.registerFactory<WardBloc>(
+    () => WardBloc(
+      getWardPlan: sl(),
+      selectBed: sl(),
+      markSeen: sl(),
+      changeBed: sl(),
+      setAvailable: sl(),
+      addRoom: sl(),
+      watch: sl(),
+    ),
+  );
   sl.registerFactory<PatientsBloc>(
     () => PatientsBloc(
       getPatientsData: sl(),
@@ -282,7 +297,14 @@ Future<void> initDi() async {
   sl.registerLazySingleton<HomeRemoteDataSource>(
     () => HomeRemoteDataSourceImpl(),
   );
-  sl.registerLazySingleton<WardLocalDataSource>(() => WardLocalDataSource());
+  sl.registerLazySingleton<WardLocalDataSource>(
+    () => WardLocalDataSource(
+      manager: sl(),
+      writer: sl(),
+      reader: sl(),
+      context: sl(),
+    ),
+  );
   sl.registerLazySingleton<WardRemoteDataSource>(
     () => WardRemoteDataSourceImpl(),
   );

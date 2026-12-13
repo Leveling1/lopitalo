@@ -74,8 +74,8 @@ void main() {
   test("l'ouverture du dossier est tracée une fois par période", () async {
     final id = await source.admit(fakeAdmission());
     final file = (await source.readData(id)).selected!;
-    await source.openFile(file.patientId, id);
-    await source.openFile(file.patientId, id);
+    await source.openFile(id);
+    await source.openFile(id);
     final db = s.t.manager.db;
     final logs = await db.select(db.recordAccessLogs).get();
     expect(logs, hasLength(1));

@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -74,7 +76,8 @@ class BedDetailPanel extends StatelessWidget {
             label: 'Marquer « vu »',
             icon: AppIcons.checkCircle,
             style: AppButtonStyle.secondary,
-            onPressed: () {},
+            onPressed: () =>
+                context.read<WardBloc>().add(WardSeen(detail.admissionId)),
           ),
           const SizedBox(height: AppDimens.space10),
           AppButton(

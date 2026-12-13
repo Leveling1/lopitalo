@@ -54,7 +54,8 @@ class PatientsLocalDataSource {
   static const _sexCodes = ['M', 'F'];
   static const _stayDays = [3, 5];
 
-  Future<PatientsData> readData(String? admissionId) async {
+  /// [admissionId] : séjour affiché ; par défaut, le dossier ouvert.
+  Future<PatientsData> readData([String? admissionId]) async {
     final now = _now();
     final unit = await _reader.activeUnit();
     final stays = unit == null
@@ -381,7 +382,8 @@ class PatientsLocalDataSource {
     return 'P-${device.deviceCode}-${(count + 1).toString().padLeft(4, '0')}';
   }
 
-  Future<void> openFile(String patientId, String admissionId) async {
+  Future<void> openFile(String admissionId) async {
+    final patientId = (await _reader.stay(admissionId)).patient.id;
     _context.openPatient(patientId, admissionId: admissionId);
     final account = _current.value.accountId;
     final mergeMin = await _sessions.intSetting(

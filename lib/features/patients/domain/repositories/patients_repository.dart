@@ -4,12 +4,12 @@ import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
 
 /// Accès aux données de la feature « Patients ».
 abstract class PatientsRepository {
-  /// Lit les données depuis la base locale (hors ligne d'abord).
-  /// [admissionId] : séjour dont la fiche est ouverte.
-  Future<Either<Failure, PatientsData>> getPatientsData(String? admissionId);
+  /// Lit les données depuis la base locale (hors ligne d'abord). La fiche
+  /// affichée est celle du dossier ouvert.
+  Future<Either<Failure, PatientsData>> getPatientsData();
 
-  /// Ouvre la fiche : la trace d'ouverture est enregistrée.
-  Future<Either<Failure, Unit>> openFile(String patientId, String admissionId);
+  /// Ouvre la fiche d'un séjour : la trace d'ouverture est enregistrée.
+  Future<Either<Failure, Unit>> openFile(String admissionId);
 
   /// Admet un patient. Renvoie l'identifiant du séjour.
   Future<Either<Failure, String>> admit(NewAdmission admission);

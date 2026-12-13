@@ -12,17 +12,15 @@ class PatientsRepositoryImpl implements PatientsRepository {
   final PatientsLocalDataSource _local;
 
   @override
-  Future<Either<Failure, PatientsData>> getPatientsData(String? admissionId) =>
-      _guard(() => _local.readData(admissionId));
+  Future<Either<Failure, PatientsData>> getPatientsData() =>
+      _guard(_local.readData);
 
   @override
-  Future<Either<Failure, Unit>> openFile(
-    String patientId,
-    String admissionId,
-  ) => _guard(() async {
-    await _local.openFile(patientId, admissionId);
-    return unit;
-  });
+  Future<Either<Failure, Unit>> openFile(String admissionId) =>
+      _guard(() async {
+        await _local.openFile(admissionId);
+        return unit;
+      });
 
   @override
   Future<Either<Failure, String>> admit(NewAdmission admission) =>

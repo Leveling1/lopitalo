@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -27,70 +30,86 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WardBuilder(
-      builder: (context, data) {
-        final bed = _bed ?? data.transferTo;
-        return AppPage(
-          topBar: AppTopBar(
-            title: 'Changer de lit',
-            subtitle:
-                '${data.transferPatient} · actuellement ${data.transferFrom}',
-            leading: TopBarLeading.back,
-          ),
-          footer: FormFooter(
-            children: [
-              AppButton(
-                label: 'Transférer en $bed',
-                onPressed: () => context.pop(),
-              ),
-            ],
-          ),
-          body: CenteredContent(
-            child: ListView(
+    return BlocListener<WardBloc, WardState>(
+      listenWhen: (a, b) => a.actionStatus != b.actionStatus,
+      listener: (context, state) {
+        if (state.actionStatus == LoadStatus.success) {
+          context.pop();
+        } else if (state.actionStatus == LoadStatus.failure) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text(state.actionFailure?.message ?? '')),
+            );
+        }
+      },
+      child: WardBuilder(
+        builder: (context, data) {
+          final bed = _bed ?? data.transferTo;
+          return AppPage(
+            topBar: AppTopBar(
+              title: 'Changer de lit',
+              subtitle:
+                  '${data.transferPatient} · actuellement ${data.transferFrom}',
+              leading: TopBarLeading.back,
+            ),
+            footer: FormFooter(
               children: [
-                SectionHeader(title: 'Lits libres', meta: data.service),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimens.space16,
-                  ),
-                  child: CardGrid(
-                    columns: 2,
-                    children: [
-                      for (final b in data.transferBeds)
-                        BedCard(
-                          bed: b,
-                          compact: true,
-                          subtitle: b.room,
-                          selected: b.bed == bed,
-                          onTap: () => setState(() => _bed = b.bed),
-                        ),
-                    ],
-                  ),
-                ),
-                const SectionHeader(title: 'Motif'),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppDimens.space16,
-                    AppDimens.space0,
-                    AppDimens.space16,
-                    AppDimens.space16,
-                  ),
-                  child: ChipWrap(
-                    children: [
-                      for (var i = 0; i < data.transferReasons.length; i++)
-                        AppChip(
-                          label: data.transferReasons[i],
-                          selected: i == _reason,
-                          onTap: () => setState(() => _reason = i),
-                        ),
-                    ],
+                AppButton(
+                  label: bed.isEmpty ? 'Aucun lit libre' : 'Transférer en $bed',
+                  onPressed: () => context.read<WardBloc>().add(
+                    WardBedChanged(bed, _reason),
                   ),
                 ),
               ],
             ),
-          ),
-        );
-      },
+            body: CenteredContent(
+              child: ListView(
+                children: [
+                  SectionHeader(title: 'Lits libres', meta: data.service),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimens.space16,
+                    ),
+                    child: CardGrid(
+                      columns: 2,
+                      children: [
+                        for (final b in data.transferBeds)
+                          BedCard(
+                            bed: b,
+                            compact: true,
+                            subtitle: b.room,
+                            selected: b.bed == bed,
+                            onTap: () => setState(() => _bed = b.bed),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SectionHeader(title: 'Motif'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimens.space16,
+                      AppDimens.space0,
+                      AppDimens.space16,
+                      AppDimens.space16,
+                    ),
+                    child: ChipWrap(
+                      children: [
+                        for (var i = 0; i < data.transferReasons.length; i++)
+                          AppChip(
+                            label: data.transferReasons[i],
+                            selected: i == _reason,
+                            onTap: () => setState(() => _reason = i),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

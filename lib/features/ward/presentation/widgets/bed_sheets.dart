@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -13,13 +15,22 @@ import 'package:lopitalo/core/widgets/overlays/app_sheet.dart';
 import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
 
 /// Ouvre la feuille d'un lit : gestes courants (occupé) ou admission (libre).
-void showBedSheet(BuildContext context, WardBed bed, BedDetail detail) {
+void showBedSheet(BuildContext context, WardBed bed, BedDetail? detail) {
+  final bloc = context.read<WardBloc>();
   showAppSheet<void>(
     context: context,
-    builder: (_) => bed.state == BedState.occupied
-        ? _OccupiedSheet(bed: bed, detail: detail)
-        : _FreeSheet(bed: bed),
+    builder: (_) => BlocProvider.value(
+      value: bloc,
+      child: bed.state == BedState.occupied && detail != null
+          ? _OccupiedSheet(bed: bed, detail: detail)
+          : _FreeSheet(bed: bed),
+    ),
   );
+}
+
+void _send(BuildContext context, WardEvent event) {
+  context.read<WardBloc>().add(event);
+  Navigator.of(context).pop();
 }
 
 void _go(BuildContext context, String route) {
@@ -88,7 +99,7 @@ class _OccupiedSheet extends StatelessWidget {
             ActionRow(
               icon: AppIcons.checkCircle,
               label: 'Marquer « vu »',
-              onTap: () => Navigator.of(context).pop(),
+              onTap: () => _send(context, WardSeen(detail.admissionId)),
             ),
             ActionRow(
               icon: AppIcons.vitalSigns,
@@ -119,26 +130,35 @@ class _FreeSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final unavailable = bed.state == BedState.unavailable;
     return AppSheet(
       children: [
-        _Header(bed: bed, title: 'Lit libre', sub: bed.room),
-        AppButton(
-          label: 'Admettre un patient',
-          icon: AppIcons.add,
-          expand: true,
-          onPressed: () => _go(context, AppRoutes.admission),
+        _Header(
+          bed: bed,
+          title: unavailable ? 'Lit indisponible' : 'Lit libre',
+          sub: bed.room,
         ),
+        if (!unavailable)
+          AppButton(
+            label: 'Admettre un patient',
+            icon: AppIcons.add,
+            expand: true,
+            onPressed: () => _go(context, AppRoutes.admission),
+          ),
         Column(
           children: [
-            ActionRow(
-              icon: AppIcons.transfer,
-              label: 'Y transférer un patient',
-              onTap: () => _go(context, AppRoutes.changeBed),
-            ),
+            if (!unavailable)
+              ActionRow(
+                icon: AppIcons.transfer,
+                label: 'Y transférer un patient',
+                onTap: () => _go(context, AppRoutes.changeBed),
+              ),
             ActionRow(
               icon: AppIcons.snooze,
-              label: 'Indisponible (nettoyage, panne)',
-              onTap: () => Navigator.of(context).pop(),
+              label: unavailable
+                  ? 'Remettre en service'
+                  : 'Indisponible (nettoyage, panne)',
+              onTap: () => _send(context, WardBedAvailabilityToggled(bed)),
             ),
           ],
         ),

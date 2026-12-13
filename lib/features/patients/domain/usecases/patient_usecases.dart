@@ -9,33 +9,33 @@ import 'package:lopitalo/core/usecases/usecase.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
 import 'package:lopitalo/features/patients/domain/repositories/patients_repository.dart';
 
-/// Lit les patients du service. Paramètre : séjour affiché (ou `null`).
-class GetPatientsData extends UseCase<PatientsData, String?> {
+/// Lit les patients du service et la fiche du dossier ouvert.
+class GetPatientsData extends UseCase<PatientsData, NoParams> {
   GetPatientsData(this._repository, this._current);
 
   final PatientsRepository _repository;
   final CurrentAccountHolder _current;
 
   @override
-  Future<Either<Failure, PatientsData>> call(String? admissionId) async {
+  Future<Either<Failure, PatientsData>> call(NoParams params) async {
     final denied = _current.deniedUnless({Permissions.patientRead});
     if (denied != null) return Left(denied);
-    return _repository.getPatientsData(admissionId);
+    return _repository.getPatientsData();
   }
 }
 
-/// Ouvre la fiche d'un patient et trace qui l'a ouverte.
-class OpenPatientFile extends UseCase<Unit, PatientFile> {
+/// Ouvre la fiche d'un séjour et trace qui l'a ouverte.
+class OpenPatientFile extends UseCase<Unit, String> {
   OpenPatientFile(this._repository, this._current);
 
   final PatientsRepository _repository;
   final CurrentAccountHolder _current;
 
   @override
-  Future<Either<Failure, Unit>> call(PatientFile file) async {
+  Future<Either<Failure, Unit>> call(String admissionId) async {
     final denied = _current.deniedUnless({Permissions.patientRead});
     if (denied != null) return Left(denied);
-    return _repository.openFile(file.patientId, file.admissionId);
+    return _repository.openFile(admissionId);
   }
 }
 

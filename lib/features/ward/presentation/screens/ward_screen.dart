@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
+import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -24,20 +27,16 @@ class WardScreen extends StatefulWidget {
 }
 
 class _WardScreenState extends State<WardScreen> {
-  /// Lit sélectionné sur grand écran (état visuel).
-  String? _selected;
-
   @override
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
     return WardBuilder(
       builder: (context, data) {
-        final selected = _selected ?? data.selected.bed;
+        final selected = data.selected?.bed ?? '';
         void onBed(WardBed bed) {
+          context.read<WardBloc>().add(WardBedSelected(bed));
           if (layout.isPhone || bed.state != BedState.occupied) {
-            showBedSheet(context, bed, data.selected);
-          } else {
-            setState(() => _selected = bed.bed);
+            showBedSheet(context, bed, data.details[bed.bedId]);
           }
         }
 
@@ -58,27 +57,22 @@ class _WardScreenState extends State<WardScreen> {
                 ),
             ],
           ),
-          body: switch (layout) {
-            AppLayout.phone => ListView(
-              padding: const EdgeInsets.only(bottom: AppDimens.space16),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppDimens.space16,
-                    AppDimens.space16,
-                    AppDimens.space16,
-                    AppDimens.space0,
+          body: data.rooms.isEmpty
+              ? Center(
+                  child: EmptyState(
+                    icon: AppIcons.bed,
+                    title: 'Aucune salle dans ce service',
+                    detail:
+                        'Ajoutez les salles et leurs lits pour placer '
+                        'les patients.',
+                    action: AppButton(
+                      label: 'Salles et lits',
+                      onPressed: () => context.push(AppRoutes.rooms),
+                    ),
                   ),
-                  child: WardFilters(filters: data.filters),
-                ),
-                WardRooms(rooms: data.rooms, columns: 2, onBed: onBed),
-              ],
-            ),
-            AppLayout.tablet => SplitPanes(
-              children: [
-                Pane(
-                  width: AppDimens.wardPaneWidth,
-                  child: ListView(
+                )
+              : switch (layout) {
+                  AppLayout.phone => ListView(
                     padding: const EdgeInsets.only(bottom: AppDimens.space16),
                     children: [
                       Padding(
@@ -90,27 +84,48 @@ class _WardScreenState extends State<WardScreen> {
                         ),
                         child: WardFilters(filters: data.filters),
                       ),
-                      WardRooms(
-                        rooms: data.rooms,
-                        columns: 2,
-                        onBed: onBed,
-                        selectedBed: selected,
+                      WardRooms(rooms: data.rooms, columns: 2, onBed: onBed),
+                    ],
+                  ),
+                  AppLayout.tablet => SplitPanes(
+                    children: [
+                      Pane(
+                        width: AppDimens.wardPaneWidth,
+                        child: ListView(
+                          padding: const EdgeInsets.only(
+                            bottom: AppDimens.space16,
+                          ),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppDimens.space16,
+                                AppDimens.space16,
+                                AppDimens.space16,
+                                AppDimens.space0,
+                              ),
+                              child: WardFilters(filters: data.filters),
+                            ),
+                            WardRooms(
+                              rooms: data.rooms,
+                              columns: 2,
+                              onBed: onBed,
+                              selectedBed: selected,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Pane(
+                        divider: PaneDivider.left,
+                        child: _Detail(detail: data.selected),
                       ),
                     ],
                   ),
-                ),
-                Pane(
-                  divider: PaneDivider.left,
-                  child: BedDetailPanel(detail: data.selected),
-                ),
-              ],
-            ),
-            AppLayout.desktop => _DesktopWard(
-              data: data,
-              selected: selected,
-              onBed: onBed,
-            ),
-          },
+                  AppLayout.desktop => _DesktopWard(
+                    data: data,
+                    selected: selected,
+                    onBed: onBed,
+                  ),
+                },
         );
       },
     );
@@ -170,9 +185,22 @@ class _DesktopWard extends StatelessWidget {
         Pane(
           width: AppDimens.paneDetail,
           divider: PaneDivider.left,
-          child: BedDetailPanel(detail: data.selected),
+          child: _Detail(detail: data.selected),
         ),
       ],
     );
   }
+}
+
+class _Detail extends StatelessWidget {
+  const _Detail({required this.detail});
+
+  final BedDetail? detail;
+
+  @override
+  Widget build(BuildContext context) => detail == null
+      ? const Center(
+          child: EmptyState(icon: AppIcons.bed, title: 'Aucun patient'),
+        )
+      : BedDetailPanel(detail: detail!);
 }

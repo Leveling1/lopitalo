@@ -1,53 +1,60 @@
-import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
-import 'package:lopitalo/core/errors/failure.dart';
-import 'package:lopitalo/features/ward/data/data_sources/local_datasource/ward_fixtures.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
+import 'package:lopitalo/features/ward/data/repositories/ward_repository_impl.dart';
 import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
-import 'package:lopitalo/features/ward/domain/repositories/ward_repository.dart';
-import 'package:lopitalo/features/ward/domain/usecases/get_ward_plan.dart';
+import 'package:lopitalo/features/ward/domain/usecases/ward_usecases.dart';
 import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
 
-class _FakeRepository implements WardRepository {
-  _FakeRepository(this.result);
-
-  final Either<Failure, WardPlan> result;
-
-  @override
-  Future<Either<Failure, WardPlan>> getWardPlan() async => result;
-}
-
-WardBloc _bloc(Either<Failure, WardPlan> result) =>
-    WardBloc(GetWardPlan(_FakeRepository(result)));
+import '../../../../support/clinic_stack.dart';
+import '../../../patients/patients_test_stack.dart';
+import '../../ward_test_stack.dart';
 
 void main() {
-  test("commence à l'état initial", () {
-    final bloc = _bloc(Right(WardFixtures.data));
-    expect(bloc.state.status, LoadStatus.initial);
-    bloc.close();
+  late ClinicStack s;
+  late WardBloc bloc;
+
+  setUp(() async {
+    s = await ClinicStack.create();
+    final r = WardRepositoryImpl(wardSource(s));
+    bloc = WardBloc(
+      getWardPlan: GetWardPlan(r, s.current),
+      selectBed: SelectWardBed(r, s.current),
+      markSeen: MarkBedSeen(r, s.current),
+      changeBed: ChangeBed(r, s.current),
+      setAvailable: SetBedAvailable(r, s.current),
+      addRoom: AddWardRoom(r, s.current),
+      watch: WatchClinicalChanges(s.clinical),
+    );
+  });
+  tearDown(() async {
+    await bloc.close();
+    await s.dispose();
   });
 
-  test('charge les données', () async {
-    final bloc = _bloc(Right(WardFixtures.data));
+  Future<WardState> next(bool Function(WardState) test) =>
+      bloc.stream.firstWhere(test);
+
+  test("une admission ailleurs met le plan à jour", () async {
     bloc.add(const WardRequested());
-    await expectLater(
-      bloc.stream,
-      emitsInOrder([
-        const WardState(status: LoadStatus.loading),
-        WardState(status: LoadStatus.success, data: WardFixtures.data),
-      ]),
+    await next((x) => x.status == LoadStatus.success);
+    await patientsSource(s).admit(fakeAdmission());
+    final updated = await next(
+      (x) => x.status == LoadStatus.success && x.data!.patientCount == 1,
     );
-    await bloc.close();
+    final a1 = updated.data!.rooms.first.beds.first;
+    expect(a1.state, BedState.occupied);
+    expect(a1.patient, 'Testeur Paul');
   });
 
-  test("signale l'échec", () async {
-    final failure = CasheFailure();
-    final bloc = _bloc(Left(failure));
+  test('un lit occupé ne peut pas être mis hors service', () async {
+    await patientsSource(s).admit(fakeAdmission());
     bloc.add(const WardRequested());
-    await expectLater(
-      bloc.stream,
-      emitsThrough(WardState(status: LoadStatus.failure, failure: failure)),
+    final loaded = await next(
+      (x) => x.status == LoadStatus.success && x.data!.patientCount == 1,
     );
-    await bloc.close();
+    bloc.add(WardBedAvailabilityToggled(loaded.data!.rooms.first.beds.first));
+    final failed = await next((x) => x.actionStatus == LoadStatus.failure);
+    expect(failed.actionFailure!.message, contains('occupé'));
   });
 }

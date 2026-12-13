@@ -4,6 +4,22 @@ import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
 
 /// Accès aux données de la feature « Plan des lits ».
 abstract class WardRepository {
-  /// Lit les données depuis la base locale (hors ligne d'abord).
+  /// Plan des lits du service affiché, lu dans la base locale.
   Future<Either<Failure, WardPlan>> getWardPlan();
+
+  /// Choisit un lit : ouvre le dossier de son patient, ou le propose pour
+  /// la prochaine admission s'il est libre.
+  Future<Either<Failure, Unit>> selectBed(WardBed bed);
+
+  /// « Marquer vu » le patient d'un lit.
+  Future<Either<Failure, Unit>> markSeen(String admissionId);
+
+  /// Déplace le patient du dossier ouvert vers le lit [bedId].
+  Future<Either<Failure, Unit>> changeBed(String bedId, String reason);
+
+  /// Met un lit hors service, ou le remet en service.
+  Future<Either<Failure, Unit>> setBedAvailable(String bedId, bool available);
+
+  /// Ajoute une salle et ses lits au service affiché.
+  Future<Either<Failure, Unit>> addRoom(String name, List<String> beds);
 }

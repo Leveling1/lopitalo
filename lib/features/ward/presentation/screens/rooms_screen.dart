@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/organization/bed_labels.dart';
+import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -67,12 +70,22 @@ class RoomsScreen extends StatelessWidget {
                 icon: AppIcons.add,
                 style: AppButtonStyle.secondary,
                 expand: true,
-                onPressed: () => AddRoomSheet.show(
-                  context,
-                  name: data.newRoom.name,
-                  prefix: data.newRoom.name.split(' ').last,
-                  beds: [for (final b in data.newRoom.beds) b.bed],
-                ),
+                onPressed: () async {
+                  final bloc = context.read<WardBloc>();
+                  final room = await AddRoomSheet.show(
+                    context,
+                    name: data.newRoom.name,
+                    prefix: data.newRoom.name.split(' ').last,
+                    beds: [for (final b in data.newRoom.beds) b.bed],
+                  );
+                  if (room == null) return;
+                  bloc.add(
+                    WardRoomAdded(
+                      room.name,
+                      BedLabels.series(room.prefix, room.bedCount),
+                    ),
+                  );
+                },
               ),
             ],
           ),
