@@ -76,6 +76,8 @@ void main() {
           await tester.enterText(find.byType(TextField), 'État conservé');
           await tester.tap(find.text('Compte'));
           await tester.pumpAndSettle();
+          expect(find.text('Service affiché'), findsNothing);
+          expect(find.text('Service fictif'), findsNothing);
           await tester.tap(find.text("Changer d'établissement"));
           await tester.pumpAndSettle();
 

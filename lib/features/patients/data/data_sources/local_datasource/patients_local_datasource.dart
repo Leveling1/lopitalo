@@ -62,8 +62,11 @@ class PatientsLocalDataSource {
   ]) async {
     final now = _now();
     final unit = await _reader.activeUnit();
-    final units = scope?.hospital == true
-        ? await _reader.careUnits()
+    final available = await _reader.careUnits();
+    final units = scope?.unitId != null
+        ? available.where((u) => u.id == scope!.unitId).toList()
+        : scope?.hospital == true
+        ? available
         : [if (unit != null) unit];
     final stays = <OpenStay>[];
     final filter = scope ?? PatientScope();
@@ -97,30 +100,33 @@ class PatientsLocalDataSource {
       }
     }
     final rows = [for (final s in stays) await _row(s, now)];
-    final selected = stays
-        .where((s) => s.admission.id == (admissionId ?? _context.admissionId))
-        .firstOrNull;
-    final file = (selected ?? stays.firstOrNull) == null
+    final archives = [for (final u in units) ...await _archives(u.id, filter)];
+    final selectedId = admissionId ?? _context.admissionId;
+    var selected = stays.where((s) => s.admission.id == selectedId).firstOrNull;
+    if (selected == null && archives.any((s) => s.admissionId == selectedId)) {
+      selected = await _reader.stay(selectedId!);
+    }
+    selected ??= stays.firstOrNull;
+    final file = selected == null
         ? null
         : await _file(
-            selected ?? stays.first,
-            units.firstWhere(
-              (u) => u.id == (selected ?? stays.first).admission.unitId,
-            ),
+            selected,
+            units.firstWhere((u) => u.id == selected!.admission.unitId),
             now,
           );
-    final leavingToday = stays.where((s) {
-      final planned = s.admission.plannedDischargeAt;
-      return planned != null && ClinicalFormat.calendarDays(now, planned) <= 0;
-    }).length;
-    final archives = [for (final u in units) ...await _archives(u.id, filter)];
     return PatientsData(
       listTitle: filter.period.isEmpty ? 'Patients' : filter.label,
-      service: scope?.hospital == true ? 'Tout l’hôpital' : unit?.name ?? '',
+      showArchives: filter.archived,
+      services: [for (final u in available) (u.id, u.name)],
+      selectedService: scope?.unitId ?? '',
+      service: scope?.unitId != null
+          ? units.firstOrNull?.name ?? ''
+          : scope?.hospital == true
+          ? 'Tout l’hôpital'
+          : unit?.name ?? '',
       filters: [
         (scope?.label ?? 'Hospitalisés', stays.length),
-        ("Sortie prévue aujourd'hui", leavingToday),
-        ('Archives', null),
+        ('Sortis', archives.length),
       ],
       patients: rows,
       selected: file,
@@ -173,6 +179,7 @@ class PatientsLocalDataSource {
               ..orderBy([(x) => OrderingTerm.asc(x.sortOrder)]))
             .get();
     return PatientFile(
+      archived: a.dischargedAt != null,
       patientId: p.id,
       admissionId: a.id,
       unseen: delay != null && seenFor.inMinutes >= delay,
@@ -213,8 +220,9 @@ class PatientsLocalDataSource {
   }
 
   Stay _stay(AdmissionRow a, DateTime now) {
-    final elapsed = ClinicalFormat.calendarDays(a.admittedAt, now);
-    final planned = a.plannedDischargeAt;
+    final end = a.dischargedAt ?? now;
+    final elapsed = ClinicalFormat.calendarDays(a.admittedAt, end);
+    final planned = a.dischargedAt ?? a.plannedDischargeAt;
     final total = planned == null
         ? elapsed + 1
         : ClinicalFormat.calendarDays(a.admittedAt, planned) + 1;
@@ -224,7 +232,9 @@ class PatientsLocalDataSource {
       end: planned == null ? '—' : ClinicalFormat.dayMonth(planned),
       days: days,
       today: elapsed + 0.5,
-      todayLabel: "Aujourd'hui · ${ClinicalFormat.stayDay(a.admittedAt, now)}",
+      todayLabel: a.dischargedAt == null
+          ? "Aujourd'hui · ${ClinicalFormat.stayDay(a.admittedAt, now)}"
+          : 'Sorti le ${ClinicalFormat.dayMonth(end)}',
       events: const [],
     );
   }
@@ -320,6 +330,7 @@ class PatientsLocalDataSource {
                 '${ClinicalFormat.dayMonth(a.dischargedAt!)}',
             '${ClinicalFormat.calendarDays(a.admittedAt, a.dischargedAt!) + 1} j',
             statuses[a.statusId] ?? a.dischargeSummary ?? '',
+            admissionId: a.id,
           ),
     ];
   }

@@ -31,6 +31,50 @@ class VitalEntryField extends StatelessWidget {
   );
 }
 
+/// Deux champs numériques pour les deux composantes de la tension.
+class VitalPressureFields extends StatelessWidget {
+  const VitalPressureFields({
+    super.key,
+    required this.field,
+    required this.onSystolicChanged,
+    required this.onDiastolicChanged,
+  });
+
+  final VitalInputField field;
+  final ValueChanged<String> onSystolicChanged;
+  final ValueChanged<String> onDiastolicChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      TwoColumns(
+        left: VitalEntryField(
+          field: VitalInputField(
+            'TA systolique',
+            field.systolic,
+            field.unit,
+            alert: field.alert,
+          ),
+          onChanged: onSystolicChanged,
+        ),
+        right: VitalEntryField(
+          field: VitalInputField('TA diastolique', field.diastolic, field.unit),
+          onChanged: onDiastolicChanged,
+        ),
+      ),
+      if (field.hint != null) ...[
+        const SizedBox(height: AppDimens.space6),
+        Text(
+          field.hint!,
+          style: field.alert ? context.text.hintError : context.text.hint,
+        ),
+      ],
+    ],
+  );
+}
+
 /// Échelle de douleur de 0 à 10.
 class PainScale extends StatelessWidget {
   const PainScale({super.key, required this.selected, required this.onChanged});

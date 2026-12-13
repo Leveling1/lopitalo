@@ -130,9 +130,10 @@ class NewResultCard extends StatelessWidget {
 
 /// Demande en cours : nom, « Urgent », trajet demandé → reçu → résultat.
 class ExamTrackRow extends StatelessWidget {
-  const ExamTrackRow({super.key, required this.track});
+  const ExamTrackRow({super.key, required this.track, this.onTap});
 
   final ExamTrack track;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +141,7 @@ class ExamTrackRow extends StatelessWidget {
     final p = context.palette;
     return ListRow(
       crossAxisAlignment: CrossAxisAlignment.start,
-      onTap: () {},
+      onTap: onTap,
       titleWidget: Wrap(
         spacing: AppDimens.space8,
         crossAxisAlignment: WrapCrossAlignment.center,

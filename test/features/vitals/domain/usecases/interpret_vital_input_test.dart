@@ -39,7 +39,25 @@ void main() {
   test('tension : lue sur la systolique', () {
     expect(interpret(_bp, '135 / 85').alert, isFalse);
     expect(interpret(_bp, '160/95').hint, startsWith('Élevée'));
-    expect(interpret(_bp, '135').hint, 'Écrire par ex. 120 / 80');
+    expect(interpret(_bp, '135').hint, contains('Saisissez les deux valeurs'));
+  });
+
+  test('deux champs : saisie, correction et effacement indépendants', () {
+    var field = interpret.pressure(_bp, '120', systolic: true);
+    expect(field.systolic, '120');
+    expect(field.diastolic, isEmpty);
+    expect(field.alert, isTrue);
+    field = interpret.pressure(field, '80', systolic: false);
+    expect(parseVital(field.value, pair: true), (120.0, 80.0));
+    expect(field.alert, isFalse);
+    field = interpret.pressure(field, '130', systolic: true);
+    expect(field.diastolic, '80');
+    field = interpret.pressure(field, '', systolic: true);
+    expect(field.diastolic, '80');
+    expect(field.alert, isTrue);
+    field = interpret.pressure(field, '', systolic: false);
+    expect(field.value, isEmpty);
+    expect(field.alert, isFalse);
   });
 
   test('lecture des nombres', () {

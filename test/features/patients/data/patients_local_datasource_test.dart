@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/features/patients/data/data_sources/local_datasource/patients_local_datasource.dart';
 
@@ -54,6 +55,20 @@ void main() {
     expect(data.admission.fileNumber, endsWith('-0002 · provisoire'));
   });
 
+  test(
+    'un identifiant de service hors du périmètre ne retourne aucun séjour',
+    () async {
+      await source.admit(fakeAdmission());
+      final data = await source.readData(
+        null,
+        PatientScope(unitId: 'inaccessible'),
+      );
+      expect(data.patients, isEmpty);
+      expect(data.archives, isEmpty);
+      expect(data.selected, isNull);
+    },
+  );
+
   test('plus de lit libre : admission refusée', () async {
     final data = await source.readData(null);
     final beds = data.admission.bed;
@@ -100,6 +115,32 @@ void main() {
     );
     expect(s.clinical.patientId, file.patientId);
   });
+
+  test(
+    'la fiche archivée conserve la date de sortie et son identifiant',
+    () async {
+      final id = await source.admit(fakeAdmission());
+      await source.discharge(id, 'Sorti');
+      final archived = (await source.readData()).archives.single;
+      expect(archived.admissionId, id);
+      await source.openFile(archived.admissionId);
+      final later = patientsSource(
+        s,
+        now: DateTime.now().add(const Duration(days: 8)),
+      );
+      final data = await later.readData();
+      expect(data.patients, isEmpty);
+      expect(data.selected!.admissionId, id);
+      expect(data.selected!.archived, isTrue);
+      expect(data.selected!.stay.todayLabel, startsWith('Sorti le '));
+      expect(data.selected!.stay.days, 1);
+      final outside = await later.readData(
+        id,
+        PatientScope(unitId: 'inaccessible'),
+      );
+      expect(outside.selected, isNull);
+    },
+  );
 
   test('sortie : le lit se libère, le séjour passe aux archives', () async {
     final id = await source.admit(fakeAdmission());

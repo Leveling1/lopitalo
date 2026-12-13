@@ -72,6 +72,105 @@ void main() {
     },
   );
 
+  test(
+    'croise statut et service et conserve le filtre après relecture',
+    () async {
+      final source = patientsSource(s);
+      final active = await source.admit(fakeAdmission());
+      final ended = await source.admit(fakeAdmission());
+      await source.discharge(ended, 'Sorti');
+      final units = await s.reader.careUnits();
+      final first = units.first;
+      final other = units.last;
+      await s.t.writer.update('admissions', ended, {'unit_id': other.id});
+
+      bloc.add(PatientsRequested(scope: PatientScope(hospital: true)));
+      final all = await next((x) => x.status == LoadStatus.success);
+      expect(all.data!.patients.single.admissionId, active);
+      expect(all.data!.archiveCount, 1);
+      expect(all.data!.services.length, units.length);
+
+      bloc.add(PatientsFilterChanged(serviceId: first.id));
+      final filtered = await next(
+        (x) =>
+            x.status == LoadStatus.success &&
+            x.data!.selectedService == first.id,
+      );
+      expect(filtered.data!.patients.single.admissionId, active);
+      expect(filtered.data!.archives, isEmpty);
+      expect(s.clinical.unitId, isNull);
+
+      bloc.add(const PatientsFilterChanged(archived: true));
+      final empty = await next(
+        (x) => x.status == LoadStatus.success && x.data!.showArchives,
+      );
+      expect(empty.data!.showArchives, isTrue);
+      expect(empty.data!.selectedService, first.id);
+
+      bloc.add(PatientsFilterChanged(serviceId: other.id));
+      final archived = await next(
+        (x) =>
+            x.status == LoadStatus.success &&
+            x.data!.selectedService == other.id,
+      );
+      expect(archived.data!.showArchives, isTrue);
+      expect(archived.data!.patients, isEmpty);
+      expect(archived.data!.archives.single.outcome, 'Sorti');
+      bloc.add(const PatientsRequested());
+      final refreshed = await next((x) => x.status == LoadStatus.success);
+      expect(refreshed.data!.selectedService, other.id);
+      expect(refreshed.data!.showArchives, isTrue);
+      expect(refreshed.data!.archives, hasLength(1));
+
+      bloc.add(const PatientsFilterChanged(serviceId: '', archived: false));
+      final reset = await next(
+        (x) =>
+            x.status == LoadStatus.success &&
+            x.data!.selectedService.isEmpty &&
+            !x.data!.showArchives,
+      );
+      expect(reset.data!.selectedService, isEmpty);
+      expect(reset.data!.patients.single.admissionId, active);
+    },
+  );
+
+  for (final period in ['', 'discharges']) {
+    test('ouvre le séjour archivé choisi ($period)', () async {
+      final source = patientsSource(s);
+      final first = await source.admit(fakeAdmission(lastName: 'Fictif Alpha'));
+      await source.discharge(first, 'Sorti');
+      final second = await source.admit(fakeAdmission(lastName: 'Fictif Beta'));
+      await source.discharge(second, 'Sorti');
+      bloc.add(
+        PatientsRequested(
+          scope: PatientScope(hospital: true, period: period, archived: true),
+        ),
+      );
+      await next((x) => x.status == LoadStatus.success);
+      bloc.add(PatientSelected(first));
+      await next(
+        (x) => x.status == LoadStatus.success && x.selectedId == first,
+      );
+      // L'écran détail trace son ouverture pendant le changement de fiche.
+      bloc.add(PatientSelected(second));
+      bloc.add(const PatientFileOpened());
+      final selected = await next(
+        (x) => x.status == LoadStatus.success && x.selectedId == second,
+      );
+      expect(selected.data!.selected!.name, 'Fictif Beta Paul');
+      expect(selected.data!.selected!.archived, isTrue);
+      expect(s.clinical.admissionId, second);
+      expect(
+        selected.data!.archives.map((s) => s.admissionId),
+        contains(first),
+      );
+      expect(
+        selected.data!.listTitle,
+        period.isEmpty ? 'Patients' : 'Sorties d’aujourd’hui',
+      );
+    });
+  }
+
   test('admet un patient puis le fait sortir', () async {
     bloc.add(const PatientsRequested());
     await next((x) => x.status == LoadStatus.success);

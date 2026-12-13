@@ -45,6 +45,20 @@ class GetVitalsData extends UseCase<VitalsData, NoParams> {
 class InterpretVitalInput {
   const InterpretVitalInput();
 
+  /// Réunit les deux champs sans perdre la pression déjà saisie.
+  VitalInputField pressure(
+    VitalInputField field,
+    String text, {
+    required bool systolic,
+  }) {
+    final first = systolic ? text : field.systolic;
+    final second = systolic ? field.diastolic : text;
+    return call(
+      field,
+      first.trim().isEmpty && second.trim().isEmpty ? '' : '$first / $second',
+    );
+  }
+
   VitalInputField call(VitalInputField field, String text) {
     final parsed = parseVital(text, pair: field.pair);
     if (parsed == null) {
@@ -52,7 +66,9 @@ class InterpretVitalInput {
       return field.withValue(
         text,
         hint: unreadable
-            ? (field.pair ? 'Écrire par ex. 120 / 80' : 'Nombre attendu')
+            ? (field.pair
+                  ? 'Saisissez les deux valeurs : systolique et diastolique.'
+                  : 'Nombre attendu')
             : null,
         alert: unreadable,
       );

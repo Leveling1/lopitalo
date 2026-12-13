@@ -15,14 +15,20 @@ class CatalogExam extends Equatable {
 
 /// Demande en cours d'un patient : demandé → reçu → résultat.
 class ExamTrack extends Equatable {
-  const ExamTrack(this.name, this.steps, {this.urgent = false});
+  const ExamTrack(
+    this.name,
+    this.steps, {
+    this.urgent = false,
+    this.requestId = '',
+  });
 
   final String name;
   final List<(String, bool)> steps;
+  final String requestId;
   final bool urgent;
 
   @override
-  List<Object?> get props => [name, steps, urgent];
+  List<Object?> get props => [name, steps, urgent, requestId];
 }
 
 /// Filtres de la file du laboratoire.
@@ -166,6 +172,7 @@ class LabResult extends Equatable {
     required this.exam,
     required this.date,
     required this.alarm,
+    this.text = '',
     required this.validatedBy,
     required this.note,
     required this.flags,
@@ -179,6 +186,7 @@ class LabResult extends Equatable {
   /// « 2 valeurs hors norme ».
   final String alarm;
   final String validatedBy;
+  final String text;
   final String note;
 
   /// Valeurs hors norme (« Hémoglobine 11,2 », « bas »).
@@ -186,7 +194,7 @@ class LabResult extends Equatable {
   final List<ResultParam> params;
 
   @override
-  List<Object?> get props => [id, params];
+  List<Object?> get props => [id, params, text];
 }
 
 /// Tout ce qu'affichent les écrans du laboratoire.
@@ -204,12 +212,14 @@ class LabData extends Equatable {
     required this.reminder,
     required this.reminderShort,
     required this.reminderDetail,
+    this.canRespond = false,
     this.result,
     this.entry,
   });
 
   /// « Mbala Kevin · A3 » ; vide si aucun dossier n'est ouvert.
   final String patient;
+  final bool canRespond;
   final List<CatalogExam> catalog;
   final String urgentHint;
 
@@ -244,6 +254,7 @@ class LabData extends Equatable {
 
   LabData withEntry(LabEntry? entry) => LabData(
     patient: patient,
+    canRespond: canRespond,
     catalog: catalog,
     urgentHint: urgentHint,
     tracks: tracks,
@@ -263,6 +274,7 @@ class LabData extends Equatable {
   List<Object?> get props => [
     patient,
     catalog,
+    canRespond,
     tracks,
     result,
     queueSubtitle,

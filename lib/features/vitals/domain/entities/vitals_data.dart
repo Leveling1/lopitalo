@@ -86,6 +86,14 @@ class VitalInputField extends Equatable {
 
   /// Deux valeurs (tension : systolique / diastolique).
   final bool pair;
+
+  /// Textes des deux pressions, y compris pendant une saisie incomplète.
+  String get systolic => value.split('/').first.trim();
+  String get diastolic {
+    final parts = value.split('/');
+    return parts.length > 1 ? parts[1].trim() : '';
+  }
+
   final int decimals;
 
   /// Normes du patient pour ce paramètre.

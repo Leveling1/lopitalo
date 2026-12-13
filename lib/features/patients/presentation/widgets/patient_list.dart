@@ -9,33 +9,9 @@ import 'package:lopitalo/core/widgets/data/app_table.dart';
 import 'package:lopitalo/core/widgets/data/bed_number.dart';
 import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/data/priority_tag.dart';
-import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/file_parts.dart';
-
-/// Filtres de la liste ; « Archives » ouvre les séjours terminés.
-class PatientFilters extends StatelessWidget {
-  const PatientFilters({super.key, required this.filters});
-
-  final List<(String, int?)> filters;
-
-  @override
-  Widget build(BuildContext context) => ChipWrap(
-    children: [
-      for (var i = 0; i < filters.length; i++)
-        AppChip(
-          label: filters[i].$2 == null
-              ? filters[i].$1
-              : '${filters[i].$1} · ${filters[i].$2}',
-          selected: i == 0,
-          onTap: filters[i].$2 == null
-              ? () => context.push(AppRoutes.archives)
-              : () {},
-        ),
-    ],
-  );
-}
 
 /// Patients en liste (téléphone, tablette).
 class PatientList extends StatelessWidget {

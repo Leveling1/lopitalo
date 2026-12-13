@@ -1,3 +1,9 @@
+import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/lab_result_notification_gateway.dart';
+import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/lab_result_notifications_local_datasource.dart';
+import 'package:lopitalo/features/alerts/data/repositories/lab_result_notifications_repository_impl.dart';
+import 'package:lopitalo/features/alerts/domain/repositories/lab_result_notifications_repository.dart';
+import 'package:lopitalo/features/alerts/domain/usecases/reconcile_lab_result_notifications.dart';
+import 'package:lopitalo/features/alerts/presentation/bloc/lab_result_notifications_cubit.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/discharge_notification_gateway.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/discharge_notifications_local_datasource.dart';
 import 'package:lopitalo/features/alerts/data/repositories/discharge_notifications_repository_impl.dart';
@@ -407,6 +413,21 @@ Future<void> initDi() async {
       watch: sl(),
     ),
   );
+  sl.registerLazySingleton<LabResultNotificationGateway>(
+    SystemLabResultNotificationGateway.new,
+  );
+  sl.registerLazySingleton(
+    () => LabResultNotificationsLocalDataSource(
+      manager: sl(),
+      current: sl(),
+      gateway: sl(),
+    ),
+  );
+  sl.registerLazySingleton<LabResultNotificationsRepository>(
+    () => LabResultNotificationsRepositoryImpl(sl()),
+  );
+  sl.registerLazySingleton(() => ReconcileLabResultNotifications(sl()));
+  sl.registerFactory(() => LabResultNotificationsCubit(sl(), sl()));
   sl.registerLazySingleton<DischargeNotificationGateway>(
     SystemDischargeNotificationGateway.new,
   );

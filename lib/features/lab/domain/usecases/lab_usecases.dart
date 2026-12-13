@@ -21,6 +21,7 @@ class GetLabData extends UseCase<LabData, String?> {
   Future<Either<Failure, LabData>> call(String? requestId) async {
     final denied = _current.deniedUnless({
       Permissions.labRead,
+      Permissions.labResultWrite,
       Permissions.labRequest,
     });
     if (denied != null) return Left(denied);
@@ -29,13 +30,19 @@ class GetLabData extends UseCase<LabData, String?> {
 }
 
 class ExamOrder extends Equatable {
-  const ExamOrder(this.examTypeIds, {required this.urgent});
+  const ExamOrder(
+    this.examTypeIds, {
+    required this.urgent,
+    this.examNames = const [],
+  });
+
+  final List<String> examNames;
 
   final List<String> examTypeIds;
   final bool urgent;
 
   @override
-  List<Object?> get props => [examTypeIds, urgent];
+  List<Object?> get props => [examTypeIds, examNames, urgent];
 }
 
 /// Demande des examens pour le patient ouvert.
@@ -49,10 +56,18 @@ class RequestExams extends UseCase<Unit, ExamOrder> {
   Future<Either<Failure, Unit>> call(ExamOrder order) async {
     final denied = _current.deniedUnless({Permissions.labRequest});
     if (denied != null) return Left(denied);
-    if (order.examTypeIds.isEmpty) {
-      return const Left(ValidationFailure('Choisissez au moins un examen.'));
+    final names = order.examNames
+        .map((name) => name.trim())
+        .where((name) => name.isNotEmpty)
+        .toList();
+    if (order.examTypeIds.isEmpty && names.isEmpty) {
+      return const Left(ValidationFailure('Saisissez au moins un examen.'));
     }
-    return _repository.requestExams(order.examTypeIds, urgent: order.urgent);
+    return _repository.requestExams(
+      order.examTypeIds,
+      urgent: order.urgent,
+      examNames: names,
+    );
   }
 }
 
@@ -115,8 +130,7 @@ class LabResultInput extends Equatable {
   List<Object?> get props => [entry, comment];
 }
 
-/// Valide le résultat : chaque nombre doit être lisible, et il faut au
-/// moins une valeur.
+/// Valide une réponse libre ou les valeurs structurées des anciennes demandes.
 class RecordLabResult extends UseCase<Unit, LabResultInput> {
   RecordLabResult(this._repository, this._current);
 
@@ -145,8 +159,14 @@ class RecordLabResult extends UseCase<Unit, LabResultInput> {
         flag: p.range.evaluate(number),
       );
     }
-    if (values.isEmpty) {
-      return const Left(ValidationFailure('Saisissez au moins une valeur.'));
+    if (values.isEmpty && input.comment.trim().isEmpty) {
+      return Left(
+        ValidationFailure(
+          input.entry.params.isEmpty
+              ? 'Saisissez le résultat de l’examen.'
+              : 'Saisissez au moins une valeur.',
+        ),
+      );
     }
     return _repository.recordResult(
       input.entry.requestId,

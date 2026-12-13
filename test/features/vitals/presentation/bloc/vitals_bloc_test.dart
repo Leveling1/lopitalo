@@ -63,4 +63,26 @@ void main() {
     final failed = await next((x) => x.submitStatus == LoadStatus.failure);
     expect(failed.submitFailure!.message, contains('au moins une'));
   });
+
+  test('tension : deux saisies distinctes, enregistrées ensemble', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    await next((x) => x.status == LoadStatus.success && x.data != null);
+    bloc.add(const VitalPressureChanged('bp', '80', systolic: false));
+    await next((x) => x.entries['bp'] == ' / 80');
+    bloc.add(const VitalsSubmitted());
+    final failed = await next((x) => x.submitStatus == LoadStatus.failure);
+    expect(failed.submitFailure!.message, contains('illisible'));
+    expect(failed.data!.readingCount, 0);
+
+    bloc.add(const VitalPressureChanged('bp', '120', systolic: true));
+    final typed = await next((x) => x.entries['bp'] == '120 / 80');
+    final field = typed.data!.inputs.firstWhere((f) => f.code == 'bp');
+    expect(field.systolic, '120');
+    expect(field.diastolic, '80');
+    expect(field.alert, isFalse);
+    bloc.add(const VitalsSubmitted());
+    final saved = await next((x) => x.submitStatus == LoadStatus.success);
+    expect(saved.data!.lastPressure, '120/80 mmHg');
+    expect(saved.data!.readingCount, 1);
+  });
 }

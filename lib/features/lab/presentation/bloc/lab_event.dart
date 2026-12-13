@@ -110,3 +110,11 @@ final class LabOrderSubmitted extends LabEvent {
 final class LabCatalogOpened extends LabEvent {
   const LabCatalogOpened();
 }
+
+final class LabExamNameChanged extends LabEvent {
+  const LabExamNameChanged(this.index, this.text);
+  final int index;
+  final String text;
+  @override
+  List<Object?> get props => [index, text];
+}

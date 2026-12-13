@@ -16,6 +16,7 @@ abstract class LabRepository {
   Future<Either<Failure, Unit>> requestExams(
     List<String> examTypeIds, {
     required bool urgent,
+    List<String> examNames = const [],
   });
 
   /// L'échantillon est arrivé au laboratoire.

@@ -46,7 +46,6 @@ class LabEntryPane extends StatelessWidget {
               ),
               ResultFields(
                 entry: e,
-                withComment: false,
                 gap: desktop ? AppDimens.space12 : AppDimens.space14,
                 padding: const EdgeInsets.fromLTRB(
                   AppDimens.space16,
