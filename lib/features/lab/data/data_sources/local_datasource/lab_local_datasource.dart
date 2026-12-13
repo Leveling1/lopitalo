@@ -84,8 +84,10 @@ class LabLocalDataSource {
     final stay = _context.admissionId == null
         ? null
         : await _reader.stay(_context.admissionId!);
-    final chosen =
-        open.where((r) => r.id == requestId).firstOrNull ?? open.firstOrNull;
+    final selected = requestId ?? _context.examRequestId;
+    final chosen = selected == null
+        ? open.firstOrNull
+        : open.where((r) => r.id == selected).firstOrNull;
     final minRem = types
         .map((t) => t.urgentReminderMin)
         .whereType<int>()

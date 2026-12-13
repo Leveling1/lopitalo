@@ -19,11 +19,13 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required GetHomeOverview getHomeOverview,
     required OpenHomePatient openPatient,
     required CompleteHomeTask completeTask,
+    required OpenHomeExam openExam,
     WatchClinicalChanges? watch,
     Duration refreshEvery = const Duration(minutes: 1),
   }) : _getHomeOverview = getHomeOverview,
        _openPatient = openPatient,
        _completeTask = completeTask,
+       _openExam = openExam,
        super(const HomeState()) {
     on<HomeRequested>((e, emit) {
       if (e.reset) emit(const HomeState());
@@ -32,6 +34,16 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<HomePatientOpened>(
       (e, emit) => _openPatient((e.patientId, e.admissionId)),
     );
+    on<HomeExamOpened>((e, emit) async {
+      emit(state.copyWith(examStatus: LoadStatus.loading));
+      final result = await _openExam(e.requestId);
+      result.fold(
+        (failure) => emit(
+          state.copyWith(examStatus: LoadStatus.failure, failure: failure),
+        ),
+        (_) => emit(state.copyWith(examStatus: LoadStatus.success)),
+      );
+    });
     on<HomeTaskCompleted>((e, emit) => _completeTask(e.taskId));
     _changes = watch
         ?.call({
@@ -49,6 +61,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final GetHomeOverview _getHomeOverview;
   final OpenHomePatient _openPatient;
   final CompleteHomeTask _completeTask;
+  final OpenHomeExam _openExam;
   StreamSubscription<ClinicalChange>? _changes;
   Timer? _timer;
 

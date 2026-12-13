@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/features/lab/domain/entities/lab_data.dart';
 import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:lopitalo/features/lab/data/repositories/lab_repository_impl.dart';
 import 'package:lopitalo/features/lab/domain/usecases/lab_usecases.dart';
@@ -91,6 +92,31 @@ void main() {
     await bloc.close();
     await Future<void>.delayed(const Duration(milliseconds: 350));
     expect(bloc.isClosed, isTrue);
+  });
+
+  test('demande de l’accueil : remplace la saisie précédente', () async {
+    final source = labSource(s);
+    final catalog = (await source.readData()).catalog;
+    await source.requestExams([catalog[0].id, catalog[1].id], true);
+    final loaded = await next(
+      (s) =>
+          s.status == LoadStatus.success &&
+          s.data!.queue(LabQueueFilter.all).length == 2,
+    );
+    final previous = loaded.selectedId!;
+    final target = loaded.data!
+        .queue(LabQueueFilter.all)
+        .firstWhere((r) => r.id != previous)
+        .id;
+    bloc.add(const LabCommentChanged('Commentaire précédent'));
+    await next((s) => s.comment.isNotEmpty);
+    s.clinical.openExamRequest(target);
+    final selected = await next(
+      (s) => s.status == LoadStatus.success && s.selectedId == target,
+    );
+    expect(selected.data!.entry!.requestId, target);
+    expect(selected.values, isEmpty);
+    expect(selected.comment, isEmpty);
   });
 
   test('aucune valeur : le résultat est refusé', () async {

@@ -1,0 +1,17 @@
+# Contexte clinique partagé
+
+`ClinicalContext` partage le service, le dossier et le lit sélectionnés, sans
+importer la présentation d'une feature dans une autre.
+
+Depuis l'accueil du laboratoire, `HomeExamOpened` appelle `OpenHomeExam`, vérifie
+la permission `lab.result.write` et l'existence d'une demande encore ouverte,
+puis conserve son identifiant dans `ClinicalContext.examRequestId`.
+L'événement `ClinicalChange.examRequest` réinitialise la saisie précédente dans
+`LabBloc`. Le datasource du laboratoire lit cette sélection quand aucune demande
+explicite n'est fournie. Une demande explicitement désignée mais terminée ne
+fait jamais ouvrir automatiquement un autre examen.
+
+La navigation vers la saisie se fait après le succès du use case. Un échec reste
+sur l'accueil et affiche un message. La sélection est effacée à la fermeture de
+session avec les autres éléments du contexte. Elle reste en mémoire et n'est
+pas synchronisée.

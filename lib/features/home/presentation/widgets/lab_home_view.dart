@@ -1,4 +1,7 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/features/home/presentation/bloc/home_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -14,19 +17,35 @@ class LabHomeView extends StatelessWidget {
   final HomeOverview data;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.only(bottom: AppDimens.space16),
-    children: [
-      SectionHeader(
-        title: 'Urgent',
-        meta: data.labReminder,
-        titleColor: context.palette.urgent,
-      ),
-      _Queue(entries: data.urgentQueue),
-      SectionHeader(title: 'À recevoir', meta: '5'),
-      _Queue(entries: data.pendingQueue),
-      SectionHeader(title: 'En cours', meta: '${data.inProgressCount}'),
-    ],
+  Widget build(BuildContext context) => BlocListener<HomeBloc, HomeState>(
+    listenWhen: (a, b) => a.examStatus != b.examStatus,
+    listener: (context, state) {
+      if (state.examStatus == LoadStatus.success) {
+        context.push(AppRoutes.labEntry);
+      } else if (state.examStatus == LoadStatus.failure) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              state.failure?.message ?? 'Impossible d’ouvrir cet examen.',
+            ),
+          ),
+        );
+      }
+    },
+    child: ListView(
+      padding: const EdgeInsets.only(bottom: AppDimens.space16),
+      children: [
+        SectionHeader(
+          title: 'Urgent',
+          meta: data.labReminder,
+          titleColor: context.palette.urgent,
+        ),
+        _Queue(entries: data.urgentQueue),
+        SectionHeader(title: 'À recevoir', meta: '${data.pendingQueue.length}'),
+        _Queue(entries: data.pendingQueue),
+        SectionHeader(title: 'En cours', meta: '${data.inProgressCount}'),
+      ],
+    ),
   );
 }
 
@@ -48,7 +67,9 @@ class _Queue extends StatelessWidget {
             wait: entries[i].wait,
             step: entries[i].step,
             urgent: entries[i].urgent,
-            onTap: () => context.push(AppRoutes.lab),
+            onTap: () => context.read<HomeBloc>().add(
+              HomeExamOpened(entries[i].requestId),
+            ),
           ),
         ],
       ],

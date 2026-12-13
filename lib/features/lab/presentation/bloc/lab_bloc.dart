@@ -110,9 +110,18 @@ class LabBloc extends Bloc<LabEvent, LabState> {
         ?.call({
           ClinicalChange.session,
           ClinicalChange.patient,
+          ClinicalChange.examRequest,
           ClinicalChange.data,
         })
-        .listen((c) => add(LabRequested(reset: c == ClinicalChange.session)));
+        .listen(
+          (c) => add(
+            LabRequested(
+              reset:
+                  c == ClinicalChange.session ||
+                  c == ClinicalChange.examRequest,
+            ),
+          ),
+        );
   }
 
   final _search = SearchExamCatalog();

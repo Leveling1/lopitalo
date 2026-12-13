@@ -54,3 +54,16 @@ class CompleteHomeTask extends UseCase<Unit, String> {
     return _repository.completeTask(taskId);
   }
 }
+
+/// Prépare la saisie directe d'un examen depuis l'accueil du laboratoire.
+class OpenHomeExam extends UseCase<Unit, String> {
+  OpenHomeExam(this._repository, this._current);
+  final HomeRepository _repository;
+  final CurrentAccountHolder _current;
+  @override
+  Future<Either<Failure, Unit>> call(String requestId) async {
+    final denied = _current.deniedUnless({Permissions.labResultWrite});
+    if (denied != null) return Left(denied);
+    return _repository.openExamRequest(requestId);
+  }
+}

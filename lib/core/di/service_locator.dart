@@ -202,6 +202,7 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => RegisterEstablishment(sl()));
   sl.registerLazySingleton(() => GetHomeOverview(sl(), sl()));
   sl.registerLazySingleton(() => OpenHomePatient(sl(), sl()));
+  sl.registerLazySingleton(() => OpenHomeExam(sl(), sl()));
   sl.registerLazySingleton(() => CompleteHomeTask(sl(), sl()));
   sl.registerLazySingleton(() => GetWardPlan(sl(), sl()));
   sl.registerLazySingleton(() => SelectWardBed(sl(), sl()));
@@ -277,6 +278,7 @@ Future<void> initDi() async {
   sl.registerFactory<HomeBloc>(
     () => HomeBloc(
       getHomeOverview: sl(),
+      openExam: sl(),
       openPatient: sl(),
       completeTask: sl(),
       watch: sl(),

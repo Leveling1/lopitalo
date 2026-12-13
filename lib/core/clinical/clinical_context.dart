@@ -11,6 +11,9 @@ enum ClinicalChange {
   /// Autre dossier ouvert.
   patient,
 
+  /// Demande choisie pour une saisie directe au laboratoire.
+  examRequest,
+
   /// Nouvelle saisie (relevé, admission, examen, transmission…).
   data,
 }
@@ -44,6 +47,14 @@ class ClinicalContext {
   /// Lit choisi sur le plan pour une admission.
   String? bedId;
 
+  /// Demande choisie depuis une autre feature, sans importer le bloc du labo.
+  String? examRequestId;
+
+  void openExamRequest(String requestId) {
+    examRequestId = requestId;
+    notify(ClinicalChange.examRequest);
+  }
+
   void openPatient(String patientId, {String? admissionId}) {
     final changed =
         patientId != this.patientId || admissionId != this.admissionId;
@@ -59,6 +70,7 @@ class ClinicalContext {
     patientId = null;
     admissionId = null;
     bedId = null;
+    examRequestId = null;
     notify(ClinicalChange.session);
   }
 }

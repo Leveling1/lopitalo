@@ -13,6 +13,9 @@ abstract class HomeRepository {
     String? admissionId,
   );
 
+  /// Prépare la saisie de la demande touchée au laboratoire.
+  Future<Either<Failure, Unit>> openExamRequest(String requestId);
+
   /// Coche une tâche faite.
   Future<Either<Failure, Unit>> completeTask(String taskId);
 }

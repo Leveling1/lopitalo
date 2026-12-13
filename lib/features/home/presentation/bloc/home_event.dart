@@ -38,3 +38,11 @@ final class HomeTaskCompleted extends HomeEvent {
   @override
   List<Object?> get props => [taskId];
 }
+
+/// Demande touchée : le labo doit ouvrir sa saisie directement.
+final class HomeExamOpened extends HomeEvent {
+  const HomeExamOpened(this.requestId);
+  final String requestId;
+  @override
+  List<Object?> get props => [requestId];
+}

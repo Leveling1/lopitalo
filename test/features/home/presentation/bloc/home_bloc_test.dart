@@ -8,6 +8,7 @@ import 'package:lopitalo/features/home/presentation/bloc/home_bloc.dart';
 import '../../../../support/clinic_stack.dart';
 import '../../../patients/patients_test_stack.dart';
 import '../../home_test_stack.dart';
+import '../../../lab/lab_test_stack.dart';
 
 void main() {
   late ClinicStack s;
@@ -18,6 +19,7 @@ void main() {
     final r = HomeRepositoryImpl(homeSource(s));
     bloc = HomeBloc(
       getHomeOverview: GetHomeOverview(r, s.current),
+      openExam: OpenHomeExam(r, s.current),
       openPatient: OpenHomePatient(r, s.current),
       completeTask: CompleteHomeTask(r, s.current),
       watch: WatchClinicalChanges(s.clinical),
@@ -38,6 +40,30 @@ void main() {
           x.data!.serviceFigures.first.value == '1',
     );
     expect(updated.data!.flow.admissions.last, 1);
+  });
+
+  test(
+    'examen touché : la demande précise passe par le contexte clinique',
+    () async {
+      await patientsSource(s).admit(fakeAdmission());
+      final lab = labSource(s);
+      final catalog = (await lab.readData()).catalog;
+      await lab.requestExams([catalog[0].id, catalog[1].id], true);
+      final overview = await homeSource(s).readOverview();
+      final request = overview.urgentQueue.last;
+      bloc.add(HomeExamOpened(request.requestId));
+      await bloc.stream.firstWhere((s) => s.examStatus == LoadStatus.success);
+      expect(s.clinical.examRequestId, request.requestId);
+      expect((await lab.readData()).entry!.requestId, request.requestId);
+      s.clinical.clear();
+      expect(s.clinical.examRequestId, isNull);
+    },
+  );
+
+  test('examen disparu : aucune navigation vers une autre demande', () async {
+    bloc.add(const HomeExamOpened('absent'));
+    await bloc.stream.firstWhere((s) => s.examStatus == LoadStatus.failure);
+    expect(s.clinical.examRequestId, isNull);
   });
 
   test('patient touché : il devient le dossier ouvert', () async {

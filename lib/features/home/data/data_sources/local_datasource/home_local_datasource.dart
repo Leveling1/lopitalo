@@ -390,6 +390,7 @@ class HomeLocalDataSource {
         : await _reader.currentBed(r.admissionId!);
     final status = ExamStatus.fromCode(r.currentStatus);
     return QueueEntry(
+      requestId: r.id,
       exam: await _examName(r.examTypeId),
       where: [
         unit?.shortName ?? unit?.name ?? '',
@@ -505,6 +506,17 @@ class HomeLocalDataSource {
       );
     }
     return alerts;
+  }
+
+  Future<void> openExamRequest(String requestId) async {
+    final request =
+        await (_db.select(_db.examRequests)
+              ..where((r) => r.id.equals(requestId) & r.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (request == null || !ExamStatus.fromCode(request.currentStatus).isOpen) {
+      throw StateError("Cette demande n'est plus en attente.");
+    }
+    _context.openExamRequest(request.id);
   }
 
   void openPatient(String patientId, String? admissionId) =>

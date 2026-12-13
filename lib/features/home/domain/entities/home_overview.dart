@@ -84,6 +84,7 @@ class HomeTask extends Equatable {
 /// Demande d'examen dans la file du laboratoire.
 class QueueEntry extends Equatable {
   const QueueEntry({
+    required this.requestId,
     required this.exam,
     required this.where,
     required this.wait,
@@ -91,6 +92,7 @@ class QueueEntry extends Equatable {
     this.urgent = false,
   });
 
+  final String requestId;
   final String exam;
   final String where;
   final String wait;
@@ -98,7 +100,7 @@ class QueueEntry extends Equatable {
   final bool urgent;
 
   @override
-  List<Object?> get props => [exam, where, wait, step, urgent];
+  List<Object?> get props => [requestId, exam, where, wait, step, urgent];
 }
 
 /// Occupation d'un service.

@@ -30,6 +30,13 @@ class HomeRepositoryImpl implements HomeRepository {
     return unit;
   });
 
+  @override
+  Future<Either<Failure, Unit>> openExamRequest(String requestId) =>
+      _guard(() async {
+        await _local.openExamRequest(requestId);
+        return unit;
+      });
+
   static Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
     try {
       return Right(await run());
