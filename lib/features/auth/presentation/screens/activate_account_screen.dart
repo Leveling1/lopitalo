@@ -58,7 +58,7 @@ class ActivateAccountScreen extends StatelessWidget {
                   ),
                   const AppField(
                     label: 'Nouveau mot de passe',
-                    child: AppInput(initialValue: '••••••••••', obscure: true),
+                    child: AppInput(obscure: true),
                   ),
                   PasswordRules(rules: data.passwordRules),
                   const AppField(

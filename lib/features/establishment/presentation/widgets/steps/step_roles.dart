@@ -1,13 +1,16 @@
+import '../registration_editor.dart';
+import 'package:lopitalo/core/widgets/buttons/edit_delete_actions.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../bloc/establishment_bloc.dart';
+import '../../../domain/usecases/edit_registration.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/add_link.dart';
-import 'package:lopitalo/core/widgets/buttons/app_link_button.dart';
 import 'package:lopitalo/core/widgets/data/app_table.dart';
 import 'package:lopitalo/core/widgets/data/app_tag.dart';
 import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/forms/toggles.dart';
-import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
 
@@ -24,10 +27,22 @@ class StepRoles extends StatelessWidget {
       children: [
         DividedColumn(
           children: [
-            for (final role in data.roles)
+            for (final (index, role) in data.roles.indexed)
               ListRow(
-                chevron: true,
-                onTap: () {},
+                trailing: EditDeleteActions(
+                  name: role.name,
+                  onEdit: () =>
+                      RegistrationEditor.role(context, data, index: index),
+                  onDelete: () => context.read<EstablishmentBloc>().add(
+                    RegistrationEdited(
+                      RegistrationField.removeRole,
+                      '',
+                      index: index,
+                    ),
+                  ),
+                ),
+                onTap: () =>
+                    RegistrationEditor.role(context, data, index: index),
                 titleWidget: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -45,7 +60,10 @@ class StepRoles extends StatelessWidget {
               ),
           ],
         ),
-        const AddLink(label: 'Ajouter un rôle'),
+        AddLink(
+          label: 'Ajouter un rôle',
+          onPressed: () => RegistrationEditor.role(context, data),
+        ),
       ],
     );
   }
@@ -80,19 +98,28 @@ class RightsMatrix extends StatelessWidget {
               for (var k = 0; k < data.rights.length; k++)
                 AppTableRow([
                   AppTableText(data.rights[k], bold: true),
-                  for (final role in data.matrix)
-                    AppCheckbox(value: role.rights[k], onChanged: (_) {}),
+                  for (final (index, role) in data.matrix.indexed)
+                    AppCheckbox(
+                      value: role.rights[k],
+                      onChanged: (value) =>
+                          context.read<EstablishmentBloc>().add(
+                            RegistrationEdited(
+                              RegistrationField.saveRole,
+                              RoleDraft(
+                                name: role.name,
+                                summary: role.summary,
+                                rights: [...role.rights]..[k] = value,
+                              ),
+                              index: index,
+                            ),
+                          ),
+                    ),
                 ]),
             ],
           ),
         ),
+        StepRoles(data: data),
         const SizedBox(height: AppDimens.space14),
-        AppLinkButton(
-          label: 'Ajouter un rôle',
-          icon: AppIcons.add,
-          dense: true,
-          onPressed: () {},
-        ),
       ],
     );
   }

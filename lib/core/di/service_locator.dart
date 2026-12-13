@@ -1,3 +1,7 @@
+import 'package:lopitalo/features/establishment/domain/repositories/registration_store.dart';
+import 'package:lopitalo/features/establishment/data/repositories/registration_store_impl.dart';
+import 'package:lopitalo/features/establishment/domain/usecases/save_registration.dart';
+import 'package:lopitalo/features/establishment/domain/usecases/submit_registration.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lopitalo/core/session/session_cubit.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/alerts_local_datasource.dart';
@@ -95,6 +99,14 @@ final sl = GetIt.instance;
 /// Règles (voir AGENTS.md) : `registerFactory` pour les blocs,
 /// `registerLazySingleton` pour les use cases, repositories et datasources.
 Future<void> initDi() async {
+  await EstablishmentRemoteDataSourceImpl.initialize();
+  sl.registerLazySingleton<RegistrationStore>(
+    () => RegistrationStoreImpl(sl(), sl()),
+  );
+  sl.registerLazySingleton(() => SaveRegistration(sl()));
+  sl.registerLazySingleton(() => SubmitRegistration(sl()));
+  sl.registerLazySingleton(() => VerifyRegistration(sl()));
+  sl.registerLazySingleton(() => ResendRegistration(sl()));
   /* =============================REPOSITORIES=========================== */
   sl.registerLazySingleton<OnboardingRepository>(
     () => OnboardingRepositoryImpl(sl()),
@@ -143,7 +155,15 @@ Future<void> initDi() async {
   sl.registerFactory<SessionCubit>(() => SessionCubit());
   sl.registerFactory<OnboardingBloc>(() => OnboardingBloc(sl()));
   sl.registerFactory<AuthBloc>(() => AuthBloc(sl(), sl()));
-  sl.registerFactory<EstablishmentBloc>(() => EstablishmentBloc(sl()));
+  sl.registerFactory<EstablishmentBloc>(
+    () => EstablishmentBloc(
+      sl(),
+      save: sl(),
+      submit: sl(),
+      verify: sl(),
+      resend: sl(),
+    ),
+  );
   sl.registerFactory<HomeBloc>(() => HomeBloc(sl()));
   sl.registerFactory<WardBloc>(() => WardBloc(sl()));
   sl.registerFactory<PatientsBloc>(() => PatientsBloc(sl(), sl()));

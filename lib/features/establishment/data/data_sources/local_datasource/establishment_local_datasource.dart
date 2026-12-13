@@ -1,11 +1,20 @@
-import 'package:lopitalo/features/establishment/data/data_sources/local_datasource/establishment_fixtures.dart';
-import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../models/registration_codec.dart';
+import '../../../domain/entities/registration_draft.dart';
+import 'establishment_fixtures.dart';
 
-/// Base locale de la feature « Inscription d'un établissement ».
-///
-/// Pour l'instant, renvoie des données fictives ([EstablishmentFixtures]) : la base
-/// locale et la synchronisation seront branchées plus tard.
+/// Brouillon durable sur l'appareil, sans secret d'authentification.
 class EstablishmentLocalDataSource {
-  Future<RegistrationDraft> readRegistrationDraft() async =>
-      EstablishmentFixtures.data;
+  final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
+  static const _key = 'establishment_registration_v1';
+  Future<RegistrationDraft> readRegistrationDraft() async {
+    final raw = await _preferences.getString(_key);
+    return raw == null
+        ? EstablishmentFixtures.data
+        : RegistrationCodec.decode(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  Future<void> save(RegistrationDraft draft) =>
+      _preferences.setString(_key, jsonEncode(RegistrationCodec.encode(draft)));
 }

@@ -1,8 +1,11 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../bloc/establishment_bloc.dart';
+import '../../../domain/usecases/edit_registration.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/add_link.dart';
-import 'package:lopitalo/core/widgets/data/bed_chips.dart';
+import '../registration_room_card.dart';
 import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/forms/app_chip.dart';
@@ -31,18 +34,29 @@ class StepRooms extends StatelessWidget {
           ),
           child: ChipWrap(
             children: [
-              for (var i = 0; i < data.organisation.length - 1; i++)
+              for (var i = 0; i < data.organisation.length; i++)
                 AppChip(
                   label: data.organisation[i].shortName,
                   selected: i == data.selectedService,
-                  onTap: () {},
+                  onTap: () => context.read<EstablishmentBloc>().add(
+                    RegistrationEdited(RegistrationField.selectService, i),
+                  ),
                 ),
             ],
           ),
         ),
         const SizedBox(height: AppDimens.space14),
-        RoomList(rooms: data.rooms),
-        AddLink(label: 'Ajouter une salle', onPressed: onAddRoom),
+        RoomList(rooms: data.selectedRooms, allRooms: data.rooms),
+        if (data.services.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(AppDimens.space16),
+            child: Text(
+              'Ajoutez un service avant ses salles.',
+              style: context.text.body,
+            ),
+          )
+        else
+          AddLink(label: 'Ajouter une salle', onPressed: onAddRoom),
       ],
     );
   }
@@ -50,9 +64,10 @@ class StepRooms extends StatelessWidget {
 
 /// Salles d'un service, l'une sous l'autre.
 class RoomList extends StatelessWidget {
-  const RoomList({super.key, required this.rooms});
+  const RoomList({super.key, required this.rooms, required this.allRooms});
 
   final List<RoomDraft> rooms;
+  final List<RoomDraft> allRooms;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -62,7 +77,10 @@ class RoomList extends StatelessWidget {
       children: [
         for (var i = 0; i < rooms.length; i++) ...[
           if (i > 0) const SizedBox(height: AppDimens.listGap),
-          RoomCard(name: rooms[i].name, beds: rooms[i].beds),
+          RegistrationRoomCard(
+            room: rooms[i],
+            index: allRooms.indexOf(rooms[i]),
+          ),
         ],
       ],
     ),
@@ -82,6 +100,15 @@ class StepRoomsPanes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (data.organisation.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(AppDimens.space16),
+        child: Text(
+          'Ajoutez un service avant ses salles.',
+          style: context.text.body,
+        ),
+      );
+    }
     final service = data.organisation[data.selectedService];
     return SplitPanes(
       children: [
@@ -99,7 +126,9 @@ class StepRoomsPanes extends StatelessWidget {
                       title: data.organisation[i].name,
                       trailing: _RoomCount(data.organisation[i].roomCount),
                       highlighted: i == data.selectedService,
-                      onTap: () {},
+                      onTap: () => context.read<EstablishmentBloc>().add(
+                        RegistrationEdited(RegistrationField.selectService, i),
+                      ),
                     ),
                 ],
               ),
@@ -119,7 +148,7 @@ class StepRoomsPanes extends StatelessWidget {
                 actionIcon: AppIcons.add,
                 onAction: onAddRoom,
               ),
-              RoomList(rooms: data.rooms),
+              RoomList(rooms: data.selectedRooms, allRooms: data.rooms),
             ],
           ),
         ),

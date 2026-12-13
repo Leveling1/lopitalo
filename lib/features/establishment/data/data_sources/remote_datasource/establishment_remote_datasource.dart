@@ -1,6 +1,83 @@
-/// Source distante de la feature « Inscription d'un établissement » : ne sert qu'à la
-/// synchronisation. Supabase n'est importé qu'ici.
-abstract class EstablishmentRemoteDataSource {}
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:lopitalo/core/errors/exeptions.dart';
+import '../../models/registration_codec.dart';
+import '../../../domain/entities/registration_draft.dart';
 
+abstract class EstablishmentRemoteDataSource {
+  Future<bool> submit(RegistrationDraft draft, String password);
+  Future<void> verify(RegistrationDraft draft, String code);
+  Future<void> resend(String email);
+}
+
+/// Seule cette couche connaît Supabase. Aucun mot de passe n'est journalisé.
 class EstablishmentRemoteDataSourceImpl
-    implements EstablishmentRemoteDataSource {}
+    implements EstablishmentRemoteDataSource {
+  static bool _initialized = false;
+  static Future<void> initialize() async {
+    const url = String.fromEnvironment('SUPABASE_URL');
+    const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+    if (url.isEmpty || key.isEmpty) return;
+    await Supabase.initialize(url: url, publishableKey: key);
+    _initialized = true;
+  }
+
+  SupabaseClient get _client {
+    if (!_initialized) {
+      throw ConnectionExeption(
+        message:
+            'La connexion au serveur n’est pas configurée dans cette version de l’application. Votre brouillon est conservé.',
+      );
+    }
+    return Supabase.instance.client;
+  }
+
+  @override
+  Future<bool> submit(RegistrationDraft draft, String password) async {
+    final email = draft.admin.email.trim().toLowerCase();
+    // Une confirmation déjà réalisée permet de reprendre après une coupure.
+    if (_client.auth.currentUser?.email != email ||
+        _client.auth.currentSession == null) {
+      try {
+        await _client.auth.signInWithPassword(email: email, password: password);
+      } on AuthException catch (error) {
+        if (error.code != 'invalid_credentials') rethrow;
+        final response = await _client.auth.signUp(
+          email: email,
+          password: password,
+        );
+        if (response.session == null) return false;
+      }
+    }
+    await _create(draft);
+    return true;
+  }
+
+  Future<void> _create(RegistrationDraft draft) async {
+    await _client.rpc(
+      'create_establishment',
+      params: {'draft': RegistrationCodec.encode(draft)},
+    );
+  }
+
+  @override
+  Future<void> verify(RegistrationDraft draft, String code) async {
+    if (_client.auth.currentSession == null ||
+        _client.auth.currentUser?.email !=
+            draft.admin.email.trim().toLowerCase()) {
+      await _client.auth.verifyOTP(
+        email: draft.admin.email.trim().toLowerCase(),
+        token: code.trim(),
+        type: OtpType.signup,
+      );
+    }
+    await _create(draft);
+  }
+
+  @override
+  Future<void> resend(String email) async {
+    await _client.auth.resend(
+      type: OtpType.signup,
+      email: email.trim().toLowerCase(),
+    );
+  }
+}

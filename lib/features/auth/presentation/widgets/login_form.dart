@@ -57,10 +57,7 @@ class _LoginFormState extends State<LoginForm> {
           onChanged: (v) => _identifier = v,
         ),
       ),
-      const AppField(
-        label: 'Mot de passe',
-        child: AppInput(initialValue: '••••••••••', obscure: true),
-      ),
+      const AppField(label: 'Mot de passe', child: AppInput(obscure: true)),
       AppButton(
         label: 'Se connecter',
         expand: true,

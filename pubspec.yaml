@@ -16,6 +16,8 @@ dependencies:
   dartz: ^0.10.1
   flutter_svg: ^2.5.1
   phone_input: ^1.0.3
+  supabase_flutter: 2.17.2
+  shared_preferences: 2.5.5
 dev_dependencies:
   flutter_test:
     sdk: flutter

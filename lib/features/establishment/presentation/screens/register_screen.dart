@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/establishment_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -8,7 +10,7 @@ import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/register_desktop_view.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/registration_builder.dart';
-import 'package:lopitalo/core/widgets/layout/wizard_footer.dart';
+import 'package:lopitalo/features/establishment/presentation/widgets/registration_footer.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/wizard_steps.dart';
 
 /// Inscrire un établissement, en six étapes.
@@ -21,15 +23,17 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   /// Étape affichée (navigation visuelle dans l'assistant).
-  int _step = 0;
+  int get _step => context.read<EstablishmentBloc>().state.step;
 
   bool get _last => _step == WizardCopy.count - 1;
 
   void _next() {
     if (_last) {
-      context.push(AppRoutes.registerVerify);
+      context.read<EstablishmentBloc>().add(const RegistrationSubmitted());
     } else {
-      setState(() => _step++);
+      context.read<EstablishmentBloc>().add(
+        RegistrationStepRequested(_step + 1),
+      );
     }
   }
 
@@ -37,7 +41,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (_step == 0) {
       context.canPop() ? context.pop() : context.go(AppRoutes.access);
     } else {
-      setState(() => _step--);
+      context.read<EstablishmentBloc>().add(
+        RegistrationStepRequested(_step - 1),
+      );
     }
   }
 
@@ -45,6 +51,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.select<EstablishmentBloc, int>((bloc) => bloc.state.step);
     final layout = AppLayout.of(context);
     if (layout.isDesktop) {
       return RegistrationBuilder(
@@ -54,7 +61,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
           nextLabel: _nextLabel,
           onNext: _next,
           onBack: _step > 0 ? _back : null,
-          onStep: (i) => setState(() => _step = i),
+          onStep: (i) => context.read<EstablishmentBloc>().add(
+            RegistrationStepRequested(i),
+          ),
         ),
       );
     }
@@ -68,7 +77,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         leading: _step == 0 ? TopBarLeading.close : TopBarLeading.back,
         onLeading: _back,
       ),
-      footer: WizardFooter(
+      footer: RegistrationFooter(
         label: _nextLabel,
         onNext: _next,
         onBack: _step > 0 ? _back : null,
@@ -92,6 +101,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: tablet && _step == 2
                   ? StepBody(step: _step, data: data, wide: true)
                   : ListView(
+                      key: ValueKey(_step),
                       children: [
                         StepIntro(step: _step),
                         StepBody(step: _step, data: data),

@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import '../entities/registration_location.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
@@ -11,6 +12,17 @@ class GetRegistrationDraft extends UseCase<RegistrationDraft, NoParams> {
   final EstablishmentRepository _repository;
 
   @override
-  Future<Either<Failure, RegistrationDraft>> call(NoParams params) =>
-      _repository.getRegistrationDraft();
+  Future<Either<Failure, RegistrationDraft>> call(NoParams params) async =>
+      (await _repository.getRegistrationDraft()).map((draft) {
+        if ((draft.country.isEmpty ||
+                draft.country == RegistrationLocation.defaultCountry) &&
+            draft.city.trim().isEmpty) {
+          return draft.copyWith(
+            country: RegistrationLocation.defaultCountry,
+            city: RegistrationLocation.defaultCity,
+            timezone: RegistrationLocation.defaultTimezone,
+          );
+        }
+        return draft;
+      });
 }

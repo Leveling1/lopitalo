@@ -12,6 +12,12 @@ La migration `migrations/20261212225656_initial_data_model.sql` crée les 42 tab
 - Les colonnes dont le caractère obligatoire n'est pas précisé restent facultatives, sauf les identités et liens indispensables. Les vocabulaires cliniques non spécifiés restent libres.
 - Les suppressions physiques sont bloquées, ainsi que les modifications des tables marquées en ajout seul. Les corrections de ces dernières devront passer par de nouvelles lignes.
 
+## Inscription d’un établissement
+
+L’opération d’amorçage et sa correction sont décrites dans [l’inscription d’établissement](../docs/inscription-etablissement.md). Le point `create_establishment` est réservé à un utilisateur Auth avec e-mail confirmé. Il ne donne aucun accès direct aux tables. Les UUID des seules lignes d’amorçage sont attribués par le serveur ; les futures opérations de synchronisation gardent leurs UUID fournis par l’appareil.
+
+Le test `tests/registration_checks.sql` vérifie cette création dans une transaction annulée.
+
 ## Accès fermé avant la synchronisation
 
 RLS est activé sur les 42 tables. Les droits de `anon`, `authenticated` et `PUBLIC` sont retirés. Une politique restrictive sur chaque table d'établissement vérifie le claim signé de premier niveau `establishment_id` du jeton ; aucune politique permissive n'est installée. Les appels clients sont donc refusés, même avec ce claim.

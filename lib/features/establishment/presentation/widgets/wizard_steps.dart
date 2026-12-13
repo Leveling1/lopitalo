@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
-import 'package:lopitalo/core/widgets/overlays/add_room_sheet.dart';
+import 'registration_room_editor.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/steps/step_account.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/steps/step_establishment.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/steps/step_priorities.dart';
@@ -39,7 +39,7 @@ abstract final class WizardCopy {
     'Les services de votre établissement. Le personnel et les patients y '
         'seront rattachés.',
     null,
-    'Rôles proposés au départ. Renommez-les, changez leurs droits ou '
+    'Créez les rôles, définissez leurs droits ou '
         'ajoutez-en.',
     null,
     "Vous serez le premier administrateur. Vous pourrez en nommer d'autres.",
@@ -47,11 +47,10 @@ abstract final class WizardCopy {
 
   /// Introductions sur ordinateur, sous le titre.
   static const desktopIntros = [
-    'Nom, type, lieu et fuseau horaire. Tout est saisi : rien n\'est propre '
-        'à un hôpital.',
+    'Renseignez le nom, le pays et la ville de votre établissement.',
     'Une liste libre ; les suggestions ne font que faire gagner du temps.',
     'Les lits se créent en série avec un préfixe.',
-    'Cinq rôles sont proposés pour commencer. Cochez ce que chacun peut '
+    'Ajoutez les rôles de votre établissement. Cochez ce que chacun peut '
         'faire ; renommez ou ajoutez des rôles selon votre organisation.',
     "Le nom, la couleur et le délai d'alarme de chaque niveau.",
     "Vous serez le premier administrateur. Vous pourrez en nommer d'autres.",
@@ -97,12 +96,7 @@ class StepBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void addRoom() => AddRoomSheet.show(
-      context,
-      name: data.newRoom.name,
-      prefix: data.newRoom.prefix,
-      beds: data.newRoom.beds,
-    );
+    void addRoom() => RegistrationRoomEditor.show(context);
     return switch (step) {
       0 => StepEstablishment(data: data),
       1 => StepServices(data: data),

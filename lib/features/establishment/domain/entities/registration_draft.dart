@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'registration_location.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/session/session.dart';
 
@@ -24,16 +25,18 @@ class ServiceDraft extends Equatable {
 class RoomDraft extends Equatable {
   const RoomDraft({
     required this.name,
+    this.service = '',
     required this.prefix,
     required this.beds,
   });
 
   final String name;
+  final String service;
   final String prefix;
   final List<String> beds;
 
   @override
-  List<Object?> get props => [name, prefix, beds];
+  List<Object?> get props => [name, service, prefix, beds];
 }
 
 /// Rôle proposé, ses droits et ses cases cochées dans la grille des droits.
@@ -108,6 +111,7 @@ class RegistrationDraft extends Equatable {
     required this.organisation,
     required this.selectedService,
     required this.rooms,
+    this.selectedRooms = const [],
     required this.newRoom,
     required this.roles,
     required this.rights,
@@ -129,6 +133,8 @@ class RegistrationDraft extends Equatable {
   final String country;
   final String city;
   final String timezone;
+  List<String> get countryOptions => RegistrationLocation.countries;
+  List<String> get cityOptions => RegistrationLocation.cities(country);
 
   /// Services déjà saisis à l'étape 2.
   final List<String> services;
@@ -139,6 +145,8 @@ class RegistrationDraft extends Equatable {
   final List<ServiceDraft> organisation;
   final int selectedService;
   final List<RoomDraft> rooms;
+
+  final List<RoomDraft> selectedRooms;
   final RoomDraft newRoom;
 
   /// Rôles de la liste (téléphone).
@@ -163,6 +171,76 @@ class RegistrationDraft extends Equatable {
   /// Session ouverte à la fin de l'inscription.
   final Session session;
 
+  RegistrationDraft copyWith({
+    String? name,
+    String? type,
+    String? country,
+    String? city,
+    String? timezone,
+    List<String>? services,
+    String? newService,
+    List<ServiceDraft>? organisation,
+    int? selectedService,
+    List<RoomDraft>? rooms,
+    List<RoleDraft>? roles,
+    List<PriorityLevelDraft>? levels,
+    AdminDraft? admin,
+    List<(String, int)>? summary,
+    Session? session,
+  }) => RegistrationDraft(
+    name: name ?? this.name,
+    types: types,
+    type: type ?? this.type,
+    country: country ?? this.country,
+    city: city ?? this.city,
+    timezone: timezone ?? this.timezone,
+    services: services ?? this.services,
+    newService: newService ?? this.newService,
+    suggestions: suggestions,
+    organisation: organisation ?? this.organisation,
+    selectedService: selectedService ?? this.selectedService,
+    rooms: rooms ?? this.rooms,
+    selectedRooms:
+        (selectedService ?? this.selectedService) <
+            (services ?? this.services).length
+        ? (rooms ?? this.rooms)
+              .where(
+                (room) =>
+                    room.service ==
+                    (services ?? this.services)[selectedService ??
+                        this.selectedService],
+              )
+              .toList()
+        : const [],
+    newRoom: newRoom,
+    roles: roles ?? this.roles,
+    rights: rights,
+    matrix: roles ?? this.roles,
+    levels: levels ?? this.levels,
+    labReminder: labReminder,
+    labReminderDetail: labReminderDetail,
+    admin: admin ?? this.admin,
+    codeDigits: codeDigits,
+    codeLength: codeLength,
+    resendIn: resendIn,
+    summary: summary ?? this.summary,
+    session: session ?? this.session,
+  );
+
   @override
-  List<Object?> get props => [name, services, rooms, roles, levels, admin];
+  List<Object?> get props => [
+    name,
+    type,
+    country,
+    city,
+    timezone,
+    services,
+    newService,
+    selectedService,
+    rooms,
+    roles,
+    levels,
+    admin,
+    summary,
+  ];
 }
