@@ -81,7 +81,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   /// Version du schéma, aussi écrite dans chaque modification du journal.
-  static const int currentSchemaVersion = 1;
+  static const int currentSchemaVersion = 2;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -111,6 +111,9 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.addColumn(localSession, localSession.textSize);
+    },
     beforeOpen: (details) async {
       // Les clés étrangères ne sont pas imposées sur l'appareil : avec la
       // synchronisation, un enfant peut arriver avant son parent. La séparation

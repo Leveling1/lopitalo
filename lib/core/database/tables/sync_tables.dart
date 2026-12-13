@@ -69,6 +69,8 @@ class FieldVersions extends Table {
 /// Sur l'appareil seulement : la session ouverte. Une seule ligne.
 @DataClassName('LocalSessionRow')
 class LocalSession extends Table {
+  /// Préférence de cet appareil, jamais synchronisée.
+  IntColumn get textSize => integer().withDefault(const Constant(0))();
   IntColumn get slot => integer().withDefault(const Constant(0))();
   TextColumn get establishmentId => text()();
   TextColumn get deviceId => text()();
