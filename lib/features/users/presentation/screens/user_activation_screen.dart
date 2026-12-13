@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
@@ -34,15 +35,7 @@ class UserActivationScreen extends StatelessWidget {
             leading: TopBarLeading.close,
           ),
           footer: FormFooter(
-            children: [
-              AppButton(
-                label: 'Envoyer par SMS',
-                icon: AppIcons.share,
-                style: AppButtonStyle.secondary,
-                // L'envoi par SMS passera par le serveur.
-                onPressed: null,
-              ),
-            ],
+            children: [_ShareButton(message: issued.shareMessage)],
           ),
           body: CenteredContent(
             child: ListView(
@@ -115,4 +108,31 @@ class UserActivationScreen extends StatelessWidget {
       },
     );
   }
+}
+
+/// Ouvre la fenêtre de partage du téléphone : WhatsApp, e-mail, SMS…
+class _ShareButton extends StatelessWidget {
+  const _ShareButton({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => AppButton(
+    label: 'Partager l’invitation',
+    icon: AppIcons.share,
+    style: AppButtonStyle.secondary,
+    onPressed: () {
+      // Sur tablette iOS, la fenêtre s'ancre sur le bouton.
+      final box = context.findRenderObject() as RenderBox?;
+      SharePlus.instance.share(
+        ShareParams(
+          text: message,
+          subject: 'Invitation Lopitalo',
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    },
+  );
 }

@@ -175,6 +175,18 @@ class IssuedCode extends Equatable {
         publicationError: error,
       );
 
+  /// Texte de l'invitation à partager (WhatsApp, e-mail, SMS…). Il ne
+  /// contient aucune donnée de patient.
+  String get shareMessage {
+    final (first, second) = halves;
+    return 'Bonjour $firstName,\n\n'
+        'Voici votre invitation Lopitalo.\n'
+        "Code d'activation : $first $second ($validityDetail).\n"
+        'Identifiant : $username.\n\n'
+        'Dans l’application Lopitalo, touchez « Rejoindre un établissement », '
+        'puis « Code d\'invitation », et saisissez ce code.';
+  }
+
   /// Le code en deux blocs de trois (« K7M », « 4QX »).
   (String, String) get halves => (code.substring(0, 3), code.substring(3));
 

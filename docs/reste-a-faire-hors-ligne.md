@@ -164,7 +164,7 @@ Ces changements ont été faits pour que les écrans marchent. Ils ne sont pas e
 - Lecture des constantes : les mots sont toujours au féminin (« Normale », y compris pour le pouls).
 - Services : l'icône de modification est devenue « Retirer ».
 - Salles : affichage en puces sur téléphone.
-- Invitation : « Renvoyer l'invitation » est retiré. Le bouton SMS de l’écran d’activation reste désactivé. La publication et le QR d’invitation sont implémentés, distincts de l’enrôlement local.
+- Invitation : « Renvoyer l'invitation » est retiré. L’écran d’activation propose « Partager l’invitation » (fenêtre de partage du système) à la place du bouton SMS. La publication et le QR d’invitation sont implémentés, distincts de l’enrôlement local.
 - Laboratoire : un bouton **« Marquer reçu »** est ajouté à côté de « Valider le résultat », tant que l'échantillon n'est pas arrivé.
 - Alertes : toucher une alerte « non vu » ouvre la fiche du patient. Avant, cela montrait l'alarme en haut de l'écran (`HeadsUpAlarm`), qui n'est plus utilisée.
 - Transmissions et rappels : les textes ne sont plus pré-remplis (« Contrôler la température » devient un exemple grisé).
