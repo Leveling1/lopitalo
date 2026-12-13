@@ -2,7 +2,7 @@
 
 *12 décembre 2026. Ce document décrit toutes les tables de l'application : la base locale (SQLite sur chaque téléphone et chaque navigateur) et la base du serveur (Supabase aujourd'hui, notre backend demain). Il complète [analyse-technique.md](analyse-technique.md) et [architecture-modulaire.md](architecture-modulaire.md).*
 
-> **Statut** : à valider. Rien n'est encore implémenté.
+> **Statut** : les 42 tables serveur sont créées dans Supabase (migration initiale du 12 décembre 2026). Le stockage local et le protocole de synchronisation restent à implémenter. Les conventions SQL et les points à préciser sont détaillés dans [supabase/README.md](../supabase/README.md).
 
 ---
 

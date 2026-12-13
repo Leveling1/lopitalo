@@ -1,15 +1,16 @@
+import '../registration_editor.dart';
+import '../registration_field.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../bloc/establishment_bloc.dart';
+import '../../../domain/usecases/edit_registration.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
-import 'package:lopitalo/core/widgets/buttons/app_icon_button.dart';
-import 'package:lopitalo/core/widgets/forms/app_chip.dart';
+import 'package:lopitalo/core/widgets/buttons/edit_delete_actions.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
-import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:lopitalo/features/establishment/presentation/bloc/establishment_bloc.dart';
 
 /// Étape 2 : la liste libre des services.
 class StepServices extends StatelessWidget {
@@ -19,7 +20,6 @@ class StepServices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.text;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -34,28 +34,26 @@ class StepServices extends StatelessWidget {
             children: [
               for (var i = 0; i < data.services.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppDimens.listGap),
-                _ServiceRow(
-                  name: data.services[i],
-                  onRemove: () =>
-                      _send(context, EstablishmentServiceRemoved(i)),
-                ),
+                _ServiceRow(name: data.services[i], index: i),
               ],
             ],
           ),
         ),
         FormStack(
           children: [
-            AppField(
+            RegistrationFieldView(
+              field: 'services',
               label: 'Ajouter un service',
-              child: Row(
+              builder: (error) => Row(
                 children: [
                   Expanded(
                     child: AppInput(
-                      // Vidé après l'ajout : la clé recrée le champ.
+                      look: error ? AppInputLook.error : AppInputLook.normal,
                       key: ValueKey(data.services.length),
                       initialValue: data.newService,
-                      onChanged: (v) =>
-                          _field(context, SetupField.newService, v),
+                      onChanged: (v) => context.read<EstablishmentBloc>().add(
+                        RegistrationEdited(RegistrationField.newService, v),
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppDimens.space8),
@@ -63,29 +61,15 @@ class StepServices extends StatelessWidget {
                     label: 'Ajouter',
                     style: AppButtonStyle.secondary,
                     compact: true,
-                    onPressed: () =>
-                        _send(context, const EstablishmentServiceAdded()),
+                    onPressed: () => context.read<EstablishmentBloc>().add(
+                      RegistrationEdited(
+                        RegistrationField.addService,
+                        data.newService,
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Suggestions', style: t.caption),
-                const SizedBox(height: AppDimens.space8),
-                ChipWrap(
-                  children: [
-                    for (final s in data.suggestions)
-                      AppChip(
-                        label: s,
-                        icon: AppIcons.add,
-                        onTap: () =>
-                            _send(context, EstablishmentServiceAdded(s)),
-                      ),
-                  ],
-                ),
-              ],
             ),
           ],
         ),
@@ -95,10 +79,10 @@ class StepServices extends StatelessWidget {
 }
 
 class _ServiceRow extends StatelessWidget {
-  const _ServiceRow({required this.name, required this.onRemove});
+  const _ServiceRow({required this.name, required this.index});
 
   final String name;
-  final VoidCallback onRemove;
+  final int index;
 
   @override
   Widget build(BuildContext context) {
@@ -114,19 +98,26 @@ class _ServiceRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(name, style: context.text.item)),
-          AppIconButton(
-            icon: AppIcons.edit,
-            label: 'Retirer',
-            onPressed: onRemove,
+          EditDeleteActions(
+            name: name,
+            deleteMessage:
+                'Les salles et les lits de ce service seront aussi supprimés du brouillon.',
+            onDelete: () => context.read<EstablishmentBloc>().add(
+              RegistrationEdited(
+                RegistrationField.removeService,
+                '',
+                index: index,
+              ),
+            ),
+            onEdit: () => RegistrationEditor.show(
+              context,
+              field: RegistrationField.renameService,
+              index: index,
+              values: {'name': name},
+            ),
           ),
         ],
       ),
     );
   }
 }
-
-void _send(BuildContext context, EstablishmentEvent event) =>
-    context.read<EstablishmentBloc>().add(event);
-
-void _field(BuildContext context, SetupField field, String value) =>
-    _send(context, EstablishmentFieldChanged(field, value));

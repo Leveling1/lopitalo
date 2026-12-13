@@ -1,3 +1,5 @@
+import 'package:lopitalo/features/establishment/domain/usecases/edit_registration.dart';
+import 'package:lopitalo/features/establishment/domain/entities/registration_location.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
@@ -115,4 +117,39 @@ void main() {
     expect(bloc.state.data!.session?.fullName, 'Testeur Alice');
     expect(repo.registered!.owner.email, 'alice@exemple.test');
   });
+  test(
+    'le nouvel assistant crée une vraie session locale après les modifications',
+    () async {
+      final ready = bloc.stream.firstWhere(
+        (s) => s.completed || s.message.isNotEmpty,
+      );
+      for (final (f, v) in [
+        (RegistrationField.name, 'Établissement fictif'),
+        (RegistrationField.country, RegistrationLocation.defaultCountry),
+        (RegistrationField.city, RegistrationLocation.defaultCity),
+        (RegistrationField.lastName, 'Testeur'),
+        (RegistrationField.firstName, 'Alice'),
+        (RegistrationField.email, 'alice@example.invalid'),
+      ]) {
+        bloc.add(RegistrationEdited(f, v));
+      }
+      bloc.add(
+        const RegistrationEdited(RegistrationField.addRoom, {
+          'name': 'Salle fictive',
+          'prefix': 'F',
+          'count': '2',
+        }),
+      );
+      bloc.add(const RegistrationPasswordChanged('MotDePasseFictif42'));
+      bloc.add(const RegistrationSubmitted());
+      await ready;
+      expect(bloc.state.message, isEmpty);
+      expect(bloc.state.completed, isTrue);
+      expect(bloc.state.data!.session?.fullName, 'Testeur Alice');
+      expect(repo.registered!.services.first.rooms.single.beds, ['F1', 'F2']);
+      expect(repo.registered!.roles.first.isSystem, isTrue);
+      expect(repo.registered!.services.last.technical, isTrue);
+      expect(repo.registered!.owner.password, 'MotDePasseFictif42');
+    },
+  );
 }

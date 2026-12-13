@@ -16,6 +16,13 @@ enum SetupField {
 
 class EstablishmentState extends Equatable {
   const EstablishmentState({
+    this.step = 0,
+    this.fieldErrors = const {},
+    this.editRevision = 0,
+    this.message = '',
+    this.busy = false,
+    this.submitted = false,
+    this.completed = false,
     this.status = LoadStatus.initial,
     this.data,
     this.failure,
@@ -28,6 +35,10 @@ class EstablishmentState extends Equatable {
     this.result,
   });
 
+  final int step, editRevision;
+  final Map<String, String> fieldErrors;
+  final String message;
+  final bool busy, submitted, completed;
   final LoadStatus status;
 
   /// Ce que l'assistant affiche.
@@ -45,6 +56,13 @@ class EstablishmentState extends Equatable {
   final RegistrationResult? result;
 
   EstablishmentState copyWith({
+    int? step,
+    int? editRevision,
+    Map<String, String>? fieldErrors,
+    String? message,
+    bool? busy,
+    bool? submitted,
+    bool? completed,
     LoadStatus? status,
     RegistrationDraft? data,
     Failure? failure,
@@ -56,6 +74,13 @@ class EstablishmentState extends Equatable {
     Failure? Function()? submitFailure,
     RegistrationResult? result,
   }) => EstablishmentState(
+    step: step ?? this.step,
+    editRevision: editRevision ?? this.editRevision,
+    fieldErrors: fieldErrors ?? this.fieldErrors,
+    message: message ?? this.message,
+    busy: busy ?? this.busy,
+    submitted: submitted ?? this.submitted,
+    completed: completed ?? this.completed,
     status: status ?? this.status,
     data: data ?? this.data,
     failure: failure ?? this.failure,
@@ -70,7 +95,15 @@ class EstablishmentState extends Equatable {
 
   @override
   List<Object?> get props => [
+    step,
+    editRevision,
+    fieldErrors,
+    message,
+    busy,
+    submitted,
+    completed,
     status,
+    template,
     data,
     failure,
     setup,

@@ -97,3 +97,42 @@ final class EstablishmentRoleAdded extends EstablishmentEvent {
 final class EstablishmentSubmitted extends EstablishmentEvent {
   const EstablishmentSubmitted();
 }
+
+sealed class RegistrationEvent extends EstablishmentEvent {
+  const RegistrationEvent();
+}
+
+final class RegistrationEdited extends RegistrationEvent {
+  const RegistrationEdited(this.field, this.value, {this.index});
+  final RegistrationField field;
+  final Object value;
+  final int? index;
+  @override
+  List<Object?> get props => [field, value, index];
+}
+
+final class RegistrationPasswordChanged extends RegistrationEvent {
+  const RegistrationPasswordChanged(this.value);
+  final String value;
+  // Ne jamais inclure le mot de passe dans les journaux Equatable.
+}
+
+final class RegistrationSubmitted extends RegistrationEvent {
+  const RegistrationSubmitted();
+}
+
+final class RegistrationVerified extends RegistrationEvent {
+  const RegistrationVerified(this.code);
+  final String code;
+}
+
+final class RegistrationResent extends RegistrationEvent {
+  const RegistrationResent();
+}
+
+final class RegistrationStepRequested extends RegistrationEvent {
+  const RegistrationStepRequested(this.step);
+  final int step;
+  @override
+  List<Object?> get props => [step];
+}

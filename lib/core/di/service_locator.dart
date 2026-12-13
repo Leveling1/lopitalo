@@ -1,3 +1,8 @@
+import 'package:lopitalo/features/establishment/domain/usecases/get_registration_draft.dart';
+import 'package:lopitalo/features/establishment/domain/repositories/registration_draft_repository.dart';
+import 'package:lopitalo/features/establishment/domain/repositories/registration_store.dart';
+import 'package:lopitalo/features/establishment/data/repositories/registration_store_impl.dart';
+import 'package:lopitalo/features/establishment/domain/usecases/save_registration.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lopitalo/core/access/current_account.dart';
@@ -138,6 +143,15 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => ClinicalReader(sl(), sl(), sl()));
   sl.registerLazySingleton(() => CareTaskStore(sl(), sl()));
 
+  sl.registerLazySingleton<RegistrationStore>(
+    () => RegistrationStoreImpl(sl(), sl()),
+  );
+  sl.registerLazySingleton<RegistrationDraftRepository>(
+    () => EstablishmentRepositoryImpl(sl()),
+  );
+  sl.registerLazySingleton(() => GetRegistrationDraft(sl()));
+  sl.registerLazySingleton(() => SaveRegistration(sl()));
+
   /* =============================REPOSITORIES=========================== */
   sl.registerLazySingleton<OnboardingRepository>(
     () => OnboardingRepositoryImpl(sl()),
@@ -229,7 +243,9 @@ Future<void> initDi() async {
       unlock: sl(),
     ),
   );
-  sl.registerFactory<EstablishmentBloc>(() => EstablishmentBloc(sl(), sl()));
+  sl.registerFactory<EstablishmentBloc>(
+    () => EstablishmentBloc(sl(), sl(), save: sl(), getDraft: sl()),
+  );
   sl.registerFactory<HomeBloc>(
     () => HomeBloc(
       getHomeOverview: sl(),
