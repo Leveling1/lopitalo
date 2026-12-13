@@ -85,17 +85,6 @@ class AlertRow extends StatelessWidget {
             const SizedBox(height: AppDimens.space10),
             Row(
               children: [
-                if (alert.kind == AlertKind.notSeen &&
-                    context.allows(AppAction.markSeen)) ...[
-                  AppButton(
-                    label: 'Marquer « vu »',
-                    size: AppButtonSize.small,
-                    compact: true,
-                    onPressed: () =>
-                        context.read<AlertsBloc>().add(AlertSeen(alert)),
-                  ),
-                  const SizedBox(width: AppDimens.space8),
-                ],
                 AppButton(
                   label: 'Ouvrir',
                   size: AppButtonSize.small,
@@ -165,16 +154,6 @@ class AlertDetail extends StatelessWidget {
         const SizedBox(height: AppDimens.space16),
         Row(
           children: [
-            if (a.kind == AlertKind.notSeen &&
-                context.allows(AppAction.markSeen)) ...[
-              Expanded(
-                child: AppButton(
-                  label: 'Marquer « vu »',
-                  onPressed: () => context.read<AlertsBloc>().add(AlertSeen(a)),
-                ),
-              ),
-              const SizedBox(width: AppDimens.space12),
-            ],
             if (context.allows(AppAction.readPatients))
               Expanded(
                 child: AppButton(

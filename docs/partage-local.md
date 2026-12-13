@@ -79,6 +79,13 @@ sécurité de l’authentification efface également la clé de partage persista
 
 ## Secours QR
 
+Tout membre du personnel peut afficher, scanner et relayer les QR de données,
+sans permission de gestion des appareils. L’enrôlement d’un nouveau téléphone
+reste réservé à `devices.manage` (ou au propriétaire). Le premier appareil actif
+peut initialiser la clé de partage quel que soit le compte lié. Si d’autres
+appareils sont déjà enregistrés et que la clé manque, le partage demande un
+nouvel enrôlement : créer une autre clé isolerait ce téléphone des autres.
+
 Le journal est enveloppé, signé et chiffré avec le même protocole, puis découpé
 en fragments de 900 caractères, au plus 1 024 fragments. Chaque QR porte
 l’empreinte SHA-256 du paquet, son index et le nombre total de fragments.

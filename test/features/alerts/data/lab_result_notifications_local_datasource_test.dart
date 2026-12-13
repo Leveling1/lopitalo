@@ -15,10 +15,13 @@ import '../../lab/lab_test_stack.dart';
 class FakeGateway implements LabResultNotificationGateway {
   final shown = <int>[];
   bool fail = false;
+  bool allowed = true;
   @override
-  Future<void> show(int id) async {
+  Future<bool> show(int id) async {
     if (fail) throw StateError('Échec fictif');
+    if (!allowed) return false;
     shown.add(id);
+    return true;
   }
 }
 
@@ -85,6 +88,23 @@ void main() {
       expect(gateway.shown, isEmpty);
       s.current.value = requester;
       await source.reconcile();
+      expect(gateway.shown, hasLength(1));
+    },
+  );
+
+  test(
+    'autorisation refusée puis accordée : résultat conservé pour réessai',
+    () async {
+      gateway.allowed = false;
+      expect((await reconcile(NoParams())).isRight(), isTrue);
+      expect(gateway.shown, isEmpty);
+      expect(
+        await s.t.manager.db.select(s.t.manager.db.notifications).get(),
+        isEmpty,
+      );
+      gateway.allowed = true;
+      await reconcile(NoParams());
+      await reconcile(NoParams());
       expect(gateway.shown, hasLength(1));
     },
   );

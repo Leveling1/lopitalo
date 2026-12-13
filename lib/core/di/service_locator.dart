@@ -1,3 +1,11 @@
+import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/unseen_notification_gateway.dart';
+import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/unseen_notifications_local_datasource.dart';
+import 'package:lopitalo/features/alerts/data/repositories/unseen_notifications_repository_impl.dart';
+import 'package:lopitalo/features/alerts/domain/repositories/unseen_notifications_repository.dart';
+import 'package:lopitalo/features/alerts/domain/usecases/reconcile_unseen_notifications.dart';
+import 'package:lopitalo/features/alerts/presentation/bloc/unseen_notifications_cubit.dart';
+import 'package:lopitalo/features/sync/presentation/bloc/application_refresh_cubit.dart';
+import 'package:lopitalo/features/sync/domain/usecases/refresh_application_data.dart';
 import 'package:lopitalo/features/sync/data/backend/sync_backend_factory.dart';
 import 'package:lopitalo/core/sync/backend_credentials.dart';
 import 'package:lopitalo/features/sync/data/background/backend_sync_scheduler.dart';
@@ -177,6 +185,8 @@ Future<void> initDi() async {
     ),
   );
   sl.registerLazySingleton(() => RunBackendSync(sl()));
+  sl.registerLazySingleton(() => RefreshApplicationData(sl(), sl()));
+  sl.registerFactory(() => ApplicationRefreshCubit(sl()));
   sl.registerLazySingleton(
     () => BackendSyncScheduler(sl(), sl(), sl(), sl()),
     dispose: (scheduler) => scheduler.stop(),
@@ -476,6 +486,22 @@ Future<void> initDi() async {
   );
   sl.registerLazySingleton(() => ReconcileDischargeNotifications(sl()));
   sl.registerFactory(() => DischargeNotificationsCubit(sl(), sl()));
+  sl.registerLazySingleton<UnseenNotificationGateway>(
+    SystemUnseenNotificationGateway.new,
+  );
+  sl.registerLazySingleton(
+    () => UnseenNotificationsLocalDataSource(
+      manager: sl(),
+      current: sl(),
+      reader: sl(),
+      gateway: sl(),
+    ),
+  );
+  sl.registerLazySingleton<UnseenNotificationsRepository>(
+    () => UnseenNotificationsRepositoryImpl(sl()),
+  );
+  sl.registerLazySingleton(() => ReconcileUnseenNotifications(sl()));
+  sl.registerFactory(() => UnseenNotificationsCubit(sl(), sl()));
   sl.registerFactory<UsersBloc>(
     () => UsersBloc(
       getStaffData: sl(),
@@ -484,6 +510,7 @@ Future<void> initDi() async {
       publishInvitation: sl(),
       setSuspended: sl(),
       updateAssignment: sl(),
+      watch: sl(),
     ),
   );
   sl.registerFactory<AuditBloc>(
@@ -498,10 +525,12 @@ Future<void> initDi() async {
       watchActivity: sl(),
     ),
   );
+  sl.registerLazySingleton(() => SaveSettingsService(sl(), sl()));
   sl.registerFactory<SettingsBloc>(
     () => SettingsBloc(
       getData: sl(),
       savePriorities: sl(),
+      saveService: sl(),
       saveRole: sl(),
       setTextSize: sl(),
       saveShifts: sl(),

@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
-import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
@@ -48,15 +47,6 @@ class ClinicalFollowupView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SectionHeader(title: 'Évolution clinique'),
-          if (file.canAddClinical)
-            Padding(
-              padding: const EdgeInsets.all(AppDimens.space16),
-              child: AppButton(
-                label: 'Ajouter au suivi clinique',
-                onPressed: () =>
-                    ClinicalFollowupSheet.show(context, file.admissionId),
-              ),
-            ),
           if (file.clinicalHistory.isEmpty)
             const EmptyState(
               icon: AppIcons.document,

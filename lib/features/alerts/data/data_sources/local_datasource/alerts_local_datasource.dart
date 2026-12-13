@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
@@ -562,7 +563,7 @@ class AlertsLocalDataSource {
     );
   }
 
-  /// Auteur de la dernière visite : relevé ou note « vu ».
+  /// Auteur du dernier relevé ou suivi clinique du séjour.
   Future<String> _lastSeenBy(OpenStay s) async {
     final note =
         await (_db.select(_db.clinicalNotes)
@@ -570,7 +571,8 @@ class AlertsLocalDataSource {
                 (n) =>
                     n.deletedAt.isNull() &
                     n.admissionId.equals(s.admission.id) &
-                    n.kind.equals('seen'),
+                    n.kind.isIn(ClinicalSection.values.map((s) => s.code)) &
+                    n.writtenAt.isBiggerOrEqualValue(s.admission.admittedAt),
               )
               ..orderBy([(n) => OrderingTerm.desc(n.writtenAt)])
               ..limit(1))
@@ -578,7 +580,11 @@ class AlertsLocalDataSource {
     final reading =
         await (_db.select(_db.vitalReadings)
               ..where(
-                (r) => r.deletedAt.isNull() & r.patientId.equals(s.patient.id),
+                (r) =>
+                    r.deletedAt.isNull() &
+                    r.patientId.equals(s.patient.id) &
+                    r.admissionId.equals(s.admission.id) &
+                    r.takenAt.isBiggerOrEqualValue(s.admission.admittedAt),
               )
               ..orderBy([(r) => OrderingTerm.desc(r.takenAt)])
               ..limit(1))

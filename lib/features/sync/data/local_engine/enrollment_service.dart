@@ -69,12 +69,14 @@ class EnrollmentService {
     try {
       await keyStore.load(id);
     } on StateError {
-      await _authorize();
+      // Le partage des données est ouvert à tout appareil actif, sans droit
+      // de gestion. L’enrôlement reste contrôlé séparément par _authorize.
+      await OperationVerifier(manager.db, id).device(context.value.deviceId);
       final devices = await (manager.db.select(
         manager.db.devices,
       )..where((d) => d.establishmentId.equals(id))).get();
       if (devices.length != 1 || devices.single.id != context.value.deviceId) {
-        throw StateError('Clé absente : un nouvel enrôlement est nécessaire.');
+        throw const LocalSharingKeyMissing();
       }
       await keyStore.create(id);
     }

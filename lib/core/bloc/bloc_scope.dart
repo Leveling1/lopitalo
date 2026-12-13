@@ -1,3 +1,6 @@
+import 'package:lopitalo/features/alerts/presentation/bloc/unseen_notifications_cubit.dart';
+import 'package:lopitalo/features/sync/presentation/bloc/application_refresh_cubit.dart';
+import 'package:lopitalo/features/sync/presentation/widgets/application_refresh_boundary.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/lab_result_notifications_cubit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,9 +37,16 @@ class BlocScope extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider<ApplicationRefreshCubit>(
+          create: (_) => sl<ApplicationRefreshCubit>(),
+        ),
         BlocProvider<LabResultNotificationsCubit>(
           lazy: false,
           create: (_) => sl<LabResultNotificationsCubit>(),
+        ),
+        BlocProvider<UnseenNotificationsCubit>(
+          lazy: false,
+          create: (_) => sl<UnseenNotificationsCubit>(),
         ),
         BlocProvider<DischargeNotificationsCubit>(
           lazy: false,
@@ -90,7 +100,7 @@ class BlocScope extends StatelessWidget {
           create: (_) => sl<SettingsBloc>()..add(const SettingsRequested()),
         ),
       ],
-      child: child,
+      child: ApplicationRefreshBoundary(child: child),
     );
   }
 }

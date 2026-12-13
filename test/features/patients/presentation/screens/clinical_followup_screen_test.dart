@@ -63,6 +63,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Vu'), findsNothing);
+      expect(find.text('Marquer « vu »'), findsNothing);
       final tabs = tester.widget<AppTabs>(find.byType(AppTabs));
       expect(tabs.labels.take(4), [
         'Résumé',
@@ -92,7 +94,7 @@ void main() {
       await tester.ensureVisible(find.text('Suivi clinique').first);
       await tester.tap(find.text('Suivi clinique').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ajouter au suivi clinique'));
+      await tester.tap(find.text('Ajouter un suivi clinique'));
       await tester.pumpAndSettle();
       final level = bloc.state.data!.selected!.priorityLevels.firstWhere(
         (l) => l.id != bloc.state.data!.selected!.priorityId,
@@ -140,7 +142,7 @@ void main() {
       await tester.tap(find.text('Suivi clinique').first);
       await tester.pumpAndSettle();
       expect(find.text('Aucun suivi clinique'), findsOneWidget);
-      await tester.tap(find.text('Ajouter au suivi clinique'));
+      await tester.tap(find.text('Ajouter un suivi clinique'));
       await tester.pumpAndSettle();
       expect(find.byType(ClinicalFollowupSheet), findsOneWidget);
       expect(find.byType(AppInput), findsNWidgets(4));

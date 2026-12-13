@@ -63,6 +63,7 @@ class AlertItem extends Equatable {
     time,
     triggeredAt,
     duration,
+    urgent,
   ];
 }
 
@@ -112,7 +113,7 @@ class AlertDetailInfo extends Equatable {
   final List<(String, String)> facts;
 
   @override
-  List<Object?> get props => [alert, patient, priority, facts];
+  List<Object?> get props => [alert, patient, priority, tone, facts];
 }
 
 /// Examen urgent pas encore reçu au laboratoire.

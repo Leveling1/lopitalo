@@ -3,6 +3,7 @@ import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import '../../domain/repositories/local_sync_repository.dart';
 import '../local_engine/local_sync_engine.dart';
+import '../local_engine/transit_cipher.dart';
 
 class LocalSyncRepositoryImpl implements LocalSyncRepository {
   LocalSyncRepositoryImpl(this.engine);
@@ -81,10 +82,17 @@ class LocalSyncRepositoryImpl implements LocalSyncRepository {
         case LocalSyncAction.nextQr:
           return const Right(LocalSyncResult());
       }
+    } on LocalSharingKeyMissing {
+      return const Left(
+        LocalSyncFailure(
+          'La clé de partage local manque sur ce téléphone. '
+          'Un nouvel enrôlement auprès d’un gestionnaire des appareils est nécessaire.',
+        ),
+      );
     } catch (_) {
       return const Left(
         LocalSyncFailure(
-          'Échange refusé. Vérifiez le QR, les droits et le réseau local, puis réessayez.',
+          'Échange impossible. Vérifiez le QR et la connexion locale entre les téléphones, puis réessayez.',
         ),
       );
     }

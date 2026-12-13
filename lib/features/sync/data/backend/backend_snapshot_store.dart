@@ -10,7 +10,7 @@ class BackendSnapshotStore {
   final AppDatabase db;
   final String establishmentId;
 
-  Future<void> apply(Map<String, Object?> snapshot) async {
+  Future<bool> apply(Map<String, Object?> snapshot) async {
     final name = snapshot['table']! as String;
     if (!OperationVerifier.permissions.containsKey(name)) {
       throw StateError('Table interdite.');
@@ -108,7 +108,7 @@ class BackendSnapshotStore {
             );
       }
     }
-    if (row.isEmpty) return;
+    if (row.isEmpty) return false;
     if (old == null) {
       await db.customInsert(
         'INSERT INTO "$name" (${row.keys.map((c) => '"$c"').join(',')}) '
@@ -123,5 +123,6 @@ class BackendSnapshotStore {
         updates: {info},
       );
     }
+    return true;
   }
 }

@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
-import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/charts/stay_timeline.dart';
 import 'package:lopitalo/core/widgets/data/app_tag.dart';
 import 'package:lopitalo/core/widgets/data/list_row.dart';
@@ -88,12 +87,11 @@ class FileHeader extends StatelessWidget {
   }
 }
 
-/// Alarme du patient ; [onSeen] ajoute le bouton « Vu ».
+/// Délai depuis le dernier suivi clinique ou relevé du patient.
 class FileAlarm extends StatelessWidget {
-  const FileAlarm({super.key, required this.file, this.onSeen});
+  const FileAlarm({super.key, required this.file});
 
   final PatientFile file;
-  final VoidCallback? onSeen;
 
   @override
   Widget build(BuildContext context) => file.archived
@@ -103,15 +101,6 @@ class FileAlarm extends StatelessWidget {
           icon: AppIcons.clock,
           title: file.alarm,
           subtitle: file.alarmDetail,
-          trailing: onSeen == null
-              ? null
-              : AppButton(
-                  label: 'Vu',
-                  style: AppButtonStyle.secondary,
-                  size: AppButtonSize.small,
-                  compact: true,
-                  onPressed: onSeen,
-                ),
         );
 }
 

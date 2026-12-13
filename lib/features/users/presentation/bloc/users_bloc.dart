@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:dartz/dartz.dart' show Either, Unit;
 import 'package:lopitalo/core/bloc/debounce.dart';
 import 'package:lopitalo/features/users/domain/usecases/filter_staff.dart';
@@ -18,6 +21,7 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
     required CreateStaffAccount createAccount,
     required IssueActivationCode issueCode,
     required SetAccountSuspended setSuspended,
+    WatchClinicalChanges? watch,
     PublishStaffInvitation? publishInvitation,
     UpdateStaffAssignment? updateAssignment,
   }) : _getStaffData = getStaffData,
@@ -60,7 +64,10 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
       );
       await _filter(emit);
     });
-    on<UsersRequested>((e, emit) => _load(emit));
+    on<UsersRequested>((e, emit) {
+      if (e.reset) emit(const UsersState());
+      return _load(emit);
+    }, transformer: (events, mapper) => events.asyncExpand(mapper));
     on<UsersMemberSelected>((e, emit) => _load(emit, selectedId: e.accountId));
     on<UsersAccountCreated>(
       (e, emit) => _issue(
@@ -71,6 +78,20 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
     );
     on<UsersCodeIssued>(_onCodeIssued);
     on<UsersSuspensionToggled>(_onSuspension);
+    _changes = watch
+        ?.call({ClinicalChange.session, ClinicalChange.data})
+        .listen(
+          (change) =>
+              add(UsersRequested(reset: change == ClinicalChange.session)),
+        );
+  }
+
+  StreamSubscription<ClinicalChange>? _changes;
+
+  @override
+  Future<void> close() async {
+    await _changes?.cancel();
+    return super.close();
   }
 
   final GetStaffData _getStaffData;

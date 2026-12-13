@@ -54,7 +54,15 @@ class HomeTodo extends Equatable {
   final String? admissionId;
 
   @override
-  List<Object?> get props => [bed, patient, priority, reason, alert];
+  List<Object?> get props => [
+    bed,
+    patient,
+    priority,
+    tone,
+    reason,
+    reasonKind,
+    alert,
+  ];
 }
 
 /// Un chiffre et son libellé.

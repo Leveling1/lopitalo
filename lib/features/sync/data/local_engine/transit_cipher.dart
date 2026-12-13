@@ -70,6 +70,11 @@ class TransitCipher {
   }
 }
 
+/// La clé partagée doit être récupérée par enrôlement, jamais remplacée seule.
+class LocalSharingKeyMissing implements Exception {
+  const LocalSharingKeyMissing();
+}
+
 /// Une clé par établissement, conservée séparément de la clé de la base.
 class EstablishmentKeyStore {
   EstablishmentKeyStore(this.store);

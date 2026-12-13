@@ -44,12 +44,18 @@ class AuditRecordScreen extends StatelessWidget {
                     children: [
                       AppChip(
                         label: 'Modifications',
+                        selected: !context.select<AuditBloc, bool>(
+                          (bloc) => bloc.state.accesses,
+                        ),
                         onTap: () => context.read<AuditBloc>().add(
                           const AuditFilterChanged(AuditFilter()),
                         ),
                       ),
                       AppChip(
                         label: 'Consultations du dossier',
+                        selected: context.select<AuditBloc, bool>(
+                          (bloc) => bloc.state.accesses,
+                        ),
                         onTap: () => context.read<AuditBloc>().add(
                           const AuditFilterChanged(
                             AuditFilter(),

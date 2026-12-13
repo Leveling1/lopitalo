@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/alerts_local_datasource.dart';
 import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
 import 'package:lopitalo/features/alerts/domain/repositories/alerts_repository.dart';
@@ -58,9 +59,9 @@ void main() {
     expect(data.settings.map((x) => x.label), contains('Patient non vu'));
   });
 
-  test('prioritaire non vu : alerte, puis « vu » la fait partir', () async {
+  test('prioritaire non vu : un suivi clinique fait partir l’alerte', () async {
     // Niveau 2 : « Prioritaire » dans le modèle.
-    await patientsSource(s).admit(fakeAdmission(level: 2));
+    final admission = await patientsSource(s).admit(fakeAdmission(level: 2));
     now = now.add(const Duration(hours: 6));
     var data = await alerts.readData();
     final alert = data.alerts.firstWhere((a) => a.kind == AlertKind.notSeen);
@@ -69,11 +70,14 @@ void main() {
     expect(data.detail!.alert.id, alert.id);
     expect(data.detail!.facts.first.$1, 'Dernière visite');
 
-    await alerts.markSeen(alert);
+    await patientsSource(s, now: now).addClinicalFollowup(
+      ClinicalFollowupInput(admission, {
+        ClinicalSection.monitoring: 'Surveillance fictive',
+      }),
+    );
     data = await alerts.readData();
     expect(data.alerts.where((a) => a.kind == AlertKind.notSeen), isEmpty);
-    expect(data.handled.single.title, alert.title);
-    expect(data.tabs.last, 'Traitées · 1');
+    expect((await s.reader.stay(admission)).lastSeenAt, now.toUtc());
   });
 
   test('examen urgent : alerte, repoussée, puis reçue', () async {

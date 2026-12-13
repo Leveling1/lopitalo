@@ -84,6 +84,7 @@ abstract final class AccessRules {
     AppRoutes.ward: AppAction.readPatients,
     AppRoutes.changeBed: AppAction.admitPatient,
     AppRoutes.rooms: AppAction.manageOrganization,
+    AppRoutes.settingsServices: AppAction.manageOrganization,
     AppRoutes.patients: AppAction.readPatients,
     AppRoutes.patientFile: AppAction.readPatients,
     AppRoutes.patientSearch: AppAction.readPatients,

@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/widgets/layout/app_data_refresh.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/sync_bloc.dart';
 import 'package:flutter/material.dart';
@@ -109,8 +110,14 @@ class _DesktopSync extends StatelessWidget {
                 trailing: AppButton(
                   label: 'Réessayer',
                   style: AppButtonStyle.secondary,
-                  onPressed: () =>
-                      context.read<SyncBloc>().add(const SyncRequested()),
+                  onPressed: () {
+                    final refresh = AppRefreshScope.maybeOf(context);
+                    if (refresh != null) {
+                      refresh.refresh();
+                    } else {
+                      context.read<SyncBloc>().add(const SyncRequested());
+                    }
+                  },
                 ),
               ),
             ),

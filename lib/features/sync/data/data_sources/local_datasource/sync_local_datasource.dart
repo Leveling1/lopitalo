@@ -127,7 +127,7 @@ class SyncLocalDataSource {
       db.establishments,
     )..where((e) => e.id.equals(id))).getSingle();
     final conflicts = await SyncConflictStore(db, context).read();
-    final last = peers.where((p) => p.transport != 'server').firstOrNull;
+    final last = peers.firstOrNull;
     final versions = conflicts.firstOrNull?.versions ?? <ConflictVersion>[];
     final checkpoint =
         await (db.select(db.backendSyncCheckpoints)..where(
@@ -143,8 +143,8 @@ class SyncLocalDataSource {
             ? 'Envoi automatique au serveur dès qu’une connexion est disponible.'
             : 'Dernier échange serveur : ${checkpoint!.lastSuccessAt!.toLocal()}.');
     return SyncData(
-      stateTitle: kIsWeb ? 'Partage local indisponible' : 'Partage local',
-      stateTitleDesktop: 'Synchronisation locale',
+      stateTitle: 'Synchronisation automatique',
+      stateTitleDesktop: 'Synchronisation automatique',
       stateDetail:
           '${kIsWeb ? "Le partage local nécessite un téléphone." : "Connectez les téléphones au même Wi-Fi, même sans internet."} $serverDetail',
       pendingCount: total,
@@ -156,6 +156,8 @@ class SyncLocalDataSource {
       countdown: '',
       partner: last == null
           ? 'Appareils du réseau local'
+          : last.transport == 'server'
+          ? 'Serveur'
           : known[last.peerDeviceId]?.label ?? last.peerDeviceId,
       sent: last?.sentCount ?? 0,
       toSend: last?.sentCount ?? 0,

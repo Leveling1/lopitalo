@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 abstract class LabResultNotificationGateway {
-  Future<void> show(int id);
+  Future<bool> show(int id);
 }
 
 /// Notification générique : aucun nom ni résultat clinique sur l'écran verrouillé.
@@ -10,13 +10,14 @@ class SystemLabResultNotificationGateway
     implements LabResultNotificationGateway {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
+  bool _asked = false;
 
   @override
-  Future<void> show(int id) async {
+  Future<bool> show(int id) async {
     if (kIsWeb ||
         (defaultTargetPlatform != TargetPlatform.android &&
             defaultTargetPlatform != TargetPlatform.iOS)) {
-      return;
+      return false;
     }
     if (!_ready) {
       await _plugin.initialize(
@@ -29,18 +30,27 @@ class SystemLabResultNotificationGateway
           ),
         ),
       );
-      final android = _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-      final ios = _plugin
-          .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin
-          >();
-      await android?.requestNotificationsPermission();
-      await ios?.requestPermissions(alert: true, sound: true, badge: false);
       _ready = true;
     }
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (!_asked) {
+      await android?.requestNotificationsPermission();
+      await ios?.requestPermissions(alert: true, sound: true, badge: false);
+      _asked = true;
+    }
+    // Un refus ne doit pas devenir un accusé définitif dans la base locale.
+    // Relire l'autorisation permet de reprendre après activation dans Android.
+    final allowed = android != null
+        ? await android.areNotificationsEnabled() ?? false
+        : (await ios?.checkPermissions())?.isAlertEnabled ?? false;
+    if (!allowed) return false;
     await _plugin.show(
       id: id,
       title: 'Résultat d’examen disponible',
@@ -58,5 +68,6 @@ class SystemLabResultNotificationGateway
         iOS: DarwinNotificationDetails(threadIdentifier: 'lab_results'),
       ),
     );
+    return true;
   }
 }

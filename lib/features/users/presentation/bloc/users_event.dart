@@ -9,7 +9,10 @@ sealed class UsersEvent extends Equatable {
 
 /// Demande les données (à l'ouverture, ou pour réessayer).
 final class UsersRequested extends UsersEvent {
-  const UsersRequested();
+  const UsersRequested({this.reset = false});
+  final bool reset;
+  @override
+  List<Object?> get props => [reset];
 }
 
 /// Ouvre la fiche d'un membre.

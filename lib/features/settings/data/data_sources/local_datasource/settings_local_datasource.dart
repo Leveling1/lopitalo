@@ -1,3 +1,4 @@
+import 'settings_services_store.dart';
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/access/current_account.dart';
@@ -117,13 +118,11 @@ class SettingsLocalDataSource {
             '${priorities.length} niveaux',
           ),
           const SettingEntry(SettingTopic.shifts, 'Heures de garde'),
-          const SettingEntry(SettingTopic.security, 'Réglages de sécurité'),
         ],
-        if (me.can(Permissions.organizationManage))
-          const SettingEntry(
-            SettingTopic.structure,
-            'Services, salles et lits',
-          ),
+        if (me.can(Permissions.organizationManage)) ...[
+          const SettingEntry(SettingTopic.services, 'Services'),
+          const SettingEntry(SettingTopic.structure, 'Salles et lits'),
+        ],
       ]),
       SettingGroup('Cet appareil', [
         const SettingEntry(SettingTopic.sync, 'Synchronisation'),
@@ -132,6 +131,9 @@ class SettingsLocalDataSource {
       ]),
     ];
     return SettingsData(
+      services: me.can(Permissions.organizationManage)
+          ? await _services.read()
+          : const [],
       establishment: establishment.name,
       groups: groups,
       levels: [
@@ -171,6 +173,14 @@ class SettingsLocalDataSource {
       canManageUsers: users,
     );
   });
+
+  SettingsServicesStore get _services => SettingsServicesStore(
+    manager: _manager,
+    writer: _writer,
+    current: _current,
+    context: _context,
+  );
+  Future<void> saveService(SettingsService service) => _services.save(service);
 
   Future<void> savePriority(AlarmLevel level) => savePriorities([level]);
 
@@ -310,6 +320,7 @@ class SettingsLocalDataSource {
     _current.value = await AccountDirectory(
       _manager,
     ).loadAccount(_current.value.accountId);
+    _context.notify(ClinicalChange.access);
     _context.notify(ClinicalChange.data);
   }
 

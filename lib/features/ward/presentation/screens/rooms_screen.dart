@@ -1,3 +1,5 @@
+import 'package:lopitalo/core/widgets/forms/app_dropdown.dart';
+import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/enums/enums.dart';
@@ -20,6 +22,7 @@ class RoomsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => WardBuilder(
     builder: (context, data) => AppPage(
+      refreshable: true,
       topBar: AppTopBar(
         title: 'Salles et lits',
         subtitle: '${data.service} · réservé aux administrateurs',
@@ -33,20 +36,39 @@ class RoomsScreen extends StatelessWidget {
               a.actionFailure != b.actionFailure,
           builder: (context, state) => ListView.separated(
             padding: const EdgeInsets.all(AppDimens.space16),
-            itemCount: data.rooms.length + 1,
+            itemCount: data.rooms.length + 2,
             separatorBuilder: (_, _) =>
                 const SizedBox(height: AppDimens.listGap),
             itemBuilder: (context, index) {
               final busy = state.actionStatus == LoadStatus.loading;
-              if (index < data.rooms.length) {
-                return RoomSettingsCard(room: data.rooms[index], busy: busy);
+              if (index == 0) {
+                return AppField(
+                  label: 'Service',
+                  child: AppDropdown(
+                    label: 'Choisir un service',
+                    value: data.serviceId,
+                    options: busy
+                        ? const []
+                        : [for (final service in data.services) service.id],
+                    optionLabel: (id) =>
+                        data.services.firstWhere((s) => s.id == id).name,
+                    onChanged: (id) =>
+                        context.read<WardBloc>().add(WardServiceSelected(id)),
+                  ),
+                );
+              }
+              if (index <= data.rooms.length) {
+                return RoomSettingsCard(
+                  room: data.rooms[index - 1],
+                  busy: busy,
+                );
               }
               return AppButton(
                 label: 'Ajouter une salle',
                 icon: AppIcons.add,
                 style: AppButtonStyle.secondary,
                 expand: true,
-                onPressed: busy
+                onPressed: busy || data.serviceId.isEmpty
                     ? null
                     : () async {
                         final bloc = context.read<WardBloc>();

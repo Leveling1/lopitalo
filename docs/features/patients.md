@@ -10,9 +10,17 @@ La priorité vient du catalogue de l'établissement ; le délai « non vu » se 
 
 **Fiche et listes** : la page Patients propose « Hospitalisés » et « Sortis » (séjours archivés), avec un filtre par service et tous les services accessibles par défaut. Ce filtre reste local à la liste, se conserve après relecture et ne change pas le service actif des autres écrans. Le menu du compte ne propose plus « Service affiché ». Les filtres restent disponibles même sans résultat. La feature conserve aussi les archives, la recherche et le dossier sélectionné, avec des liens vers constantes, examens, transmissions et historique. Le numéro `P-<appareil>-NNNN` est signalé comme provisoire tant que le serveur n'attribue pas le définitif. Les états sans dossier demandent d'ouvrir d'abord un patient.
 
+La fiche propose « Résumé », « Constantes », « Suivi clinique », « Examens »,
+« Notes », puis « Historique » avec le droit de consulter le journal. Le bouton
+fixé en bas suit l’onglet : nouveau relevé, ajout de suivi clinique, demande
+d’examen ou création de note. Il n’apparaît qu’avec le droit d’ajout correspondant,
+jamais dans l’historique ni pour un séjour terminé. La création de note ouvre
+directement le formulaire de transmission en mode note. Dans l’historique du
+dossier, la puce active distingue les modifications des consultations.
+
 **Actions** :
 
-- « Vu » ajoute une note `clinical_notes` de type `seen`, prise en compte par les alertes.
+- Le délai « Non vu depuis » repart du dernier suivi clinique (statut compris) ou relevé de constantes depuis l’admission. Sans saisie, il part de l’admission. Les boutons « Vu » sont retirés ; les anciennes notes `seen` et les transmissions ne réinitialisent pas ce délai.
 - La sortie écrit sa date, son auteur, son résumé et le statut choisi dans `admissions`. Les lectures d'occupation ne comptent plus ce séjour ; les archives le conservent.
 - Le changement de lit passe par la feature `ward`, avec contrôle du lit libre.
 

@@ -4,10 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
-import 'package:go_router/go_router.dart';
-import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
-import 'package:lopitalo/core/widgets/buttons/app_fab.dart';
 import 'package:lopitalo/core/widgets/buttons/app_icon_button.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
@@ -16,6 +13,7 @@ import 'package:lopitalo/core/widgets/navigation/app_tabs.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/patient_file_actions.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/file_tabs.dart';
+import 'package:lopitalo/features/patients/presentation/widgets/file_tab_action.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/patients_builder.dart';
 
 /// Fiche d'un patient : séjour, alarme, dernières constantes.
@@ -72,45 +70,28 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
                 ),
             ],
           ),
-          body: Stack(
+          fab: FileTabAction(file: file, tab: _tab),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppTabs(
-                    labels: [
-                      'Résumé',
-                      'Constantes',
-                      'Suivi clinique',
-                      'Examens',
-                      'Notes',
-                      'Suivi clinique',
-                      if (wide && context.allows(AppAction.readAudit))
-                        'Historique',
-                    ],
-                    selected: _tab,
-                    horizontalPadding: wide
-                        ? AppDimens.space16
-                        : AppDimens.space8,
-                    onChanged: (i) => setState(() => _tab = i),
-                  ),
-                  Expanded(
-                    child: wide && _tab == 0
-                        ? FilePanes(file: file)
-                        : FileTabBody(file: file, tab: _tab),
-                  ),
+              AppTabs(
+                labels: [
+                  'Résumé',
+                  'Constantes',
+                  'Suivi clinique',
+                  'Examens',
+                  'Notes',
+                  if (context.allows(AppAction.readAudit)) 'Historique',
                 ],
+                selected: _tab,
+                horizontalPadding: wide ? AppDimens.space16 : AppDimens.space8,
+                onChanged: (i) => setState(() => _tab = i),
               ),
-              if (!file.archived && context.allows(AppAction.recordVitals))
-                Positioned(
-                  right: wide ? AppDimens.space24 : AppDimens.space16,
-                  bottom: wide ? AppDimens.space36 : AppDimens.space16,
-                  child: AppFab(
-                    icon: AppIcons.vitalSigns,
-                    label: wide ? 'Nouveau relevé' : 'Relevé',
-                    onPressed: () => context.push(AppRoutes.vitalsNew),
-                  ),
-                ),
+              Expanded(
+                child: wide && _tab == 0
+                    ? FilePanes(file: file)
+                    : FileTabBody(file: file, tab: _tab),
+              ),
             ],
           ),
         );

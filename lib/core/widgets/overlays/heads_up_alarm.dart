@@ -8,19 +8,17 @@ import '../data/icon_box.dart';
 import '../icons/app_icon.dart';
 
 /// Alarme « non vu » : bandeau bleu marine affiché par-dessus l'écran en
-/// cours, avec l'action directe.
+/// cours.
 class HeadsUpAlarm extends StatelessWidget {
   const HeadsUpAlarm({
     super.key,
     required this.title,
     required this.detail,
-    required this.onSeen,
     required this.onLater,
   });
 
   final String title;
   final String detail;
-  final VoidCallback onSeen;
   final VoidCallback onLater;
 
   /// Affiche le bandeau en haut de l'écran ; il se retire après une action.
@@ -47,12 +45,7 @@ class HeadsUpAlarm extends StatelessWidget {
               child: child,
             ),
           ),
-          child: HeadsUpAlarm(
-            title: title,
-            detail: detail,
-            onSeen: close,
-            onLater: close,
-          ),
+          child: HeadsUpAlarm(title: title, detail: detail, onLater: close),
         ),
       ),
     );
@@ -101,14 +94,6 @@ class HeadsUpAlarm extends StatelessWidget {
             const SizedBox(height: AppDimens.space12),
             Row(
               children: [
-                Expanded(
-                  child: AppButton(
-                    label: 'Marquer « vu »',
-                    size: AppButtonSize.small,
-                    onPressed: onSeen,
-                  ),
-                ),
-                const SizedBox(width: AppDimens.space12),
                 Expanded(
                   child: AppButton(
                     label: 'Plus tard',

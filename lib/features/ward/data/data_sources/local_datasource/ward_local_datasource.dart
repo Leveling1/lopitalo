@@ -138,6 +138,7 @@ class WardLocalDataSource {
     final prefix = _nextLetter(rooms);
     return WardPlan(
       services: await _services(),
+      serviceId: unit?.id ?? '',
       service: unit?.name ?? '',
       patientCount: stays.length,
       freeCount: free.length,

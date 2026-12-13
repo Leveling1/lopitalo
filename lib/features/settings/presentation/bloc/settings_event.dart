@@ -97,3 +97,10 @@ final class SettingsShiftHourChanged extends SettingsEvent {
   @override
   List<Object?> get props => [hour, day];
 }
+
+final class SettingsServiceSaved extends SettingsEvent {
+  const SettingsServiceSaved(this.service);
+  final SettingsService service;
+  @override
+  List<Object?> get props => [service];
+}

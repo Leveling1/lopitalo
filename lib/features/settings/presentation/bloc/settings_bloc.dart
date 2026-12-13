@@ -17,12 +17,14 @@ part 'settings_state.dart';
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   SettingsBloc({
     required GetSettingsData getData,
+    required SaveSettingsService saveService,
     required SavePriorities savePriorities,
     required SaveSettingsRole saveRole,
     required SetSettingsTextSize setTextSize,
     required SaveShiftHours saveShifts,
     required WatchClinicalChanges watch,
-  }) : _getData = getData,
+  }) : _saveService = saveService,
+       _getData = getData,
        _savePriorities = savePriorities,
        _saveRole = saveRole,
        _setTextSize = setTextSize,
@@ -37,6 +39,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           add(SettingsRequested(reset: change == ClinicalChange.session)),
     );
   }
+  final SaveSettingsService _saveService;
   final GetSettingsData _getData;
   final SavePriorities _savePriorities;
   final SaveSettingsRole _saveRole;
@@ -49,6 +52,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     Emitter<SettingsState> emit,
   ) async {
     switch (event) {
+      case SettingsServiceSaved():
+        await _act(emit, () => _saveService(event.service));
       case SettingsPriorityFieldChanged():
         final saved = state.data?.levels
             .where((p) => p.id == event.id)

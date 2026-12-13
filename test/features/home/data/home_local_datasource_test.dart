@@ -33,8 +33,12 @@ void main() {
   });
 
   test('prioritaire non vu : alarme et « à voir maintenant »', () async {
-    await patientsSource(s).admit(fakeAdmission(level: 2));
-    await patientsSource(s).admit(fakeAdmission(firstName: 'Jean', level: 0));
+    now = DateTime(2026, 12, 13, 10);
+    await patientsSource(s, now: now).admit(fakeAdmission(level: 2));
+    await patientsSource(
+      s,
+      now: now,
+    ).admit(fakeAdmission(firstName: 'Jean', level: 0));
     now = now.add(const Duration(hours: 3));
     final data = await home.readOverview();
     expect(data.alarm!.title, startsWith('Lit A1 · non vu depuis'));

@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/settings/presentation/screens/settings_services_screen.dart';
 import 'package:lopitalo/features/ward/presentation/screens/ward_services_screen.dart';
 import 'package:lopitalo/features/settings/presentation/screens/settings_shifts_screen.dart';
 import 'package:lopitalo/features/settings/presentation/screens/settings_security_screen.dart';
@@ -87,7 +88,7 @@ final List<RouteBase> mainRoutes = [
   _push(AppRoutes.settingsRole, const SettingsRoleScreen()),
   _push(AppRoutes.settingsTextSize, const SettingsTextSizeScreen()),
   _push(AppRoutes.settingsShifts, const SettingsShiftsScreen()),
-  _push(AppRoutes.settingsSecurity, const SettingsSecurityScreen()),
+  _push(AppRoutes.settingsServices, const SettingsServicesScreen()),
   _push(
     AppRoutes.settingsDeviceLock,
     const SettingsSecurityScreen(deviceLock: true),

@@ -29,10 +29,28 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
   final DateTime Function() now;
   final int maxRounds;
 
+  Future<Either<Failure, BackendSyncResult>>? _active;
+
   @override
-  Future<Either<Failure, BackendSyncResult>> synchronize() async {
-    if (!backend.configured || !manager.isOpen || !context.hasValue) {
-      return const Right(BackendSyncResult(skipped: true));
+  Future<Either<Failure, BackendSyncResult>> synchronize() =>
+      _active ??= _synchronize().whenComplete(() => _active = null);
+
+  Future<Either<Failure, BackendSyncResult>> _synchronize() async {
+    if (!backend.configured) {
+      return const Right(
+        BackendSyncResult(
+          skipped: true,
+          skipReason: BackendSyncSkipReason.unconfigured,
+        ),
+      );
+    }
+    if (!manager.isOpen || !context.hasValue) {
+      return const Right(
+        BackendSyncResult(
+          skipped: true,
+          skipReason: BackendSyncSkipReason.unattached,
+        ),
+      );
     }
     final device = context.value;
     final db = manager.db;
@@ -53,7 +71,13 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
         );
       }
       acquired = await store.acquire(owner, now().toUtc());
-      if (!acquired) return const Right(BackendSyncResult(skipped: true));
+      if (!acquired)
+        return const Right(
+          BackendSyncResult(
+            skipped: true,
+            skipReason: BackendSyncSkipReason.busy,
+          ),
+        );
       var sent = 0;
       var received = 0;
       for (var round = 0; round < maxRounds; round++) {

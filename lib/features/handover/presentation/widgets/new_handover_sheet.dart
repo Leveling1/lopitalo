@@ -20,22 +20,30 @@ import 'package:lopitalo/features/handover/domain/entities/handover_data.dart';
 
 /// Nouvelle transmission : note ou tâche (avec heure et destinataire).
 class NewHandoverSheet extends StatefulWidget {
-  const NewHandoverSheet({super.key, required this.data});
+  const NewHandoverSheet({
+    super.key,
+    required this.data,
+    this.initialTask = true,
+  });
 
   final HandoverData data;
+  final bool initialTask;
 
-  static Future<void> show(BuildContext context, HandoverData data) =>
-      showAppSheet<void>(
-        context: context,
-        builder: (_) => NewHandoverSheet(data: data),
-      );
+  static Future<void> show(
+    BuildContext context,
+    HandoverData data, {
+    bool initialTask = true,
+  }) => showAppSheet<void>(
+    context: context,
+    builder: (_) => NewHandoverSheet(data: data, initialTask: initialTask),
+  );
 
   @override
   State<NewHandoverSheet> createState() => _NewHandoverSheetState();
 }
 
 class _NewHandoverSheetState extends State<NewHandoverSheet> {
-  bool _task = true;
+  late bool _task = widget.initialTask;
   late int _time = widget.data.taskTime;
   int _recipient = 0;
   DateTime? _customDueAt;

@@ -26,6 +26,7 @@ class SettingsTestStack {
   late final saveShifts = SaveShiftHours(repository, clinic.current);
   SettingsBloc bloc() => SettingsBloc(
     getData: getData,
+    saveService: SaveSettingsService(repository, clinic.current),
     savePriorities: savePriorities,
     saveRole: saveRole,
     setTextSize: setTextSize,

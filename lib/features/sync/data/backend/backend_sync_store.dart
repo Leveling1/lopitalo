@@ -132,18 +132,29 @@ class BackendSyncStore {
         page.operations.length > request.limit) {
       throw StateError('Acquittement serveur incohérent.');
     }
+    var count = 0;
     await _installDevices(page.devices);
     for (final snapshot in page.snapshots.where((s) => s['baseline'] == true)) {
-      await BackendSnapshotStore(db, device.establishmentId).apply(snapshot);
+      if (await BackendSnapshotStore(
+        db,
+        device.establishmentId,
+      ).apply(snapshot)) {
+        count++;
+      }
     }
     // Le serveur a contrôlé les droits au moment de l'acceptation. Refaire ce
     // contrôle avec les droits actuels empêcherait de rejouer l'historique.
-    final count = await JournalStore(
+    count += await JournalStore(
       db,
       device.establishmentId,
     ).receive(page.operations, trustedServer: true);
     for (final snapshot in page.snapshots.where((s) => s['baseline'] != true)) {
-      await BackendSnapshotStore(db, device.establishmentId).apply(snapshot);
+      if (await BackendSnapshotStore(
+        db,
+        device.establishmentId,
+      ).apply(snapshot)) {
+        count++;
+      }
     }
     final ids = {...page.acknowledgedIds, ...page.operations.map((o) => o.id)};
     for (final id in ids) {

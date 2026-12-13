@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/notifications/background_unseen_notifications.dart';
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
@@ -44,6 +45,8 @@ void backendSyncDispatcher() {
         clinical: ClinicalContext(),
         maxRounds: 1,
       ).synchronize();
+      // Reprendre les nouvelles priorités avant de refermer l'isolate.
+      if (!await reconcileBackgroundUnseenNotifications(manager)) return false;
       return await result.fold<Future<bool>>(
         (f) async => f is! ConnectionFailure && f is! StorageFailure,
         (r) async {

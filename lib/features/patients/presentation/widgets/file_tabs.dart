@@ -1,7 +1,6 @@
 import 'package:lopitalo/core/widgets/access/access_gate.dart';
 import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -12,7 +11,6 @@ import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
-import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/file_parts.dart';
 
 import 'clinical_followup_view.dart';
@@ -70,12 +68,7 @@ class FileTabBody extends StatelessWidget {
             AppDimens.space16,
             AppDimens.space0,
           ),
-          child: FileAlarm(
-            file: file,
-            onSeen: context.allows(AppAction.markSeen)
-                ? () => context.read<PatientsBloc>().add(const PatientSeen())
-                : null,
-          ),
+          child: FileAlarm(file: file),
         ),
         LastReading(file: file),
         ClinicalFollowupSummary(file: file),
@@ -104,14 +97,7 @@ class FileTabBody extends StatelessWidget {
           ),
         ),
       ],
-      3 => [
-        FileExams(
-          file: file,
-          onRequest: file.archived || !context.allows(AppAction.requestExam)
-              ? null
-              : () => context.push(AppRoutes.labRequest),
-        ),
-      ],
+      3 => [FileExams(file: file)],
       4 => [LastNote(file: file)],
       _ => [
         AccessGate(
@@ -151,21 +137,7 @@ class FilePanes extends StatelessWidget {
             FileHeader(file: file),
             Padding(
               padding: const EdgeInsets.all(AppDimens.space16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FileAlarm(file: file),
-                  const SizedBox(height: AppDimens.space10),
-                  if (!file.archived && context.allows(AppAction.markSeen))
-                    AppButton(
-                      label: 'Marquer « vu »',
-                      icon: AppIcons.checkCircle,
-                      style: AppButtonStyle.secondary,
-                      onPressed: () =>
-                          context.read<PatientsBloc>().add(const PatientSeen()),
-                    ),
-                ],
-              ),
+              child: FileAlarm(file: file),
             ),
           ],
         ),

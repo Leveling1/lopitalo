@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../layout/app_shell.dart';
 import 'app_loading.dart';
 
 /// Construit un écran dès que les données de son bloc sont lues ; sinon
@@ -27,10 +28,14 @@ class DataBuilder<B extends StateStreamable<S>, S, T> extends StatelessWidget {
       builder: (context, state) {
         final data = select(state);
         if (data != null) return builder(context, data);
-        if (failed(state)) {
-          return AppErrorView(onRetry: () => onRetry(context));
-        }
-        return const AppLoading();
+        final content = failed(state)
+            ? AppErrorView(onRetry: () => onRetry(context))
+            : const AppLoading();
+        // Certains écrans ne créent leur page qu'une fois les données lues.
+        // La coque de navigation seule ne remplace pas cette page.
+        return context.findAncestorWidgetOfExactType<AppPage>() == null
+            ? AppPage(body: content)
+            : content;
       },
     );
   }

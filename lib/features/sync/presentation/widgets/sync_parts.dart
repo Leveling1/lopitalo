@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/widgets/layout/app_data_refresh.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/sync_bloc.dart';
@@ -64,8 +65,14 @@ class SyncStateCard extends StatelessWidget {
                   AppLinkButton(
                     label: link!,
                     dense: true,
-                    onPressed: () =>
-                        context.read<SyncBloc>().add(const SyncRequested()),
+                    onPressed: () {
+                      final refresh = AppRefreshScope.maybeOf(context);
+                      if (refresh != null) {
+                        refresh.refresh();
+                      } else {
+                        context.read<SyncBloc>().add(const SyncRequested());
+                      }
+                    },
                   ),
               ],
             ),

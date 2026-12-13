@@ -102,7 +102,7 @@ void main() {
     );
   });
 
-  test('alarme « non vu » puis « vu »', () async {
+  test('un ancien marquage « vu » ne réinitialise pas le délai', () async {
     final id = await source.admit(fakeAdmission());
     final later = patientsSource(
       s,
@@ -113,7 +113,7 @@ void main() {
     expect(file.alarmDetail, 'Alarme à 2 h');
     await later.markSeen(id);
     file = (await later.readData(id)).selected!;
-    expect(file.unseen, isFalse);
+    expect(file.unseen, isTrue);
   });
 
   test("l'ouverture du dossier est tracée une fois par période", () async {

@@ -1,3 +1,4 @@
+import 'app_data_refresh.dart';
 import 'package:flutter/material.dart';
 
 import '../../routes/page_location.dart';
@@ -137,6 +138,7 @@ class AppPage extends StatelessWidget {
     this.background,
     this.fab,
     this.navigation = false,
+    this.refreshable,
   });
 
   final PreferredSizeWidget? topBar;
@@ -149,6 +151,9 @@ class AppPage extends StatelessWidget {
   /// pour sa route.
   final bool navigation;
 
+  /// Les formulaires avec pied de page préservent leur saisie en cours.
+  final bool? refreshable;
+
   @override
   Widget build(BuildContext context) {
     final bg = background ?? context.palette.background;
@@ -159,7 +164,13 @@ class AppPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: bg,
       appBar: topBar ?? AppStatusBar(background: bg),
-      body: SafeArea(top: false, bottom: bottom == null, child: body),
+      body: SafeArea(
+        top: false,
+        bottom: bottom == null,
+        child: (refreshable ?? (navigation || footer == null))
+            ? AppDataRefresh(child: body)
+            : body,
+      ),
       bottomNavigationBar: bottom,
       floatingActionButton:
           fab ?? (path == null ? null : scope!.fab(context, path)),

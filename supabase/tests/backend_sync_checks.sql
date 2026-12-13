@@ -24,6 +24,8 @@ begin
  page := public.sync_exchange(s.device,gen_random_uuid(),null,jsonb_build_array(op),100);
  assert page->'acknowledged_ids'=jsonb_build_array(op->>'id');
  assert jsonb_array_length(page->'snapshots')>0;
+ assert not exists(select 1 from jsonb_array_elements(page->'devices') d where d->>'device_id' is null), 'Origine technique du registre absente';
+ assert not exists(select 1 from jsonb_array_elements(page->'snapshots') x where x->'row' ? 'device_id' and x->'row'->>'device_id' is null), 'Origine technique de copie absente';
  assert exists(select 1 from public.patients where id=s.patient and status='active' and file_number='1');
  assert not exists(select 1 from jsonb_array_elements(page->'devices') d where d ? 'token_hash');
  assert not exists(select 1 from jsonb_array_elements(page->'snapshots') x where x->>'table'='accounts' and (x->'row' ? 'password_hash' or x->'row' ? 'activation_code_hash'));
@@ -54,6 +56,30 @@ begin
  end;
  assert (select count(*) from public.ops)=before_count;
  assert (select first_name from public.patients where id=s.patient)='Fictif';
+ -- Régression : les champs facultatifs SQLite ne bloquent pas tout le lot.
+ declare
+   admission uuid:=gen_random_uuid(); exam uuid:=gen_random_uuid(); request uuid:=gen_random_uuid(); unit_id uuid;
+ begin
+   select id into unit_id from public.units where establishment_id=s.tenant limit 1;
+   insert into public.exam_types(id,establishment_id,updated_at,name,result_kind)
+     values(exam,s.tenant,'test','Examen fictif','text');
+   op := pg_temp.sync_op('admissions',admission,'insert',jsonb_build_object(
+     'patient_id',s.patient,'unit_id',unit_id,'admitted_at',extract(epoch from now())::bigint,'status_id',null,
+     'created_at',extract(epoch from now())::bigint,'created_by',s.account),20);
+   bad := pg_temp.sync_op('exam_requests',request,'insert',jsonb_build_object(
+     'patient_id',s.patient,'exam_type_id',exam,'requested_at',extract(epoch from now())::bigint,
+     'performing_unit_id',null,'requesting_unit_id',null,'requested_by',null,
+     'created_at',extract(epoch from now())::bigint,'created_by',s.account),21);
+   page := public.sync_exchange(s.device,gen_random_uuid(),null,jsonb_build_array(op,bad),100);
+   assert jsonb_array_length(page->'acknowledged_ids')=2;
+   assert exists(select 1 from public.admissions where id=admission and status_id is null);
+   assert exists(select 1 from public.exam_requests where id=request and performing_unit_id is null);
+   op := pg_temp.sync_op('devices',s.device,'insert',jsonb_build_object(
+     'account_id',s.account,'public_key',encode(decode(repeat('01',32),'hex'),'base64'),
+     'platform','macos','enrolled_at',extract(epoch from now())::bigint),22);
+   perform public.sync_exchange(s.device,gen_random_uuid(),null,jsonb_build_array(op),100);
+   assert (select platform from public.devices where id=s.device)='macos';
+ end;
  -- Rejeu d'enveloppe refusé et remplacement de clé refusé.
  n := 1;
  begin
@@ -108,5 +134,25 @@ begin
    raise exception 'Élévation de droits acceptée';
  exception when insufficient_privilege then null;
  end;
+end $$;
+-- Une modification de chambre est persistée et distribuée au même tenant.
+do $$
+declare s record; owner public.accounts%rowtype; creator uuid; receiver uuid:=gen_random_uuid();
+ room uuid:=gen_random_uuid(); unit_id uuid; op jsonb; page jsonb;
+begin
+ select * into s from sync_test_state;
+ select * into owner from public.accounts where auth_provider_id=s.actor::text;
+ select id into creator from public.devices where account_id=owner.id limit 1;
+ select id into unit_id from public.units where establishment_id=owner.establishment_id limit 1;
+ insert into public.rooms(id,establishment_id,unit_id,name,prefix,updated_at)
+  values(room,owner.establishment_id,unit_id,'Chambre fictive source','F','bootstrap:test');
+ update sync_test_state set account=owner.id,device=creator;
+ op := pg_temp.sync_op('rooms',room,'update','{"name":"Chambre fictive modifiée","prefix":"G"}',100);
+ page := public.sync_exchange(creator,gen_random_uuid(),null,jsonb_build_array(op),100);
+ assert exists(select 1 from public.rooms where id=room and name='Chambre fictive modifiée' and prefix='G');
+ perform public.sync_identity(receiver,owner.id,encode(decode(repeat('04',32),'hex'),'base64'),s.actor,null);
+ page := public.sync_exchange(receiver,gen_random_uuid(),null,'[]',100);
+ assert page->>'establishment_id'=owner.establishment_id::text;
+ assert exists(select 1 from jsonb_array_elements(page->'operations') x where x->>'id'=op->>'id'), 'La chambre manque dans le flux du second appareil';
 end $$;
 rollback;

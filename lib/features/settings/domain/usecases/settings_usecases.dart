@@ -108,3 +108,21 @@ class SavePriorities extends UseCase<Unit, List<AlarmLevel>> {
     return repository.savePriorities(levels);
   }
 }
+
+class SaveSettingsService extends UseCase<Unit, SettingsService> {
+  SaveSettingsService(this.repository, this.current);
+  final SettingsRepository repository;
+  final CurrentAccountHolder current;
+  @override
+  Future<Either<Failure, Unit>> call(SettingsService service) async {
+    final denied = current.deniedUnless({Permissions.organizationManage});
+    if (denied != null) return Left(denied);
+    if (service.name.trim().isEmpty ||
+        !{'care', 'technical'}.contains(service.kind)) {
+      return const Left(
+        ValidationFailure('Indiquez un nom et un type de service valide.'),
+      );
+    }
+    return repository.saveService(service);
+  }
+}

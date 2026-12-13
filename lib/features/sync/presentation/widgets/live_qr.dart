@@ -1,4 +1,6 @@
 import 'package:lopitalo/core/widgets/overlays/app_sheet.dart';
+import 'package:lopitalo/core/access/app_access.dart';
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
 import 'enrollment_accounts_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -77,30 +79,35 @@ class _LiveQrState extends State<LiveQr> {
                     const LocalSyncRequested(LocalSyncAction.exportQr),
                   ),
           ),
-          const SizedBox(height: AppDimens.space8),
-          AppButton(
-            label: 'Enrôler un téléphone',
-            style: AppButtonStyle.secondary,
-            onPressed: state.busy
-                ? null
-                : () async {
-                    final bloc = context.read<SyncBloc>();
-                    final account = await showAppSheet<String>(
-                      context: context,
-                      builder: (_) => BlocProvider.value(
-                        value: bloc,
-                        child: const EnrollmentAccountsSheet(),
-                      ),
-                    );
-                    if (account != null && !bloc.isClosed) {
-                      bloc.add(
-                        LocalSyncRequested(
-                          LocalSyncAction.enroll,
-                          value: account,
-                        ),
-                      );
-                    }
-                  },
+          AccessGate(
+            action: AppAction.manageDevices,
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppDimens.space8),
+              child: AppButton(
+                label: 'Enrôler un téléphone',
+                style: AppButtonStyle.secondary,
+                onPressed: state.busy
+                    ? null
+                    : () async {
+                        final bloc = context.read<SyncBloc>();
+                        final account = await showAppSheet<String>(
+                          context: context,
+                          builder: (_) => BlocProvider.value(
+                            value: bloc,
+                            child: const EnrollmentAccountsSheet(),
+                          ),
+                        );
+                        if (account != null && !bloc.isClosed) {
+                          bloc.add(
+                            LocalSyncRequested(
+                              LocalSyncAction.enroll,
+                              value: account,
+                            ),
+                          );
+                        }
+                      },
+              ),
+            ),
           ),
         ],
       ],

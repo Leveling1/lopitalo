@@ -8,6 +8,7 @@ enum SettingTopic {
   textSize,
   info,
   structure,
+  services,
   roles,
   priorities,
   labExams,
@@ -89,6 +90,7 @@ class SettingsRole extends Equatable {
 
 class SettingsData extends Equatable {
   const SettingsData({
+    this.services = const [],
     required this.establishment,
     required this.groups,
     required this.levels,
@@ -100,6 +102,7 @@ class SettingsData extends Equatable {
     required this.canManageSettings,
     required this.canManageUsers,
   });
+  final List<SettingsService> services;
   final String establishment;
   final List<SettingGroup> groups;
   List<SettingGroup> get tabletGroups => groups;
@@ -128,6 +131,7 @@ class SettingsData extends Equatable {
   @override
   List<Object?> get props => [
     establishment,
+    services,
     groups,
     levels,
     roleItems,
@@ -138,4 +142,19 @@ class SettingsData extends Equatable {
     canManageSettings,
     canManageUsers,
   ];
+}
+
+/// Service configurable, identifié indépendamment de son nom.
+class SettingsService extends Equatable {
+  const SettingsService({
+    this.id = '',
+    required this.name,
+    this.shortName = '',
+    this.kind = 'care',
+  });
+  final String id, name, shortName, kind;
+  String get kindLabel =>
+      kind == 'technical' ? 'Plateau technique' : 'Service de soins';
+  @override
+  List<Object?> get props => [id, name, shortName, kind];
 }

@@ -4,6 +4,7 @@ import '../entities/settings_data.dart';
 
 abstract class SettingsRepository {
   Future<Either<Failure, SettingsData>> getSettingsData();
+  Future<Either<Failure, Unit>> saveService(SettingsService service);
   Future<Either<Failure, Unit>> savePriority(AlarmLevel level);
   Future<Either<Failure, Unit>> savePriorities(List<AlarmLevel> levels);
   Future<Either<Failure, Unit>> saveRole(SettingsRole role);

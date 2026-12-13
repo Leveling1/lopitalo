@@ -1,4 +1,5 @@
 import '../local_engine/sync_test_stack.dart';
+import 'package:lopitalo/features/users/data/data_sources/local_datasource/users_local_datasource.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/database/local_writer.dart';
@@ -288,6 +289,51 @@ void main() {
         'Reçu fictif',
       );
       expect(await store().pending(), isEmpty);
+    },
+  );
+
+  test(
+    'une activation serveur actualise le personnel après synchronisation',
+    () async {
+      final id = await c.t.writer.insert('accounts', {
+        'username': 'FICTIF-activation',
+        'last_name': 'Personnel fictif',
+        'first_name': 'Exemple',
+        'status': 'pending',
+        'activation_code_hash': 'empreinte-locale-fictive',
+      });
+      final db = c.t.manager.db;
+      final users = UsersLocalDataSource(
+        manager: c.t.manager,
+        writer: c.t.writer,
+        sessions: c.sessions,
+      );
+      final current = await users.readStaff(id);
+      expect(current.selected.isPending, true);
+      final journalSize = (await db.select(db.ops).get()).length;
+      backend.respond = (r) async => backend.page(
+        r,
+        snapshots: [
+          {
+            'table': 'accounts',
+            'row': {
+              'id': id,
+              'establishment_id': c.t.context.value.establishmentId,
+              'status': 'active',
+              'activated_at': DateTime.now().toUtc().toIso8601String(),
+              'activation_attempts': 0,
+              'updated_at':
+                  '${(DateTime.now().millisecondsSinceEpoch + 1000).toString().padLeft(15, '0')}-0000-server',
+            },
+          },
+        ],
+      );
+      expect((await repository().synchronize()).isRight(), true);
+      final updated = await users.readStaff(id);
+      expect(updated.selected.isPending, false);
+      expect(updated.selected.status, 'Actif');
+      expect(updated.filters.last, 'À activer · 0');
+      expect((await db.select(db.ops).get()).length, journalSize);
     },
   );
 

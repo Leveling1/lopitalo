@@ -52,15 +52,19 @@ class BackendSyncPage {
   final List<Map<String, Object?>> snapshots;
 }
 
+enum BackendSyncSkipReason { unconfigured, unattached, busy }
+
 class BackendSyncResult {
   const BackendSyncResult({
     this.sent = 0,
     this.received = 0,
     this.hasMore = false,
     this.skipped = false,
+    this.skipReason,
   });
   final int sent;
   final int received;
   final bool hasMore;
   final bool skipped;
+  final BackendSyncSkipReason? skipReason;
 }

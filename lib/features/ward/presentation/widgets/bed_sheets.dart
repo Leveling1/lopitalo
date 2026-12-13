@@ -98,12 +98,6 @@ class _OccupiedSheet extends StatelessWidget {
           ),
         Column(
           children: [
-            if (context.allows(AppAction.markSeen))
-              ActionRow(
-                icon: AppIcons.checkCircle,
-                label: 'Marquer « vu »',
-                onTap: () => _send(context, WardSeen(detail.admissionId)),
-              ),
             if (context.allows(AppAction.recordVitals))
               ActionRow(
                 icon: AppIcons.vitalSigns,

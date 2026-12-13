@@ -24,6 +24,10 @@ class SettingsRepositoryImpl implements SettingsRepository {
         return unit;
       });
   @override
+  Future<Either<Failure, Unit>> saveService(SettingsService service) =>
+      _write(() => _local.saveService(service));
+
+  @override
   Future<Either<Failure, SettingsData>> getSettingsData() =>
       _guard(_local.readSettingsData);
   @override

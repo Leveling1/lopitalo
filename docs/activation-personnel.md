@@ -22,11 +22,13 @@ Un nouveau code publié remplace le précédent. Une suspension reste immédiate
 
 La publication en ligne est actuellement réservée au propriétaire authentifié auprès du serveur. Les autres administrateurs peuvent créer les comptes localement et utiliser l’enrôlement local. Leur publication en ligne nécessitera l’authentification serveur des appareils, qui n’est pas encore implémentée.
 
-Cette copie d’amorçage ne remplace pas la synchronisation clinique serveur. L’activation modifie le compte sur le téléphone invité ; la propagation de cette activation au téléphone administrateur continue de dépendre de la synchronisation. La remise de la clé de partage local reste réservée à l’enrôlement local autorisé.
+Cette copie d’amorçage ne remplace pas la synchronisation clinique serveur. L’activation modifie d’abord le compte sur le téléphone invité. À son premier échange serveur, l’enrôlement publie une copie minimale versionnée (`status`, `activated_at`, `activation_attempts`) dans le flux de synchronisation. Le téléphone administrateur reçoit alors le statut actif, même avec un curseur déjà ouvert. Hors ligne, il conserve le dernier statut reçu. La migration `20261213223000_sync_staff_activation.sql` rattrape les comptes actifs déjà enrôlés par invitation ; elle exclut les comptes suspendus, supprimés, remis en attente et les invitations révoquées. La remise de la clé de partage local reste réservée à l’enrôlement local autorisé.
 
 Les anciennes images de QR de maquette et les codes qui n’ont jamais été publiés ne peuvent pas être retrouvés sur Internet. Installer la nouvelle version sur les deux téléphones et générer/publier une nouvelle invitation.
 
 ## Vérification
+
+`supabase/tests/staff_activation_sync_checks.sql` vérifie la réception après un curseur existant, les versions avec une horloge décalée, l’absence de secrets dans le flux, la reprise sans doublon et le rattrapage des activations historiques. Exécuter ce fichier avec `psql -v ON_ERROR_STOP=1 -f supabase/tests/staff_activation_sync_checks.sql` : il inclut la migration pour vérifier le rattrapage. Les données fictives et les changements du test sont annulés par `ROLLBACK`.
 
 Les tests Flutter couvrent l’installation sur une base vierge, les droits attribués, la reprise après coupure, la connexion hors ligne, les réponses réseau tardives, la publication et les révocations en attente. Les tests d’écran vérifient le compte et l’établissement avant confirmation sur téléphone, tablette et ordinateur.
 

@@ -51,7 +51,7 @@ class LabResultNotificationsLocalDataSource {
       for (final c in id.codeUnits) {
         osId = (osId * 31 + c) % 10000000;
       }
-      await gateway.show(osId);
+      if (!await gateway.show(osId)) return;
       await db
           .into(db.notifications)
           .insertOnConflictUpdate(

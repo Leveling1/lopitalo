@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 
 import '../../access/current_account.dart';
 import '../../clinical/clinical_context.dart';
@@ -28,7 +29,7 @@ class OpenStay {
   /// Diagnostic principal, sinon le motif d'admission.
   final String diagnosis;
 
-  /// Dernier relevé ou dernier passage noté.
+  /// Dernier relevé ou suivi clinique depuis l’admission.
   final DateTime? lastSeenAt;
 
   String get name => '${patient.lastName} ${patient.firstName}'.trim();
@@ -170,7 +171,11 @@ class ClinicalReader {
       room: room,
       priority: priority,
       diagnosis: diagnosis?.label ?? a.reason ?? '',
-      lastSeenAt: await lastSeen(a.patientId, since: a.admittedAt),
+      lastSeenAt: await lastSeen(
+        a.patientId,
+        since: a.admittedAt,
+        admissionId: a.id,
+      ),
     );
   }
 
@@ -193,12 +198,26 @@ class ClinicalReader {
     )..where((b) => b.id.equals(assignment.bedId))).getSingleOrNull();
   }
 
-  /// Dernier relevé ou passage noté (« J'ai vu le patient »).
-  Future<DateTime?> lastSeen(String patientId, {DateTime? since}) async {
+  /// Dernier relevé ou suivi clinique, sans les anciens marquages « vu ».
+  Future<DateTime?> lastSeen(
+    String patientId, {
+    DateTime? since,
+    String? admissionId,
+  }) async {
     final reading =
         await (_db.select(_db.vitalReadings)
               ..where(
                 (r) => r.deletedAt.isNull() & r.patientId.equals(patientId),
+              )
+              ..where(
+                (r) => since == null
+                    ? const Constant(true)
+                    : r.takenAt.isBiggerOrEqualValue(since),
+              )
+              ..where(
+                (r) => admissionId == null
+                    ? const Constant(true)
+                    : r.admissionId.equals(admissionId),
               )
               ..orderBy([(r) => OrderingTerm.desc(r.takenAt)])
               ..limit(1))
@@ -209,13 +228,23 @@ class ClinicalReader {
                 (n) =>
                     n.deletedAt.isNull() &
                     n.patientId.equals(patientId) &
-                    n.kind.equals('seen'),
+                    n.kind.isIn(ClinicalSection.values.map((s) => s.code)),
+              )
+              ..where(
+                (n) => since == null
+                    ? const Constant(true)
+                    : n.writtenAt.isBiggerOrEqualValue(since),
+              )
+              ..where(
+                (n) => admissionId == null
+                    ? const Constant(true)
+                    : n.admissionId.equals(admissionId),
               )
               ..orderBy([(n) => OrderingTerm.desc(n.writtenAt)])
               ..limit(1))
             .getSingleOrNull();
     final times = [?reading?.takenAt, ?note?.writtenAt];
-    if (times.isEmpty) return since;
+    if (times.isEmpty) return null;
     times.sort();
     return times.last;
   }
