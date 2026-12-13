@@ -1,56 +1,64 @@
-import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
-import 'package:lopitalo/core/errors/failure.dart';
-import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/alerts_fixtures.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
+import 'package:lopitalo/features/alerts/data/repositories/alerts_repository_impl.dart';
 import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
-import 'package:lopitalo/features/alerts/domain/repositories/alerts_repository.dart';
-import 'package:lopitalo/features/alerts/domain/usecases/get_alerts_data.dart';
+import 'package:lopitalo/features/alerts/domain/usecases/alerts_usecases.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
 
-class _FakeRepository implements AlertsRepository {
-  _FakeRepository(this.result);
-
-  final Either<Failure, AlertsData> result;
-
-  @override
-  Future<Either<Failure, AlertsData>> getAlertsData() async => result;
-}
-
-AlertsBloc _bloc(Either<Failure, AlertsData> result) =>
-    AlertsBloc(GetAlertsData(_FakeRepository(result)));
+import '../../../../support/clinic_stack.dart';
+import '../../../patients/patients_test_stack.dart';
+import '../../alerts_test_stack.dart';
 
 void main() {
-  test("commence à l'état initial", () {
-    final bloc = _bloc(const Right(AlertsFixtures.data));
-    expect(bloc.state.status, LoadStatus.initial);
-    bloc.close();
+  late ClinicStack s;
+  late AlertsBloc bloc;
+  late DateTime now;
+
+  setUp(() async {
+    s = await ClinicStack.create();
+    now = DateTime.now();
+    await patientsSource(s).admit(fakeAdmission(level: 2));
+    s.clinical.clear();
+    final r = AlertsRepositoryImpl(alertsSource(s, now: () => now));
+    bloc = AlertsBloc(
+      getAlertsData: GetAlertsData(r, s.current),
+      markSeen: MarkAlertSeen(r, s.current),
+      openAlert: OpenAlert(r, s.current),
+      receiveExam: ReceiveUrgentExam(r, s.current),
+      snooze: SnoozeAlert(r, s.current),
+      createReminder: CreateReminder(r, s.current),
+      setRule: SetAlertRule(r, s.current),
+      watch: WatchClinicalChanges(s.clinical),
+    );
+  });
+  tearDown(() async {
+    await bloc.close();
+    await s.dispose();
   });
 
-  test('charge les données', () async {
-    final bloc = _bloc(const Right(AlertsFixtures.data));
+  Future<AlertsState> next(bool Function(AlertsState) test) =>
+      bloc.stream.firstWhere(test);
+
+  test('alerte touchée : son patient devient le dossier ouvert', () async {
+    now = now.add(const Duration(hours: 6));
     bloc.add(const AlertsRequested());
-    await expectLater(
-      bloc.stream,
-      emitsInOrder([
-        const AlertsState(status: LoadStatus.loading),
-        const AlertsState(
-          status: LoadStatus.success,
-          data: AlertsFixtures.data,
-        ),
-      ]),
+    final loaded = await next(
+      (x) => x.status == LoadStatus.success && x.data!.alerts.isNotEmpty,
     );
-    await bloc.close();
+    final alert = loaded.data!.alerts.first;
+    expect(alert.kind, AlertKind.notSeen);
+    bloc.add(AlertSelected(alert));
+    await next((x) => x.selectedId == alert.id);
+    expect(s.clinical.admissionId, alert.admissionId);
   });
 
-  test("signale l'échec", () async {
-    final failure = CasheFailure();
-    final bloc = _bloc(Left(failure));
+  test('règle verrouillée : refusée', () async {
     bloc.add(const AlertsRequested());
-    await expectLater(
-      bloc.stream,
-      emitsThrough(AlertsState(status: LoadStatus.failure, failure: failure)),
-    );
-    await bloc.close();
+    final loaded = await next((x) => x.status == LoadStatus.success);
+    final locked = loaded.data!.settings.firstWhere((x) => x.locked);
+    bloc.add(AlertRuleToggled(locked));
+    final failed = await next((x) => x.actionStatus == LoadStatus.failure);
+    expect(failed.actionFailure!.message, 'Ce réglage ne peut pas changer.');
   });
 }

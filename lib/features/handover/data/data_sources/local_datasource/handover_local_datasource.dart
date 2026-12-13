@@ -315,9 +315,32 @@ class HandoverLocalDataSource {
   }
 
   Future<void> setTaskDone(String taskId, bool done) async {
-    await _writer.update('reminders', taskId, {
-      'done_at': done ? _now().toUtc() : null,
-      'done_by': done ? _current.value.accountId : null,
+    final task = await (_db.select(
+      _db.reminders,
+    )..where((r) => r.id.equals(taskId))).getSingle();
+    final now = _now();
+    await _writer.transaction(() async {
+      await _writer.update('reminders', taskId, {
+        'done_at': done ? now.toUtc() : null,
+        'done_by': done ? _current.value.accountId : null,
+      });
+      // Tâche répétée : la suivante est créée à la prochaine heure prévue.
+      final every = task.repeatMin;
+      if (!done || task.doneAt != null || every == null || every <= 0) return;
+      var next = task.dueAt.add(Duration(minutes: every));
+      while (!next.isAfter(now)) {
+        next = next.add(Duration(minutes: every));
+      }
+      await _writer.insert('reminders', {
+        'patient_id': task.patientId,
+        'admission_id': task.admissionId,
+        'title': task.title,
+        'due_at': next.toUtc(),
+        'repeat_min': every,
+        'recipient_kind': task.recipientKind,
+        'recipient_account_id': task.recipientAccountId,
+        'recipient_role_id': task.recipientRoleId,
+      });
     });
     _context.notify(ClinicalChange.data);
   }

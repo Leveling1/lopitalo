@@ -1,0 +1,115 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/alerts_local_datasource.dart';
+import 'package:lopitalo/features/alerts/domain/entities/alerts_data.dart';
+import 'package:lopitalo/features/alerts/domain/repositories/alerts_repository.dart';
+
+import '../../../support/clinic_stack.dart';
+import '../../lab/lab_test_stack.dart';
+import '../../patients/patients_test_stack.dart';
+import '../alerts_test_stack.dart';
+
+void main() {
+  late ClinicStack s;
+  late AlertsLocalDataSource alerts;
+  late DateTime now;
+
+  setUp(() async {
+    s = await ClinicStack.create();
+    now = DateTime.now();
+    alerts = alertsSource(s, now: () => now);
+  });
+  tearDown(() async => s.dispose());
+
+  test('service vide : aucune alerte', () async {
+    final data = await alerts.readData();
+    expect(data.alerts, isEmpty);
+    expect(data.detail, isNull);
+    expect(data.tabs.first, 'À traiter · 0');
+    expect(data.settings.map((x) => x.label), contains('Patient non vu'));
+  });
+
+  test('prioritaire non vu : alerte, puis « vu » la fait partir', () async {
+    // Niveau 2 : « Prioritaire » dans le modèle.
+    await patientsSource(s).admit(fakeAdmission(level: 2));
+    now = now.add(const Duration(hours: 6));
+    var data = await alerts.readData();
+    final alert = data.alerts.firstWhere((a) => a.kind == AlertKind.notSeen);
+    expect(alert.urgent, isTrue);
+    expect(alert.subtitle, startsWith('A1 · Testeur Paul · depuis'));
+    expect(data.detail!.alert.id, alert.id);
+    expect(data.detail!.facts.first.$1, 'Dernière visite');
+
+    await alerts.markSeen(alert);
+    data = await alerts.readData();
+    expect(data.alerts.where((a) => a.kind == AlertKind.notSeen), isEmpty);
+    expect(data.handled.single.title, alert.title);
+    expect(data.tabs.last, 'Traitées · 1');
+  });
+
+  test('examen urgent : alerte, repoussée, puis reçue', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    final lab = labSource(s, now: () => now);
+    final catalog = (await lab.readData()).catalog;
+    await lab.requestExams([catalog.first.id], true);
+    var data = await alerts.readData();
+    final exam = data.alerts.firstWhere((a) => a.kind == AlertKind.urgentExam);
+    expect(data.examReminder!.exam, catalog.first.name);
+
+    await alerts.snooze(exam.id, 10);
+    data = await alerts.readData();
+    expect(data.alerts.where((a) => a.id == exam.id), isEmpty);
+    now = now.add(const Duration(minutes: 11));
+    data = await alerts.readData();
+    expect(data.alerts.where((a) => a.id == exam.id), hasLength(1));
+
+    await alerts.receiveExam(data.examReminder!);
+    data = await alerts.readData();
+    expect(data.alerts.where((a) => a.kind == AlertKind.urgentExam), isEmpty);
+  });
+
+  test('rappel créé : alerte à son heure', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    var data = await alerts.readData();
+    await alerts.createReminder(
+      text: 'Contrôler la température',
+      dueAt: data.newWhenTimes.first,
+      repeatMin: null,
+      recipient: ReminderRecipient.me,
+    );
+    expect(
+      (await alerts.readData()).alerts.where(
+        (a) => a.kind == AlertKind.reminder,
+      ),
+      isEmpty,
+    );
+    now = now.add(const Duration(hours: 2));
+    data = await alerts.readData();
+    final reminder = data.alerts.firstWhere(
+      (a) => a.kind == AlertKind.reminder,
+    );
+    expect(reminder.subtitle, 'Contrôler la température · A1');
+    expect(reminder.notified, 'Moi');
+  });
+
+  test('règle coupée : plus d’alerte de ce type', () async {
+    await patientsSource(s).admit(fakeAdmission(level: 2));
+    now = now.add(const Duration(hours: 6));
+    var data = await alerts.readData();
+    final rule = data.settings.firstWhere((x) => x.label == 'Patient non vu');
+    await alerts.setRule(rule.id, false);
+    data = await alerts.readData();
+    expect(data.alerts.where((a) => a.kind == AlertKind.notSeen), isEmpty);
+  });
+
+  test('sans dossier ouvert : rappel refusé', () async {
+    await expectLater(
+      alerts.createReminder(
+        text: 'Texte',
+        dueAt: now,
+        repeatMin: null,
+        recipient: ReminderRecipient.team,
+      ),
+      throwsA(isA<AlertActionException>()),
+    );
+  });
+}

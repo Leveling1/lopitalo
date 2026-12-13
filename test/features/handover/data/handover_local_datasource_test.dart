@@ -81,6 +81,23 @@ void main() {
     );
   });
 
+  test('tâche répétée : la suivante est créée une fois faite', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    final due = DateTime(2027, 1, 14, 12);
+    await s.t.writer.insert('reminders', {
+      'patient_id': s.clinical.patientId,
+      'admission_id': s.clinical.admissionId,
+      'title': 'Glycémie',
+      'due_at': due.toUtc(),
+      'repeat_min': 240,
+      'recipient_kind': 'unit_team',
+    });
+    var data = await handover.readData();
+    await handover.setTaskDone(data.todo.single.id, true);
+    data = await handover.readData();
+    expect(data.todo.single.time, '16:00');
+  });
+
   test('sans dossier ouvert : note refusée', () async {
     await expectLater(
       handover.addNote('Texte'),
