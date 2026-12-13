@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
+import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -25,11 +28,33 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
   int _tab = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // Ouverture tracée (fusionnée si la fiche vient d'être choisie).
+    context.read<PatientsBloc>().add(const PatientFileOpened());
+  }
+
+  @override
   Widget build(BuildContext context) {
     final wide = !AppLayout.of(context).isPhone;
     return PatientsBuilder(
       builder: (context, data) {
         final file = data.selected;
+        if (file == null) {
+          return AppPage(
+            topBar: const AppTopBar(
+              title: 'Patient',
+              leading: TopBarLeading.back,
+            ),
+            body: const Center(
+              child: EmptyState(
+                icon: AppIcons.bed,
+                title: "Ce patient n'est plus hospitalisé",
+                detail: 'Son séjour est dans les archives.',
+              ),
+            ),
+          );
+        }
         return AppPage(
           topBar: AppTopBar(
             title: file.name,

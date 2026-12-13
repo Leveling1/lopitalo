@@ -1,70 +1,61 @@
-import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
-import 'package:lopitalo/core/errors/failure.dart';
-import 'package:lopitalo/features/patients/data/data_sources/local_datasource/patients_fixtures.dart';
-import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
-import 'package:lopitalo/features/patients/domain/repositories/patients_repository.dart';
-import 'package:lopitalo/features/patients/domain/usecases/get_patients_data.dart';
+import 'package:lopitalo/features/patients/data/repositories/patients_repository_impl.dart';
+import 'package:lopitalo/features/patients/domain/usecases/patient_usecases.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 
-class _FakeRepository implements PatientsRepository {
-  _FakeRepository(this.result);
-
-  final Either<Failure, PatientsData> result;
-
-  @override
-  Future<Either<Failure, PatientsData>> getPatientsData() async => result;
-}
-
-PatientsBloc _bloc(Either<Failure, PatientsData> result) =>
-    PatientsBloc(GetPatientsData(_FakeRepository(result)));
+import '../../../../support/clinic_stack.dart';
+import '../../patients_test_stack.dart';
 
 void main() {
-  test("commence à l'état initial", () {
-    final bloc = _bloc(const Right(PatientsFixtures.data));
-    expect(bloc.state.status, LoadStatus.initial);
-    bloc.close();
-  });
+  late ClinicStack s;
+  late PatientsBloc bloc;
 
-  test('charge les données', () async {
-    final bloc = _bloc(const Right(PatientsFixtures.data));
-    bloc.add(const PatientsRequested());
-    await expectLater(
-      bloc.stream,
-      emitsInOrder([
-        const PatientsState(status: LoadStatus.loading),
-        const PatientsState(
-          status: LoadStatus.success,
-          data: PatientsFixtures.data,
-        ),
-      ]),
+  setUp(() async {
+    s = await ClinicStack.create();
+    final r = PatientsRepositoryImpl(patientsSource(s));
+    bloc = PatientsBloc(
+      getPatientsData: GetPatientsData(r, s.current),
+      openFile: OpenPatientFile(r, s.current),
+      admit: AdmitPatient(r, s.current),
+      markSeen: MarkPatientSeen(r, s.current),
+      discharge: DischargePatient(r, s.current),
     );
+  });
+  tearDown(() async {
     await bloc.close();
+    await s.dispose();
   });
 
-  test("signale l'échec", () async {
-    final failure = CasheFailure();
-    final bloc = _bloc(Left(failure));
+  Future<PatientsState> next(bool Function(PatientsState) test) =>
+      bloc.stream.firstWhere(test);
+
+  test('admet un patient puis le fait sortir', () async {
     bloc.add(const PatientsRequested());
-    await expectLater(
-      bloc.stream,
-      emitsThrough(PatientsState(status: LoadStatus.failure, failure: failure)),
+    await next((x) => x.status == LoadStatus.success);
+    bloc.add(PatientAdmitted(fakeAdmission()));
+    final admitted = await next(
+      (x) =>
+          x.action == PatientAction.admit &&
+          x.actionStatus == LoadStatus.success,
     );
-    await bloc.close();
+    expect(admitted.data!.patients, hasLength(1));
+    expect(admitted.data!.selected!.admissionId, admitted.selectedId);
+
+    bloc.add(const PatientDischarged('Sorti'));
+    final out = await next(
+      (x) =>
+          x.action == PatientAction.discharge &&
+          x.actionStatus == LoadStatus.success,
+    );
+    expect(out.data!.patients, isEmpty);
   });
 
-  test('filtre les patients après la fin de la frappe', () async {
-    final bloc = _bloc(const Right(PatientsFixtures.data));
+  test('nom manquant : message, rien n’est écrit', () async {
     bloc.add(const PatientsRequested());
-    await bloc.stream.firstWhere((s) => s.status == LoadStatus.success);
-    final first = PatientsFixtures.data.patients.first;
-    bloc
-      ..add(const PatientsSearchChanged('x'))
-      ..add(PatientsSearchChanged(first.name));
-    final state = await bloc.stream.first;
-    expect(state.query, first.name);
-    expect(state.results, contains(first));
-    await bloc.close();
+    await next((x) => x.status == LoadStatus.success);
+    bloc.add(PatientAdmitted(fakeAdmission(lastName: ' ')));
+    final failed = await next((x) => x.actionStatus == LoadStatus.failure);
+    expect(failed.actionFailure!.message, contains('nom'));
   });
 }

@@ -12,6 +12,9 @@ class ClinicalContext {
   /// Séjour en cours de ce patient, s'il est hospitalisé.
   String? admissionId;
 
+  /// Lit choisi sur le plan pour une admission.
+  String? bedId;
+
   void openPatient(String patientId, {String? admissionId}) {
     this.patientId = patientId;
     this.admissionId = admissionId;
@@ -21,5 +24,6 @@ class ClinicalContext {
     unitId = null;
     patientId = null;
     admissionId = null;
+    bedId = null;
   }
 }

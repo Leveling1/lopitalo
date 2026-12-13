@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -10,6 +11,7 @@ import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/data/priority_tag.dart';
 import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
+import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/file_parts.dart';
 
 /// Filtres de la liste ; « Archives » ouvre les séjours terminés.
@@ -57,7 +59,10 @@ class PatientList extends StatelessWidget {
               size: PriorityTagSize.small,
             ),
             titleStyle: t.item,
-            onTap: () => context.push(AppRoutes.patientFile),
+            onTap: () {
+              context.read<PatientsBloc>().add(PatientSelected(r.admissionId));
+              context.push(AppRoutes.patientFile);
+            },
           ),
       ],
     );
@@ -69,11 +74,11 @@ class PatientTable extends StatelessWidget {
   const PatientTable({
     super.key,
     required this.patients,
-    required this.selectedBed,
+    required this.selectedId,
   });
 
   final List<PatientRow> patients;
-  final String selectedBed;
+  final String? selectedId;
 
   @override
   Widget build(BuildContext context) => AppTable(
@@ -100,8 +105,9 @@ class PatientTable extends StatelessWidget {
             AppTableText(r.day, mono: true),
             AppTableText(r.temperature, mono: true, alert: r.feverish),
           ],
-          highlighted: r.bed == selectedBed,
-          onTap: () {},
+          highlighted: r.admissionId == selectedId,
+          onTap: () =>
+              context.read<PatientsBloc>().add(PatientSelected(r.admissionId)),
         ),
     ],
   );

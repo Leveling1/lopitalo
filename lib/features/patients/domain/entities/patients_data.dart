@@ -51,6 +51,9 @@ class Stay extends Equatable {
 /// Fiche d'un patient hospitalisé.
 class PatientFile extends Equatable {
   const PatientFile({
+    required this.patientId,
+    required this.admissionId,
+    required this.unseen,
     required this.name,
     required this.bed,
     required this.service,
@@ -72,6 +75,11 @@ class PatientFile extends Equatable {
     required this.dischargeDate,
   });
 
+  final String patientId;
+  final String admissionId;
+
+  /// Le délai « non vu » est dépassé : l'alarme est affichée.
+  final bool unseen;
   final String name;
   final String bed;
   final String service;
@@ -97,12 +105,27 @@ class PatientFile extends Equatable {
   final String dischargeDate;
 
   @override
-  List<Object?> get props => [name, bed, fileNumber, vitals];
+  List<Object?> get props => [
+    patientId,
+    admissionId,
+    unseen,
+    name,
+    bed,
+    fileNumber,
+    priority,
+    diagnosis,
+    alarm,
+    readingTime,
+    vitals,
+    exams,
+    note,
+  ];
 }
 
 /// Ligne de la liste des patients hospitalisés.
 class PatientRow extends Equatable {
   const PatientRow({
+    required this.admissionId,
     required this.bed,
     required this.name,
     required this.priority,
@@ -113,6 +136,7 @@ class PatientRow extends Equatable {
     this.feverish = false,
   });
 
+  final String admissionId;
   final String bed;
   final String name;
   final String priority;
@@ -125,7 +149,16 @@ class PatientRow extends Equatable {
   final bool feverish;
 
   @override
-  List<Object?> get props => [bed, name, temperature];
+  List<Object?> get props => [
+    admissionId,
+    bed,
+    name,
+    priority,
+    diagnosis,
+    day,
+    temperature,
+    feverish,
+  ];
 }
 
 /// Séjour terminé (archives).
@@ -151,6 +184,8 @@ class ArchivedStay extends Equatable {
 /// Nouvelle admission (formulaire prérempli).
 class AdmissionDraft extends Equatable {
   const AdmissionDraft({
+    required this.bedId,
+    required this.stayDays,
     required this.bed,
     required this.bedPlace,
     required this.lastName,
@@ -168,6 +203,11 @@ class AdmissionDraft extends Equatable {
     required this.stayHint,
   });
 
+  /// `null` : plus aucun lit libre dans le service.
+  final String? bedId;
+
+  /// Durée de chaque choix de [stayOptions], en jours.
+  final List<int> stayDays;
   final String bed;
   final String bedPlace;
   final String lastName;
@@ -185,7 +225,7 @@ class AdmissionDraft extends Equatable {
   final String stayHint;
 
   @override
-  List<Object?> get props => [bed, lastName, firstName];
+  List<Object?> get props => [bedId, bed, fileNumber, levels, stayHint];
 }
 
 /// Tout ce qu'affichent les écrans des patients.
@@ -208,7 +248,9 @@ class PatientsData extends Equatable {
   /// Filtres de la liste (nombre facultatif).
   final List<(String, int?)> filters;
   final List<PatientRow> patients;
-  final PatientFile selected;
+
+  /// Fiche ouverte ; `null` si le service n'a aucun patient.
+  final PatientFile? selected;
   final AdmissionDraft admission;
   final int archiveCount;
   final List<String> archiveMonths;
@@ -217,5 +259,59 @@ class PatientsData extends Equatable {
   final List<ArchivedStay> archives;
 
   @override
-  List<Object?> get props => [service, patients, selected, archives];
+  List<Object?> get props => [
+    service,
+    filters,
+    patients,
+    selected,
+    admission,
+    archives,
+  ];
+}
+
+/// Admission saisie dans le formulaire.
+class NewAdmission extends Equatable {
+  const NewAdmission({
+    required this.lastName,
+    required this.firstName,
+    required this.sex,
+    required this.age,
+    required this.reason,
+    required this.history,
+    required this.contactPhone,
+    required this.levelIndex,
+    required this.stayIndex,
+  });
+
+  final String lastName;
+  final String firstName;
+
+  /// Indice dans [AdmissionDraft.sexes].
+  final int sex;
+
+  /// Âge en années, tel que tapé.
+  final String age;
+  final String reason;
+
+  /// Antécédents et allergies (texte libre, facultatif).
+  final String history;
+  final String? contactPhone;
+  final int levelIndex;
+  final int stayIndex;
+
+  @override
+  bool? get stringify => false;
+
+  @override
+  List<Object?> get props => [
+    lastName,
+    firstName,
+    sex,
+    age,
+    reason,
+    history,
+    contactPhone,
+    levelIndex,
+    stayIndex,
+  ];
 }

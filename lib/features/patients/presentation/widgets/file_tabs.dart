@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -9,6 +10,7 @@ import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
+import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/file_parts.dart';
 
 /// Dernière note de transmission.
@@ -62,7 +64,10 @@ class FileTabBody extends StatelessWidget {
             AppDimens.space16,
             AppDimens.space0,
           ),
-          child: FileAlarm(file: file, onSeen: () {}),
+          child: FileAlarm(
+            file: file,
+            onSeen: () => context.read<PatientsBloc>().add(const PatientSeen()),
+          ),
         ),
         LastReading(file: file),
       ],

@@ -1,5 +1,8 @@
 part of 'patients_bloc.dart';
 
+/// Action en cours sur un patient.
+enum PatientAction { none, admit, seen, discharge }
+
 class PatientsState extends Equatable {
   const PatientsState({
     this.status = LoadStatus.initial,
@@ -7,6 +10,10 @@ class PatientsState extends Equatable {
     this.failure,
     this.query = '',
     this.results,
+    this.selectedId,
+    this.action = PatientAction.none,
+    this.actionStatus = LoadStatus.initial,
+    this.actionFailure,
   });
 
   final LoadStatus status;
@@ -17,20 +24,46 @@ class PatientsState extends Equatable {
   final String query;
   final List<PatientRow>? results;
 
+  /// Séjour dont la fiche est ouverte.
+  final String? selectedId;
+
+  /// Dernière action (admission, passage, sortie) et son résultat.
+  final PatientAction action;
+  final LoadStatus actionStatus;
+  final Failure? actionFailure;
+
   PatientsState copyWith({
     LoadStatus? status,
     PatientsData? data,
     Failure? failure,
     String? query,
     List<PatientRow>? results,
+    String? selectedId,
+    PatientAction? action,
+    LoadStatus? actionStatus,
+    Failure? Function()? actionFailure,
   }) => PatientsState(
     status: status ?? this.status,
     data: data ?? this.data,
     failure: failure ?? this.failure,
     query: query ?? this.query,
     results: results ?? this.results,
+    selectedId: selectedId ?? this.selectedId,
+    action: action ?? this.action,
+    actionStatus: actionStatus ?? this.actionStatus,
+    actionFailure: actionFailure != null ? actionFailure() : this.actionFailure,
   );
 
   @override
-  List<Object?> get props => [status, data, failure, query, results];
+  List<Object?> get props => [
+    status,
+    data,
+    failure,
+    query,
+    results,
+    selectedId,
+    action,
+    actionStatus,
+    actionFailure,
+  ];
 }

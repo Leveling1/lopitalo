@@ -94,13 +94,14 @@ class ClinicalReader {
 
   /// Séjours en cours d'un service, triés par lit.
   Future<List<OpenStay>> openStays(String unitId) async {
-    final admissions = await (_db.select(_db.admissions)..where(
-          (a) =>
-              a.deletedAt.isNull() &
-              a.dischargedAt.isNull() &
-              a.unitId.equals(unitId),
-        ))
-        .get();
+    final admissions =
+        await (_db.select(_db.admissions)..where(
+              (a) =>
+                  a.deletedAt.isNull() &
+                  a.dischargedAt.isNull() &
+                  a.unitId.equals(unitId),
+            ))
+            .get();
     final stays = [for (final a in admissions) await _stay(a)];
     stays.sort((a, b) {
       final byRoom = (a.room?.sortOrder ?? 999).compareTo(
@@ -213,10 +214,7 @@ class ClinicalReader {
               ..orderBy([(n) => OrderingTerm.desc(n.writtenAt)])
               ..limit(1))
             .getSingleOrNull();
-    final times = [
-      ?reading?.takenAt,
-      ?note?.writtenAt,
-    ];
+    final times = [?reading?.takenAt, ?note?.writtenAt];
     if (times.isEmpty) return since;
     times.sort();
     return times.last;
@@ -250,7 +248,9 @@ class ClinicalReader {
         if (parameters[v.parameterId] case final p?)
           ShownVital(p, v, format(p, v), VitalFlag.fromCode(v.flag)),
     ];
-    shown.sort((a, b) => a.parameter.sortOrder.compareTo(b.parameter.sortOrder));
+    shown.sort(
+      (a, b) => a.parameter.sortOrder.compareTo(b.parameter.sortOrder),
+    );
     return shown;
   }
 
@@ -280,9 +280,11 @@ class ClinicalReader {
     PatientRow patient,
     DateTime now,
   ) async {
-    final ranges = await (_db.select(
-      _db.vitalNormalRanges,
-    )..where((r) => r.deletedAt.isNull() & r.parameterId.equals(parameter.id))).get();
+    final ranges =
+        await (_db.select(_db.vitalNormalRanges)..where(
+              (r) => r.deletedAt.isNull() & r.parameterId.equals(parameter.id),
+            ))
+            .get();
     final ageDays = patient.birthDate == null
         ? null
         : now.difference(patient.birthDate!).inDays;

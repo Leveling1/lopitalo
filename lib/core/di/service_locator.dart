@@ -4,7 +4,9 @@ import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:lopitalo/core/database/device_context.dart';
 import 'package:lopitalo/core/database/local_writer.dart';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/database/services/account_directory.dart';
+import 'package:lopitalo/core/database/services/clinical_reader.dart';
 import 'package:lopitalo/core/database/services/local_session_store.dart';
 import 'package:lopitalo/core/security/device_keys.dart';
 import 'package:lopitalo/core/security/device_lock.dart';
@@ -72,7 +74,7 @@ import 'package:lopitalo/features/patients/data/data_sources/local_datasource/pa
 import 'package:lopitalo/features/patients/data/data_sources/remote_datasource/patients_remote_datasource.dart';
 import 'package:lopitalo/features/patients/data/repositories/patients_repository_impl.dart';
 import 'package:lopitalo/features/patients/domain/repositories/patients_repository.dart';
-import 'package:lopitalo/features/patients/domain/usecases/get_patients_data.dart';
+import 'package:lopitalo/features/patients/domain/usecases/patient_usecases.dart';
 import 'package:lopitalo/features/patients/domain/usecases/search_patients.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:lopitalo/features/settings/data/data_sources/local_datasource/settings_local_datasource.dart';
@@ -126,7 +128,9 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => LocalWriter(sl(), sl(), sl()));
   sl.registerLazySingleton(() => LocalSessionStore(sl(), sl()));
   sl.registerLazySingleton(() => AccountDirectory(sl()));
-  sl.registerLazySingleton<SessionGate>(() => AuthSessionGate(sl()));
+  sl.registerLazySingleton<SessionGate>(() => AuthSessionGate(sl(), sl()));
+  sl.registerLazySingleton(ClinicalContext.new);
+  sl.registerLazySingleton(() => ClinicalReader(sl(), sl(), sl()));
 
   /* =============================REPOSITORIES=========================== */
   sl.registerLazySingleton<OnboardingRepository>(
@@ -167,7 +171,11 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => RegisterEstablishment(sl()));
   sl.registerLazySingleton(() => GetHomeOverview(sl()));
   sl.registerLazySingleton(() => GetWardPlan(sl()));
-  sl.registerLazySingleton(() => GetPatientsData(sl()));
+  sl.registerLazySingleton(() => GetPatientsData(sl(), sl()));
+  sl.registerLazySingleton(() => OpenPatientFile(sl(), sl()));
+  sl.registerLazySingleton(() => AdmitPatient(sl(), sl()));
+  sl.registerLazySingleton(() => MarkPatientSeen(sl(), sl()));
+  sl.registerLazySingleton(() => DischargePatient(sl(), sl()));
   sl.registerLazySingleton(SearchPatients.new);
   sl.registerLazySingleton(() => GetVitalsData(sl()));
   sl.registerLazySingleton(() => GetHandoverData(sl()));
@@ -198,7 +206,16 @@ Future<void> initDi() async {
   sl.registerFactory<EstablishmentBloc>(() => EstablishmentBloc(sl(), sl()));
   sl.registerFactory<HomeBloc>(() => HomeBloc(sl()));
   sl.registerFactory<WardBloc>(() => WardBloc(sl()));
-  sl.registerFactory<PatientsBloc>(() => PatientsBloc(sl(), sl()));
+  sl.registerFactory<PatientsBloc>(
+    () => PatientsBloc(
+      getPatientsData: sl(),
+      openFile: sl(),
+      admit: sl(),
+      markSeen: sl(),
+      discharge: sl(),
+      searchPatients: sl(),
+    ),
+  );
   sl.registerFactory<VitalsBloc>(() => VitalsBloc(sl()));
   sl.registerFactory<HandoverBloc>(() => HandoverBloc(sl()));
   sl.registerFactory<LabBloc>(() => LabBloc(sl()));
@@ -262,7 +279,15 @@ Future<void> initDi() async {
     () => WardRemoteDataSourceImpl(),
   );
   sl.registerLazySingleton<PatientsLocalDataSource>(
-    () => PatientsLocalDataSource(),
+    () => PatientsLocalDataSource(
+      manager: sl(),
+      writer: sl(),
+      reader: sl(),
+      context: sl(),
+      device: sl(),
+      current: sl(),
+      sessions: sl(),
+    ),
   );
   sl.registerLazySingleton<PatientsRemoteDataSource>(
     () => PatientsRemoteDataSourceImpl(),

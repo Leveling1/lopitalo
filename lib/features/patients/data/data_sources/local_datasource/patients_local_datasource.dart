@@ -1,10 +1,522 @@
-import 'package:lopitalo/features/patients/data/data_sources/local_datasource/patients_fixtures.dart';
+import 'package:drift/drift.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
+import 'package:lopitalo/core/clinical/clinical_format.dart';
+import 'package:lopitalo/core/clinical/exam_status.dart';
+import 'package:lopitalo/core/database/app_database.dart' hide PatientRow;
+import 'package:lopitalo/core/database/database_manager.dart';
+import 'package:lopitalo/core/database/device_context.dart';
+import 'package:lopitalo/core/database/local_writer.dart';
+import 'package:lopitalo/core/database/services/clinical_reader.dart';
+import 'package:lopitalo/core/database/services/local_session_store.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
 
+/// Action refusée par l'état des données (plus de lit libre…).
+class PatientActionException implements Exception {
+  const PatientActionException(this.message);
+
+  final String message;
+}
+
 /// Base locale de la feature « Patients ».
-///
-/// Pour l'instant, renvoie des données fictives ([PatientsFixtures]) : la base
-/// locale et la synchronisation seront branchées plus tard.
 class PatientsLocalDataSource {
-  Future<PatientsData> readPatientsData() async => PatientsFixtures.data;
+  PatientsLocalDataSource({
+    required DatabaseManager manager,
+    required LocalWriter writer,
+    required ClinicalReader reader,
+    required ClinicalContext context,
+    required DeviceContextHolder device,
+    required CurrentAccountHolder current,
+    required LocalSessionStore sessions,
+    DateTime Function()? now,
+  }) : _manager = manager,
+       _writer = writer,
+       _reader = reader,
+       _context = context,
+       _device = device,
+       _current = current,
+       _sessions = sessions,
+       _now = now ?? DateTime.now;
+
+  final DatabaseManager _manager;
+  final LocalWriter _writer;
+  final ClinicalReader _reader;
+  final ClinicalContext _context;
+  final DeviceContextHolder _device;
+  final CurrentAccountHolder _current;
+  final LocalSessionStore _sessions;
+  final DateTime Function() _now;
+
+  AppDatabase get _db => _manager.db;
+
+  static const _sexes = ['Homme', 'Femme'];
+  static const _sexCodes = ['M', 'F'];
+  static const _stayDays = [3, 5];
+
+  Future<PatientsData> readData(String? admissionId) async {
+    final now = _now();
+    final unit = await _reader.activeUnit();
+    final stays = unit == null
+        ? const <OpenStay>[]
+        : await _reader.openStays(unit.id);
+    final rows = [for (final s in stays) await _row(s, now)];
+    final selected = stays
+        .where((s) => s.admission.id == (admissionId ?? _context.admissionId))
+        .firstOrNull;
+    final file = (selected ?? stays.firstOrNull) == null
+        ? null
+        : await _file(selected ?? stays.first, unit!, now);
+    final leavingToday = stays.where((s) {
+      final planned = s.admission.plannedDischargeAt;
+      return planned != null && ClinicalFormat.calendarDays(now, planned) <= 0;
+    }).length;
+    final archives = unit == null
+        ? const <ArchivedStay>[]
+        : await _archives(unit.id);
+    return PatientsData(
+      service: unit?.name ?? '',
+      filters: [
+        ('Hospitalisés', stays.length),
+        ("Sortie prévue aujourd'hui", leavingToday),
+        ('Archives', null),
+      ],
+      patients: rows,
+      selected: file,
+      admission: await _draft(unit, now),
+      archiveCount: archives.length,
+      archiveMonths: const ['Tous'],
+      archiveTitle: 'Séjours terminés',
+      archiveMeta: '${archives.length} séjour${archives.length > 1 ? 's' : ''}',
+      archives: archives,
+    );
+  }
+
+  Future<PatientRow> _row(OpenStay s, DateTime now) async {
+    final latest = await _reader.latestReading(s.patient.id);
+    final temp = latest == null
+        ? null
+        : ClinicalReader.valueOf(latest.$2, 'temp');
+    final (label, tone) = _priority(s.priority);
+    return PatientRow(
+      admissionId: s.admission.id,
+      bed: s.bedLabel,
+      name: s.name,
+      priority: label,
+      tone: tone,
+      diagnosis: s.diagnosis,
+      day: ClinicalFormat.stayDay(s.admission.admittedAt, now),
+      temperature: temp == null
+          ? '—'
+          : ClinicalFormat.number(temp.value.valueNum ?? 0, 1),
+      feverish: temp?.flag?.isAlert ?? false,
+    );
+  }
+
+  Future<PatientFile> _file(OpenStay s, UnitRow unit, DateTime now) async {
+    final a = s.admission;
+    final p = s.patient;
+    final (label, tone) = _priority(s.priority);
+    final latest = await _reader.latestReading(p.id);
+    final doctor = await _reader.fullName(a.responsibleAccountId);
+    final identity = [
+      if (p.birthDate != null) ClinicalFormat.age(p.birthDate!, now),
+      if (ClinicalFormat.sex(p.sex).isNotEmpty) ClinicalFormat.sex(p.sex),
+    ].join(' · ');
+    final seenFor = now.difference(s.lastSeenAt ?? a.admittedAt);
+    final delay = s.unseenDelayMin;
+    final note = await _lastNote(p.id);
+    final statuses =
+        await (_db.select(_db.admissionStatuses)
+              ..where((x) => x.deletedAt.isNull() & x.baseState.equals('ended'))
+              ..orderBy([(x) => OrderingTerm.asc(x.sortOrder)]))
+            .get();
+    return PatientFile(
+      patientId: p.id,
+      admissionId: a.id,
+      unseen: delay != null && seenFor.inMinutes >= delay,
+      name: s.name,
+      bed: s.bedLabel,
+      service: unit.name,
+      fileNumber: p.fileNumber ?? p.provisionalNumber,
+      priority: label,
+      tone: tone,
+      tags: [if (identity.isNotEmpty) identity, if (doctor.isNotEmpty) doctor],
+      diagnosis: s.diagnosis,
+      stay: _stay(a, now),
+      alarm: 'Non vu depuis ${ClinicalFormat.duration(seenFor)}',
+      alarmDetail: delay == null
+          ? "Pas d'alarme"
+          : 'Alarme à ${ClinicalFormat.duration(Duration(minutes: delay))}',
+      readingTime: latest == null
+          ? '—'
+          : ClinicalFormat.moment(latest.$1.takenAt, now),
+      readingBy: latest == null
+          ? 'Aucun relevé'
+          : await _reader.shortName(latest.$1.takenBy),
+      vitals: [
+        for (final v in latest?.$2 ?? const <ShownVital>[])
+          VitalReading(
+            v.parameter.name,
+            v.text,
+            v.flag?.label() ?? '',
+            alert: v.flag?.isAlert ?? false,
+          ),
+      ],
+      exams: await _openExams(p.id, now),
+      noteMeta: note?.$1 ?? '',
+      note: note?.$2 ?? 'Aucune transmission pour ce séjour.',
+      dischargeKinds: [for (final x in statuses) x.label],
+      dischargeDate: ClinicalFormat.dateTime(now),
+    );
+  }
+
+  Stay _stay(AdmissionRow a, DateTime now) {
+    final elapsed = ClinicalFormat.calendarDays(a.admittedAt, now);
+    final planned = a.plannedDischargeAt;
+    final total = planned == null
+        ? elapsed + 1
+        : ClinicalFormat.calendarDays(a.admittedAt, planned) + 1;
+    final days = total < elapsed + 1 ? elapsed + 1 : total;
+    return Stay(
+      start: ClinicalFormat.dayMonth(a.admittedAt),
+      end: planned == null ? '—' : ClinicalFormat.dayMonth(planned),
+      days: days,
+      today: elapsed + 0.5,
+      todayLabel: "Aujourd'hui · ${ClinicalFormat.stayDay(a.admittedAt, now)}",
+      events: const [],
+    );
+  }
+
+  Future<List<(String, String, String)>> _openExams(
+    String patientId,
+    DateTime now,
+  ) async {
+    final requests =
+        await (_db.select(_db.examRequests)
+              ..where(
+                (r) => r.deletedAt.isNull() & r.patientId.equals(patientId),
+              )
+              ..orderBy([(r) => OrderingTerm.desc(r.requestedAt)])
+              ..limit(5))
+            .get();
+    final types = {
+      for (final t in await _db.select(_db.examTypes).get()) t.id: t.name,
+    };
+    return [
+      for (final r in requests)
+        if (ExamStatus.fromCode(r.currentStatus) case final status)
+          (
+            types[r.examTypeId] ?? 'Examen',
+            [
+              if (r.isUrgent) 'Urgent',
+              'demandé ${ClinicalFormat.moment(r.requestedAt, now)}',
+            ].join(' · '),
+            status.isOpen ? 'En attente' : status.label,
+          ),
+    ];
+  }
+
+  Future<(String, String)?> _lastNote(String patientId) async {
+    final note =
+        await (_db.select(_db.clinicalNotes)
+              ..where(
+                (n) =>
+                    n.deletedAt.isNull() &
+                    n.patientId.equals(patientId) &
+                    n.kind.equals('seen').not(),
+              )
+              ..orderBy([(n) => OrderingTerm.desc(n.writtenAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (note == null) return null;
+    final by = await _reader.fullName(note.createdBy);
+    return (
+      [
+        by,
+        ClinicalFormat.moment(note.writtenAt, _now()),
+      ].where((x) => x.isNotEmpty).join(' · '),
+      note.content,
+    );
+  }
+
+  Future<List<ArchivedStay>> _archives(String unitId) async {
+    final ended =
+        await (_db.select(_db.admissions)
+              ..where(
+                (a) =>
+                    a.deletedAt.isNull() &
+                    a.dischargedAt.isNotNull() &
+                    a.unitId.equals(unitId),
+              )
+              ..orderBy([(a) => OrderingTerm.desc(a.dischargedAt)])
+              ..limit(200))
+            .get();
+    final statuses = {
+      for (final s in await _db.select(_db.admissionStatuses).get())
+        s.id: s.label,
+    };
+    return [
+      for (final a in ended)
+        if (await (_db.select(
+              _db.patients,
+            )..where((p) => p.id.equals(a.patientId))).getSingle()
+            case final p)
+          ArchivedStay(
+            '${p.lastName} ${p.firstName}',
+            a.reason ?? '',
+            '${ClinicalFormat.dayMonth(a.admittedAt)} → '
+                '${ClinicalFormat.dayMonth(a.dischargedAt!)}',
+            '${ClinicalFormat.calendarDays(a.admittedAt, a.dischargedAt!) + 1} j',
+            statuses[a.statusId] ?? a.dischargeSummary ?? '',
+          ),
+    ];
+  }
+
+  Future<AdmissionDraft> _draft(UnitRow? unit, DateTime now) async {
+    final bed = unit == null ? null : await _freeBed(unit.id);
+    final room = bed == null
+        ? null
+        : await (_db.select(
+            _db.rooms,
+          )..where((r) => r.id.equals(bed.roomId))).getSingleOrNull();
+    final levels = await _levels();
+    final account = _current.valueOrNull;
+    return AdmissionDraft(
+      bedId: bed?.id,
+      stayDays: _stayDays,
+      bed: bed?.label ?? '—',
+      bedPlace: [room?.name, unit?.name].whereType<String>().join(' · '),
+      lastName: '',
+      firstName: '',
+      sexes: _sexes,
+      sex: 0,
+      age: '',
+      fileNumber: await _nextProvisional(),
+      reason: '',
+      levels: [for (final l in levels) l.$2],
+      level: levels.indexWhere((l) => l.$1.isDefault).clamp(0, 99),
+      doctor: account == null ? '' : await _reader.fullName(account.accountId),
+      stayOptions: [for (final d in _stayDays) 'Dans $d j'],
+      stayOption: 1,
+      stayHint:
+          'Sortie prévue le ${ClinicalFormat.dayMonth(now.add(Duration(days: _stayDays[1])))}',
+    );
+  }
+
+  Future<List<(PriorityLevelRow, PriorityLevel)>> _levels() async {
+    final rows =
+        await (_db.select(_db.priorityLevels)
+              ..where((l) => l.deletedAt.isNull())
+              ..orderBy([(l) => OrderingTerm.asc(l.sortOrder)]))
+            .get();
+    return [
+      for (final l in rows)
+        (
+          l,
+          PriorityLevel(
+            l.name,
+            _tone(l.tone),
+            l.defaultUnseenDelayMin == null
+                ? "Pas d'alarme"
+                : 'Alarme si non vu depuis '
+                      '${ClinicalFormat.duration(Duration(minutes: l.defaultUnseenDelayMin!))}',
+          ),
+        ),
+    ];
+  }
+
+  /// Lit choisi sur le plan s'il est libre, sinon le premier lit libre.
+  Future<BedRow?> _freeBed(String unitId) async {
+    final rooms =
+        await (_db.select(_db.rooms)
+              ..where(
+                (r) =>
+                    r.deletedAt.isNull() &
+                    r.archivedAt.isNull() &
+                    r.unitId.equals(unitId),
+              )
+              ..orderBy([(r) => OrderingTerm.asc(r.sortOrder)]))
+            .get();
+    final occupied = await _occupiedBedIds();
+    final free = <BedRow>[];
+    for (final room in rooms) {
+      free.addAll(
+        await (_db.select(_db.beds)
+              ..where(
+                (b) =>
+                    b.deletedAt.isNull() &
+                    b.archivedAt.isNull() &
+                    b.status.equals('in_service') &
+                    b.roomId.equals(room.id) &
+                    b.id.isNotIn(occupied),
+              )
+              ..orderBy([(b) => OrderingTerm.asc(b.sortOrder)]))
+            .get(),
+      );
+    }
+    return free.where((b) => b.id == _context.bedId).firstOrNull ??
+        free.firstOrNull;
+  }
+
+  Future<Set<String>> _occupiedBedIds() async {
+    final open = await (_db.select(
+      _db.admissions,
+    )..where((a) => a.deletedAt.isNull() & a.dischargedAt.isNull())).get();
+    return {
+      for (final a in open)
+        if (await _reader.currentBed(a.id) case final bed?) bed.id,
+    };
+  }
+
+  /// `P-A3-0042` : code de l'appareil et compteur de ses patients.
+  Future<String> _nextProvisional() async {
+    final device = _device.value;
+    final count =
+        await (_db.selectOnly(_db.patients)
+              ..addColumns([_db.patients.id.count()])
+              ..where(_db.patients.deviceId.equals(device.deviceId)))
+            .map((r) => r.read(_db.patients.id.count()) ?? 0)
+            .getSingle();
+    return 'P-${device.deviceCode}-${(count + 1).toString().padLeft(4, '0')}';
+  }
+
+  Future<void> openFile(String patientId, String admissionId) async {
+    _context.openPatient(patientId, admissionId: admissionId);
+    final account = _current.value.accountId;
+    final mergeMin = await _sessions.intSetting(
+      'security.access_log_merge_min',
+      30,
+    );
+    final since = _now().toUtc().subtract(Duration(minutes: mergeMin));
+    final recent =
+        await (_db.select(_db.recordAccessLogs)
+              ..where(
+                (l) =>
+                    l.patientId.equals(patientId) &
+                    l.accountId.equals(account) &
+                    l.context.equals('file') &
+                    l.openedAt.isBiggerOrEqualValue(since),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    if (recent != null) return;
+    await _writer.logAccess(
+      patientId: patientId,
+      admissionId: admissionId,
+      context: 'file',
+    );
+  }
+
+  Future<String> admit(NewAdmission input) async {
+    final unit = await _reader.activeUnit();
+    if (unit == null) {
+      throw const PatientActionException('Aucun service de soins.');
+    }
+    final bed = await _freeBed(unit.id);
+    if (bed == null) {
+      throw const PatientActionException(
+        'Plus aucun lit libre dans ce service.',
+      );
+    }
+    final now = _now().toUtc();
+    final levels = await _levels();
+    final level = levels.isEmpty
+        ? null
+        : levels[input.levelIndex.clamp(0, levels.length - 1)].$1;
+    final activeStatus =
+        await (_db.select(_db.admissionStatuses)
+              ..where(
+                (s) => s.deletedAt.isNull() & s.baseState.equals('active'),
+              )
+              ..orderBy([(s) => OrderingTerm.asc(s.sortOrder)])
+              ..limit(1))
+            .getSingleOrNull();
+    final age = int.tryParse(input.age.trim());
+    final account = _current.value.accountId;
+    final days = _stayDays[input.stayIndex.clamp(0, _stayDays.length - 1)];
+    final provisional = await _nextProvisional();
+    late String admissionId;
+    await _writer.transaction(() async {
+      final patientId = await _writer.insert('patients', {
+        'provisional_number': provisional,
+        'last_name': input.lastName.trim(),
+        'first_name': input.firstName.trim(),
+        'sex': _sexCodes[input.sex.clamp(0, _sexCodes.length - 1)],
+        'birth_date': age == null ? null : DateTime.utc(now.year - age),
+        'birth_date_estimated': age != null,
+        'contact_phone': input.contactPhone,
+      });
+      if (input.history.trim().isNotEmpty) {
+        await _writer.insert('medical_history', {
+          'patient_id': patientId,
+          'category': 'medical',
+          'label': input.history.trim(),
+        });
+      }
+      admissionId = await _writer.insert('admissions', {
+        'patient_id': patientId,
+        'unit_id': unit.id,
+        'admitted_at': now,
+        'admitted_by': account,
+        'responsible_account_id': account,
+        'reason': input.reason.trim(),
+        'priority_level_id': level?.id,
+        'planned_discharge_at': now.add(Duration(days: days)),
+        'status_id': activeStatus?.id,
+      });
+      await _writer.insert('bed_assignments', {
+        'admission_id': admissionId,
+        'bed_id': bed.id,
+        'started_at': now,
+        'assigned_by': account,
+      });
+    });
+    _context.bedId = null;
+    _context.openPatient(
+      (await _reader.stay(admissionId)).patient.id,
+      admissionId: admissionId,
+    );
+    return admissionId;
+  }
+
+  Future<void> markSeen(String admissionId) async {
+    final stay = await _reader.stay(admissionId);
+    await _writer.insert('clinical_notes', {
+      'patient_id': stay.patient.id,
+      'admission_id': admissionId,
+      'unit_id': stay.admission.unitId,
+      'kind': 'seen',
+      'content': 'Patient vu',
+      'written_at': _now().toUtc(),
+    });
+  }
+
+  Future<void> discharge(String admissionId, String kind) async {
+    final status =
+        await (_db.select(_db.admissionStatuses)
+              ..where((s) => s.deletedAt.isNull() & s.label.equals(kind))
+              ..limit(1))
+            .getSingleOrNull();
+    await _writer.update('admissions', admissionId, {
+      'discharged_at': _now().toUtc(),
+      'discharged_by': _current.value.accountId,
+      'discharge_summary': kind,
+      'status_id': status?.id,
+    });
+    if (_context.admissionId == admissionId) {
+      _context.patientId = null;
+      _context.admissionId = null;
+    }
+  }
+
+  static (String, PriorityTone) _priority(PriorityLevelRow? level) =>
+      level == null
+      ? ('—', PriorityTone.standard)
+      : (level.name, _tone(level.tone));
+
+  static PriorityTone _tone(String code) => PriorityTone.values.firstWhere(
+    (t) => t.name == code,
+    orElse: () => PriorityTone.standard,
+  );
 }

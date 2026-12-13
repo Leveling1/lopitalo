@@ -6,6 +6,7 @@ import 'package:lopitalo/features/patients/domain/usecases/search_patients.dart'
 // Données fictives.
 const _rows = [
   PatientRow(
+    admissionId: 'a',
     bed: 'A1',
     name: 'Patient Exemple',
     priority: 'Standard',
@@ -15,6 +16,7 @@ const _rows = [
     temperature: '37,0',
   ),
   PatientRow(
+    admissionId: 'a',
     bed: 'B4',
     name: 'Héloïse Test',
     priority: 'Prioritaire',

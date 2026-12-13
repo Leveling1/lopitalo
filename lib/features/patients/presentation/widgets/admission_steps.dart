@@ -14,6 +14,7 @@ import 'package:lopitalo/core/widgets/forms/segmented_control.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
+import 'package:lopitalo/features/patients/presentation/widgets/admission_fields.dart';
 
 /// Rappel du lit choisi sur le plan, avec « Changer ».
 class AdmissionBed extends StatelessWidget {
@@ -64,9 +65,16 @@ class AdmissionBed extends StatelessWidget {
 
 /// Étape 1 : identité.
 class AdmissionIdentity extends StatelessWidget {
-  const AdmissionIdentity({super.key, required this.draft});
+  const AdmissionIdentity({
+    super.key,
+    required this.draft,
+    required this.fields,
+    required this.onChanged,
+  });
 
   final AdmissionDraft draft;
+  final AdmissionFields fields;
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) => FormStack(
@@ -74,26 +82,36 @@ class AdmissionIdentity extends StatelessWidget {
       TwoColumns(
         left: AppField(
           label: 'Nom',
-          child: AppInput(initialValue: draft.lastName),
+          child: AppInput(
+            initialValue: fields.lastName,
+            onChanged: (v) => fields.lastName = v,
+          ),
         ),
         right: AppField(
           label: 'Prénom',
-          child: AppInput(initialValue: draft.firstName),
+          child: AppInput(
+            initialValue: fields.firstName,
+            onChanged: (v) => fields.firstName = v,
+          ),
         ),
       ),
       AppField(
         label: 'Sexe',
         child: SegmentedControl(
           labels: draft.sexes,
-          selected: draft.sex,
-          onChanged: (_) {},
+          selected: fields.sex ?? draft.sex,
+          onChanged: (i) {
+            fields.sex = i;
+            onChanged();
+          },
         ),
       ),
       TwoColumns(
         left: AppField(
           label: 'Âge',
           child: AppInput(
-            initialValue: draft.age,
+            initialValue: fields.age,
+            onChanged: (v) => fields.age = v,
             mono: true,
             unit: 'ans',
             keyboardType: TextInputType.number,
@@ -108,9 +126,12 @@ class AdmissionIdentity extends StatelessWidget {
           ),
         ),
       ),
-      const AppField(
+      AppField(
         label: "Téléphone d'un proche",
-        child: AppPhoneInput(placeholder: 'Facultatif'),
+        child: AppPhoneInput(
+          placeholder: 'Facultatif',
+          onChanged: (p) => fields.contactPhone = p?.international,
+        ),
       ),
     ],
   );
@@ -118,21 +139,29 @@ class AdmissionIdentity extends StatelessWidget {
 
 /// Étape 2 : motif d'hospitalisation.
 class AdmissionReason extends StatelessWidget {
-  const AdmissionReason({super.key, required this.draft});
+  const AdmissionReason({super.key, required this.fields});
 
-  final AdmissionDraft draft;
+  final AdmissionFields fields;
 
   @override
   Widget build(BuildContext context) => FormStack(
     children: [
       AppField(
         label: "Motif d'hospitalisation",
-        child: AppInput(initialValue: draft.reason),
+        child: AppInput(
+          initialValue: fields.reason,
+          onChanged: (v) => fields.reason = v,
+        ),
       ),
-      const AppField(
+      AppField(
         label: 'Antécédents, allergies',
         hint: 'Facultatif. Visible de toute l’équipe.',
-        child: AppInput(placeholder: 'Rien à signaler', multiline: true),
+        child: AppInput(
+          initialValue: fields.history,
+          onChanged: (v) => fields.history = v,
+          placeholder: 'Rien à signaler',
+          multiline: true,
+        ),
       ),
     ],
   );
@@ -145,11 +174,15 @@ class AdmissionCare extends StatelessWidget {
     required this.draft,
     required this.level,
     required this.onLevel,
+    required this.stay,
+    required this.onStay,
   });
 
   final AdmissionDraft draft;
   final int level;
   final ValueChanged<int> onLevel;
+  final int stay;
+  final ValueChanged<int> onStay;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -182,8 +215,7 @@ class AdmissionCare extends StatelessWidget {
             label: 'Médecin responsable',
             child: AppInput(
               initialValue: draft.doctor,
-              trailingIcon: AppIcons.chevronDown,
-              onTap: () {},
+              look: AppInputLook.readOnly,
             ),
           ),
           AppField(
@@ -194,9 +226,9 @@ class AdmissionCare extends StatelessWidget {
                 for (var i = 0; i < draft.stayOptions.length; i++)
                   AppChip(
                     label: draft.stayOptions[i],
-                    selected: i == draft.stayOption,
+                    selected: i == stay,
+                    onTap: () => onStay(i),
                   ),
-                const AppChip(label: 'Date', icon: AppIcons.calendar),
               ],
             ),
           ),

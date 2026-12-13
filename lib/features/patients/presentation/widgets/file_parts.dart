@@ -83,7 +83,7 @@ class FileAlarm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlarmBanner(
-    tone: AlarmTone.soft,
+    tone: file.unseen ? AlarmTone.strong : AlarmTone.soft,
     icon: AppIcons.clock,
     title: file.alarm,
     subtitle: file.alarmDetail,

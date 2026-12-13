@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/core/routes/app_routes.dart';
+import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
+import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
+import 'package:lopitalo/features/patients/presentation/widgets/admission_fields.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/data/steps_bar.dart';
@@ -22,60 +28,87 @@ class _AdmissionScreenState extends State<AdmissionScreen> {
   static const _titles = ['Identité', 'Motif', 'Prise en charge'];
 
   int _step = 0;
-  int? _level;
+  final _fields = AdmissionFields();
+
+  void _submit(AdmissionDraft draft) => context.read<PatientsBloc>().add(
+    PatientAdmitted(_fields.toAdmission(draft)),
+  );
 
   @override
   Widget build(BuildContext context) {
     final wide = !AppLayout.of(context).isPhone;
-    return PatientsBuilder(
-      builder: (context, data) {
-        final draft = data.admission;
-        final last = _step == _titles.length - 1;
-        return AppPage(
-          topBar: AppTopBar(
-            title: 'Admission',
-            subtitle:
-                'Étape ${_step + 1} sur ${_titles.length} · ${_titles[_step]}',
-            leading: _step == 0 ? TopBarLeading.close : TopBarLeading.back,
-            onLeading: _step == 0
-                ? () => context.pop()
-                : () => setState(() => _step--),
-          ),
-          footer: WizardFooter(
-            label: last ? 'Admettre en ${draft.bed}' : 'Suivant',
-            wide: wide,
-            onBack: _step == 0 ? null : () => setState(() => _step--),
-            onNext: last ? () => context.pop() : () => setState(() => _step++),
-          ),
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              StepsBar(total: _titles.length, done: _step + 1),
-              Expanded(
-                child: CenteredContent(
-                  child: ListView(
-                    padding: const EdgeInsets.only(bottom: AppDimens.space16),
-                    children: switch (_step) {
-                      0 => [
-                        AdmissionBed(draft: draft),
-                        AdmissionIdentity(draft: draft),
-                      ],
-                      1 => [AdmissionReason(draft: draft)],
-                      _ => [
-                        AdmissionCare(
-                          draft: draft,
-                          level: _level ?? draft.level,
-                          onLevel: (i) => setState(() => _level = i),
-                        ),
-                      ],
-                    },
+    return BlocListener<PatientsBloc, PatientsState>(
+      listenWhen: (a, b) =>
+          b.action == PatientAction.admit && a.actionStatus != b.actionStatus,
+      listener: (context, state) {
+        if (state.actionStatus == LoadStatus.success) {
+          context.pushReplacement(AppRoutes.patientFile);
+        } else if (state.actionStatus == LoadStatus.failure) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text(state.actionFailure?.message ?? '')),
+            );
+        }
+      },
+      child: PatientsBuilder(
+        builder: (context, data) {
+          final draft = data.admission;
+          final last = _step == _titles.length - 1;
+          return AppPage(
+            topBar: AppTopBar(
+              title: 'Admission',
+              subtitle:
+                  'Étape ${_step + 1} sur ${_titles.length} · ${_titles[_step]}',
+              leading: _step == 0 ? TopBarLeading.close : TopBarLeading.back,
+              onLeading: _step == 0
+                  ? () => context.pop()
+                  : () => setState(() => _step--),
+            ),
+            footer: WizardFooter(
+              label: last ? 'Admettre en ${draft.bed}' : 'Suivant',
+              wide: wide,
+              onBack: _step == 0 ? null : () => setState(() => _step--),
+              onNext: last
+                  ? () => _submit(draft)
+                  : () => setState(() => _step++),
+            ),
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                StepsBar(total: _titles.length, done: _step + 1),
+                Expanded(
+                  child: CenteredContent(
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: AppDimens.space16),
+                      children: switch (_step) {
+                        0 => [
+                          AdmissionBed(draft: draft),
+                          AdmissionIdentity(
+                            draft: draft,
+                            fields: _fields,
+                            onChanged: () => setState(() {}),
+                          ),
+                        ],
+                        1 => [AdmissionReason(fields: _fields)],
+                        _ => [
+                          AdmissionCare(
+                            draft: draft,
+                            level: _fields.level ?? draft.level,
+                            onLevel: (i) => setState(() => _fields.level = i),
+                            stay: _fields.stay ?? draft.stayOption,
+                            onStay: (i) => setState(() => _fields.stay = i),
+                          ),
+                        ],
+                      },
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

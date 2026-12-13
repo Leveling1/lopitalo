@@ -1,0 +1,33 @@
+import 'package:lopitalo/features/patients/data/data_sources/local_datasource/patients_local_datasource.dart';
+import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
+
+import '../../support/clinic_stack.dart';
+
+PatientsLocalDataSource patientsSource(ClinicStack s, {DateTime? now}) =>
+    PatientsLocalDataSource(
+      manager: s.t.manager,
+      writer: s.t.writer,
+      reader: s.reader,
+      context: s.clinical,
+      device: s.t.context,
+      current: s.current,
+      sessions: s.sessions,
+      now: now == null ? null : () => now,
+    );
+
+/// Admission fictive.
+NewAdmission fakeAdmission({
+  String lastName = 'Testeur',
+  String firstName = 'Paul',
+  int level = 2,
+}) => NewAdmission(
+  lastName: lastName,
+  firstName: firstName,
+  sex: 0,
+  age: '34',
+  reason: 'Douleur abdominale',
+  history: '',
+  contactPhone: null,
+  levelIndex: level,
+  stayIndex: 1,
+);

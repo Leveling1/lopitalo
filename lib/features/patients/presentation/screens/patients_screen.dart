@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -34,7 +35,19 @@ class PatientsScreen extends StatelessWidget {
             desktopTitle: 'Patients hospitalisés',
             search: true,
           ),
-          body: desktop
+          body: data.patients.isEmpty
+              ? Center(
+                  child: EmptyState(
+                    icon: AppIcons.bed,
+                    title: 'Aucun patient hospitalisé',
+                    detail: data.service.isEmpty
+                        ? "Votre compte n'a aucun service de soins."
+                        : 'Les admissions du service ${data.service} '
+                              "s'afficheront ici.",
+                    action: data.service.isEmpty ? null : admit,
+                  ),
+                )
+              : desktop
               ? SplitPanes(
                   children: [
                     Pane(
@@ -53,7 +66,7 @@ class PatientsScreen extends StatelessWidget {
                           const SizedBox(height: AppDimens.space12),
                           PatientTable(
                             patients: data.patients,
-                            selectedBed: data.selected.bed,
+                            selectedId: data.selected?.admissionId,
                           ),
                         ],
                       ),
@@ -61,7 +74,9 @@ class PatientsScreen extends StatelessWidget {
                     Pane(
                       width: AppDimens.patientPaneWidth,
                       divider: PaneDivider.left,
-                      child: PatientPreview(file: data.selected),
+                      child: data.selected == null
+                          ? const SizedBox.shrink()
+                          : PatientPreview(file: data.selected!),
                     ),
                   ],
                 )

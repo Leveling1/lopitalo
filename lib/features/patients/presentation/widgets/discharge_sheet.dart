@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
@@ -52,7 +54,11 @@ class _DischargeSheetState extends State<DischargeSheet> {
         ),
         AppField(
           label: 'Date et heure',
-          child: AppInput(initialValue: file.dischargeDate, mono: true),
+          child: AppInput(
+            initialValue: file.dischargeDate,
+            mono: true,
+            look: AppInputLook.readOnly,
+          ),
         ),
         SheetActions(
           children: [
@@ -61,7 +67,17 @@ class _DischargeSheetState extends State<DischargeSheet> {
               style: AppButtonStyle.secondary,
               onPressed: close,
             ),
-            AppButton(label: 'Faire sortir', onPressed: close),
+            AppButton(
+              label: 'Faire sortir',
+              onPressed: file.dischargeKinds.isEmpty
+                  ? null
+                  : () {
+                      context.read<PatientsBloc>().add(
+                        PatientDischarged(file.dischargeKinds[_kind]),
+                      );
+                      close();
+                    },
+            ),
           ],
         ),
       ],
