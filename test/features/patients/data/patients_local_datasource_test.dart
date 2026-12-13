@@ -16,6 +16,25 @@ void main() {
   });
   tearDown(() async => s.dispose());
 
+  test(
+    'sortie facultative : aucune date automatique et date choisie conservée',
+    () async {
+      final withoutDate = await source.admit(fakeAdmission());
+      expect(
+        (await s.reader.stay(withoutDate)).admission.plannedDischargeAt,
+        isNull,
+      );
+      final date = DateTime(2027, 1, 8);
+      final withDate = await source.admit(
+        fakeAdmission(plannedDischargeAt: date),
+      );
+      expect(
+        (await s.reader.stay(withDate)).admission.plannedDischargeAt,
+        date.toUtc(),
+      );
+    },
+  );
+
   test('service vide : aucun patient, un lit proposé', () async {
     final data = await source.readData(null);
     expect(data.patients, isEmpty);

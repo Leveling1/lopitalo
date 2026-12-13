@@ -7,6 +7,24 @@ void main() {
   setUp(() => bloc = AdmissionBloc());
   tearDown(() => bloc.close());
 
+  test('date facultative conservée en navigation puis effaçable', () async {
+    expect(bloc.state.plannedDischargeAt, isNull);
+    final date = DateTime(2027, 1, 8);
+    bloc.add(AdmissionDischargeDateChanged(date));
+    await bloc.stream.firstWhere((s) => s.plannedDischargeAt == date);
+    bloc.add(AdmissionNext(fakeAdmission(), step: 0));
+    final next = await bloc.stream.firstWhere((s) => s.step == 1);
+    expect(next.plannedDischargeAt, date);
+    bloc.add(const AdmissionBack());
+    final back = await bloc.stream.firstWhere((s) => s.step == 0);
+    expect(back.plannedDischargeAt, date);
+    bloc.add(const AdmissionDischargeDateChanged(null));
+    expect(
+      (await bloc.stream.firstWhere((s) => s.plannedDischargeAt == null)).step,
+      0,
+    );
+  });
+
   test('reste sur identité en cas de champ obligatoire manquant', () async {
     bloc.add(AdmissionNext(fakeAdmission(age: ''), step: 0));
     final state = await bloc.stream.firstWhere((s) => s.failure != null);

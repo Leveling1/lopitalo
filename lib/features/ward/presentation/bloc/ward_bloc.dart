@@ -86,6 +86,14 @@ class WardBloc extends Bloc<WardEvent, WardState> {
       await _load(emit);
     });
     on<WardSeen>((e, emit) => _act(emit, () => _markSeen(e.admissionId)));
+    on<WardTransferSelectionChanged>(
+      (e, emit) => emit(
+        state.copyWith(
+          transferBedId: () => e.bedId,
+          transferReason: e.reasonIndex,
+        ),
+      ),
+    );
     on<WardBedChanged>(_onBedChanged);
     on<WardBedAvailabilityToggled>(
       (e, emit) => _act(emit, () => _setAvailable(e.bed)),
@@ -173,7 +181,11 @@ class WardBloc extends Bloc<WardEvent, WardState> {
     final data = state.data;
     if (data == null) return;
     final bed = data.transferBeds
-        .where((b) => b.bed == event.bedLabel)
+        .where(
+          (b) => event.bedId != null
+              ? b.bedId == event.bedId
+              : b.bed == event.bedLabel,
+        )
         .firstOrNull;
     if (bed == null) return;
     if (event.forAdmission) {

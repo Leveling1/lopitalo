@@ -39,6 +39,36 @@ void main() {
   Future<WardState> next(bool Function(WardState) test) =>
       bloc.stream.firstWhere(test);
 
+  test(
+    'le lit choisi est identifié même si deux salles ont le même numéro',
+    () async {
+      final unit = await s.reader.activeUnit();
+      final ids = <String>[];
+      for (final name in ['Salle fictive 1', 'Salle fictive 2']) {
+        final roomId = await s.t.writer.insert('rooms', {
+          'unit_id': unit!.id,
+          'name': name,
+        });
+        ids.add(
+          await s.t.writer.insert('beds', {
+            'room_id': roomId,
+            'label': '1',
+            'status': 'in_service',
+          }),
+        );
+      }
+      bloc.add(const WardRequested());
+      await next((s) => s.status == LoadStatus.success);
+      bloc.add(WardTransferSelectionChanged(bedId: ids.last));
+      final selected = await next((s) => s.transferBedId == ids.last);
+      expect(selected.selectedTransferBed!.bedId, ids.last);
+      bloc.add(WardBedChanged('1', 0, bedId: ids.last, forAdmission: true));
+      await next((s) => s.actionStatus == LoadStatus.success);
+      expect(s.clinical.bedId, ids.last);
+      expect((await patientsSource(s).readData()).admission.bedId, ids.last);
+    },
+  );
+
   test('recherche un service et conserve la requête au rechargement', () async {
     bloc.add(const WardRequested());
     final loaded = await next(

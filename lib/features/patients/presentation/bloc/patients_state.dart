@@ -1,7 +1,7 @@
 part of 'patients_bloc.dart';
 
 /// Action en cours sur un patient.
-enum PatientAction { none, admit, seen, discharge, clinical }
+enum PatientAction { none, admit, seen, discharge, clinical, edit, service }
 
 class PatientsState extends Equatable {
   const PatientsState({

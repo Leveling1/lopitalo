@@ -73,4 +73,39 @@ void main() {
       );
     },
   );
+  test(
+    'change uniquement le statut et conserve une trace datée sans doublon',
+    () async {
+      final source = patientsSource(s);
+      final id = await source.admit(fakeAdmission());
+      final file = (await source.readData(id)).selected!;
+      final level = file.priorityLevels.firstWhere(
+        (l) => l.id != file.priorityId,
+      );
+      final input = ClinicalFollowupInput(id, {}, priorityId: level.id);
+      expect((await add(input)).isRight(), isTrue);
+      final changed = (await source.readData(id)).selected!;
+      expect(changed.priority, level.label);
+      expect(changed.clinicalHistory.single.section, ClinicalSection.priority);
+      expect(changed.clinicalHistory.single.content, contains(level.label));
+      expect(changed.clinicalHistory.single.meta, isNotEmpty);
+      expect((await add(input)).isRight(), isTrue);
+      expect(
+        (await source.readData(id)).selected!.clinicalHistory,
+        hasLength(1),
+      );
+    },
+  );
+
+  test('un statut inconnu ne laisse aucune observation partielle', () async {
+    final source = patientsSource(s);
+    final id = await source.admit(fakeAdmission());
+    final result = await add(
+      ClinicalFollowupInput(id, {
+        ClinicalSection.diagnosis: 'Texte fictif',
+      }, priorityId: 'inconnu'),
+    );
+    expect(result.fold((f) => f, (_) => null), isA<ValidationFailure>());
+    expect((await source.readData(id)).selected!.clinicalHistory, isEmpty);
+  });
 }

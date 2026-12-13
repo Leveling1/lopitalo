@@ -4,9 +4,9 @@
 
 **Rôle** : admettre les patients, lire leur dossier, marquer leur passage et terminer leur séjour, depuis SQLite.
 
-**Admission actuelle** : nom, prénom, sexe, âge, téléphone de contact facultatif, antécédent libre, motif, priorité et durée prévue du séjour. Le formulaire valide les noms, le sexe, un âge entier de 0 à 130 ans et le motif. Le datasource choisit un lit libre du service (ou celui proposé sur le plan), fixe la date à maintenant et le médecin responsable au compte connecté. La date de sortie prévue découle de la durée choisie. Il crée patient, éventuel antécédent, admission et affectation du lit dans une transaction `LocalWriter`.
+**Admission actuelle** : choix du service autorisé, nom, prénom, sexe, âge, téléphone de contact facultatif, antécédent libre, motif et priorité. Les lits disponibles appartiennent au service choisi ; ils sont regroupés par salle et triés naturellement (2 avant 10, A2 avant A10). Le lit touché sur le plan est présélectionné, identifié par son identifiant même si plusieurs salles partagent le même numéro. Le formulaire valide les noms, le sexe, un âge entier de 0 à 130 ans et le motif. La sortie prévue est facultative, vide par défaut, choisie dans un calendrier et effaçable ; une date passée est refusée. Sans date prévue ou pour un séjour d’un seul jour, la fiche affiche les dates en texte au lieu d’une frise. Le datasource fixe l'admission à maintenant et le médecin responsable au compte connecté. Il crée patient, éventuel antécédent, admission et affectation du lit dans une transaction `LocalWriter`.
 
-La priorité vient du catalogue de l'établissement ; le délai « non vu » se lit dans le séjour ou sa priorité. Le formulaire actuel n'édite pas directement un délai personnalisé, un diagnostic ou une intervention. La modification générale du séjour et le transfert de service n'ont pas de use case dédié dans cette feature.
+La priorité vient du catalogue de l'établissement ; le délai « non vu » se lit dans le séjour ou sa priorité. Le formulaire actuel n'édite pas directement un délai personnalisé, un diagnostic ou une intervention. Le transfert de service ne dispose pas de use case dédié dans cette feature.
 
 **Fiche et listes** : la page Patients propose « Hospitalisés » et « Sortis » (séjours archivés), avec un filtre par service et tous les services accessibles par défaut. Ce filtre reste local à la liste, se conserve après relecture et ne change pas le service actif des autres écrans. Le menu du compte ne propose plus « Service affiché ». Les filtres restent disponibles même sans résultat. La feature conserve aussi les archives, la recherche et le dossier sélectionné, avec des liens vers constantes, examens, transmissions et historique. Le numéro `P-<appareil>-NNNN` est signalé comme provisoire tant que le serveur n'attribue pas le définitif. Les états sans dossier demandent d'ouvrir d'abord un patient.
 
@@ -24,7 +24,7 @@ La priorité vient du catalogue de l'établissement ; le délai « non vu » se 
 
 **Accès** : permissions et périmètre du compte, notamment `patient.read`, `patient.admit` et `care.write` selon l'action. Les noms de rôles ne déterminent pas les droits.
 
-**Écarts aux maquettes** : puce « Date » retirée et médecin responsable non éditable. Leur mention ici ne vaut pas validation visuelle ; voir le [suivi](../reste-a-faire-hors-ligne.md).
+**Écarts aux maquettes** : médecin responsable non éditable. Leur mention ici ne vaut pas validation visuelle ; voir le [suivi](../reste-a-faire-hors-ligne.md).
 
 ## Suivi clinique
 
@@ -59,3 +59,24 @@ requis ; les séjours terminés restent consultables sans nouvel ajout.
   indiquent leur échéance complète et leur état ; les notes indiquent leur date.
   Les tâches privées d'un autre compte, les éléments supprimés et ceux d'un
   ancien séjour sont exclus. Le filtre par service reste disponible.
+
+
+### Modification du dossier et du statut
+
+L’onglet « Suivi clinique » se trouve immédiatement après « Constantes ».
+Son formulaire permet de choisir un statut parmi les priorités configurées de
+l’établissement, y compris sans saisir d’observation. Le changement met à jour
+la priorité du séjour et ajoute une trace datée avec auteur dans le suivi
+(`clinical_priority`). Une priorité inchangée ne crée pas de trace supplémentaire.
+Les observations et la priorité sont enregistrées dans la même transaction locale.
+
+Le menu de la fiche propose « Modifier le patient » aux comptes disposant de
+`patient.admit`. Le formulaire préremplit nom, prénom, sexe, âge, téléphone du
+proche et motif d’hospitalisation. Le use case `UpdatePatient` valide ces champs
+avant de corriger le patient et son séjour dans une transaction `LocalWriter`.
+Une date de naissance existante est conservée si l’âge n’est pas modifié.
+Les dossiers et séjours gardent leurs identifiants, leurs liens et leur historique.
+
+Le changement de priorité dans le suivi demande `notes.write` et
+`patient.admit`. Les séjours terminés ou hors périmètre ne sont pas modifiables.
+Aucune migration ni dépendance supplémentaire.

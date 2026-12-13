@@ -8,6 +8,7 @@ import 'package:lopitalo/core/widgets/forms/app_input.dart';
 import 'package:lopitalo/core/widgets/overlays/app_sheet.dart';
 import 'package:lopitalo/core/widgets/overlays/sheet_actions.dart';
 import '../../domain/entities/clinical_followup.dart';
+import 'package:lopitalo/core/widgets/forms/priority_option.dart';
 import '../bloc/patients_bloc.dart';
 
 /// Saisie partielle : les champs vides ne remplacent aucune observation.
@@ -31,6 +32,7 @@ class ClinicalFollowupSheet extends StatefulWidget {
 }
 
 class _ClinicalFollowupSheetState extends State<ClinicalFollowupSheet> {
+  String? _priorityId;
   final _values = <ClinicalSection, String>{};
 
   @override
@@ -46,6 +48,7 @@ class _ClinicalFollowupSheetState extends State<ClinicalFollowupSheet> {
         previous.actionStatus != current.actionStatus ||
         previous.actionFailure != current.actionFailure,
     builder: (context, state) {
+      final file = state.data?.selected;
       final saving = state.actionStatus == LoadStatus.loading;
       return PopScope(
         canPop: !saving,
@@ -57,7 +60,22 @@ class _ClinicalFollowupSheetState extends State<ClinicalFollowupSheet> {
               'et conservé dans l’historique.',
               style: context.text.subtitle,
             ),
-            for (final section in ClinicalSection.values)
+            if (file != null && file.priorityLevels.isNotEmpty) ...[
+              Text('Statut du patient', style: context.text.titleMedium),
+              for (final level in file.priorityLevels)
+                PriorityOption(
+                  label: level.label,
+                  detail: level.alarm,
+                  tone: level.tone,
+                  selected: (_priorityId ?? file.priorityId) == level.id,
+                  onTap: saving
+                      ? () {}
+                      : () => setState(() => _priorityId = level.id),
+                ),
+            ],
+            for (final section in ClinicalSection.values.where(
+              (s) => s != ClinicalSection.priority,
+            ))
               AppField(
                 label: section.label,
                 child: AppInput(
@@ -87,7 +105,11 @@ class _ClinicalFollowupSheetState extends State<ClinicalFollowupSheet> {
                       ? null
                       : () => context.read<PatientsBloc>().add(
                           ClinicalFollowupAdded(
-                            ClinicalFollowupInput(widget.admissionId, _values),
+                            ClinicalFollowupInput(
+                              widget.admissionId,
+                              _values,
+                              priorityId: _priorityId,
+                            ),
                           ),
                         ),
                 ),

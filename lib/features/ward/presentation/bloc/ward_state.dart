@@ -2,6 +2,8 @@ part of 'ward_bloc.dart';
 
 class WardState extends Equatable {
   const WardState({
+    this.transferBedId,
+    this.transferReason = 0,
     this.serviceStatus = LoadStatus.initial,
     this.onlyFree = false,
     this.serviceQuery = '',
@@ -15,6 +17,8 @@ class WardState extends Equatable {
     this.visibleRooms = const [],
   });
 
+  final String? transferBedId;
+  final int transferReason;
   final bool onlyFree;
   final String serviceQuery;
   final List<WardService> visibleServices;
@@ -31,7 +35,14 @@ class WardState extends Equatable {
   final WardBedFilter bedFilter;
   final List<WardRoom> visibleRooms;
 
+  WardBed? get selectedTransferBed {
+    final id = transferBedId ?? data?.transferToId;
+    return data?.transferBeds.where((bed) => bed.bedId == id).firstOrNull;
+  }
+
   WardState copyWith({
+    String? Function()? transferBedId,
+    int? transferReason,
     bool? onlyFree,
     String? serviceQuery,
     List<WardService>? visibleServices,
@@ -44,6 +55,8 @@ class WardState extends Equatable {
     WardBedFilter? bedFilter,
     List<WardRoom>? visibleRooms,
   }) => WardState(
+    transferBedId: transferBedId != null ? transferBedId() : this.transferBedId,
+    transferReason: transferReason ?? this.transferReason,
     onlyFree: onlyFree ?? this.onlyFree,
     serviceQuery: serviceQuery ?? this.serviceQuery,
     visibleServices: visibleServices ?? this.visibleServices,
@@ -59,6 +72,8 @@ class WardState extends Equatable {
 
   @override
   List<Object?> get props => [
+    transferBedId,
+    transferReason,
     onlyFree,
     serviceQuery,
     visibleServices,

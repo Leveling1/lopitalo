@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/patients/presentation/widgets/admission_location.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/admission_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -37,10 +38,21 @@ class _AdmissionScreenState extends State<AdmissionScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    context.read<PatientsBloc>().add(const PatientsRequested());
+  }
+
   final _fields = AdmissionFields();
 
   void _submit(AdmissionDraft draft) => context.read<PatientsBloc>().add(
-    PatientAdmitted(_fields.toAdmission(draft)),
+    PatientAdmitted(
+      _fields.toAdmission(
+        draft,
+        plannedDischargeAt: _wizard.state.plannedDischargeAt,
+      ),
+    ),
   );
 
   @override
@@ -48,9 +60,12 @@ class _AdmissionScreenState extends State<AdmissionScreen> {
     final wide = !AppLayout.of(context).isPhone;
     return BlocListener<PatientsBloc, PatientsState>(
       listenWhen: (a, b) =>
-          b.action == PatientAction.admit && a.actionStatus != b.actionStatus,
+          (b.action == PatientAction.admit ||
+              b.action == PatientAction.service) &&
+          (a.action != b.action || a.actionStatus != b.actionStatus),
       listener: (context, state) {
-        if (state.actionStatus == LoadStatus.success) {
+        if (state.action == PatientAction.admit &&
+            state.actionStatus == LoadStatus.success) {
           context.pushReplacement(AppRoutes.patientFile);
         } else if (state.actionStatus == LoadStatus.failure) {
           ScaffoldMessenger.of(context)
@@ -94,7 +109,11 @@ class _AdmissionScreenState extends State<AdmissionScreen> {
                       ? () => _submit(draft)
                       : () => _wizard.add(
                           AdmissionNext(
-                            _fields.toAdmission(draft),
+                            _fields.toAdmission(
+                              draft,
+                              plannedDischargeAt:
+                                  _wizard.state.plannedDischargeAt,
+                            ),
                             step: state.step,
                           ),
                         ),
@@ -115,7 +134,7 @@ class _AdmissionScreenState extends State<AdmissionScreen> {
                           ),
                           children: switch (_step) {
                             0 => [
-                              AdmissionBed(draft: draft),
+                              AdmissionLocation(data: data),
                               AdmissionIdentity(
                                 draft: draft,
                                 fields: _fields,
@@ -129,8 +148,10 @@ class _AdmissionScreenState extends State<AdmissionScreen> {
                                 level: _fields.level ?? draft.level,
                                 onLevel: (i) =>
                                     setState(() => _fields.level = i),
-                                stay: _fields.stay ?? draft.stayOption,
-                                onStay: (i) => setState(() => _fields.stay = i),
+                                plannedDischargeAt: state.plannedDischargeAt,
+                                onDischargeDate: (date) => _wizard.add(
+                                  AdmissionDischargeDateChanged(date),
+                                ),
                               ),
                             ],
                           },

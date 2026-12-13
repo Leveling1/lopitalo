@@ -5,7 +5,8 @@ enum ClinicalSection {
   subjective('clinical_subjective', 'Signes subjectifs / plaintes du patient'),
   diagnosis('clinical_diagnosis', 'Diagnostic / indication'),
   treatment('clinical_treatment', 'Recommandations quotidiennes / traitements'),
-  monitoring('clinical_monitoring', 'Surveillance / résultats à suivre');
+  monitoring('clinical_monitoring', 'Surveillance / résultats à suivre'),
+  priority('clinical_priority', 'Statut du patient');
 
   const ClinicalSection(this.code, this.label);
   final String code;
@@ -29,13 +30,17 @@ class ClinicalEntry extends Equatable {
 
 /// Une saisie peut ne renseigner qu'une partie des rubriques.
 class ClinicalFollowupInput extends Equatable {
-  ClinicalFollowupInput(this.admissionId, Map<ClinicalSection, String> values)
-    : values = Map.unmodifiable(values);
+  ClinicalFollowupInput(
+    this.admissionId,
+    Map<ClinicalSection, String> values, {
+    this.priorityId,
+  }) : values = Map.unmodifiable(values);
   final String admissionId;
+  final String? priorityId;
   final Map<ClinicalSection, String> values;
 
   @override
   bool? get stringify => false;
   @override
-  List<Object?> get props => [admissionId, values];
+  List<Object?> get props => [admissionId, values, priorityId];
 }

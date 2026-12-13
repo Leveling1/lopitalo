@@ -166,6 +166,7 @@ class WardPlan extends Equatable {
     required this.transferTo,
     required this.transferReasons,
     required this.newRoom,
+    this.transferToId = '',
     this.services = const [],
     this.details = const {},
   });
@@ -189,6 +190,7 @@ class WardPlan extends Equatable {
   final String transferFrom;
   final List<WardBed> transferBeds;
   final String transferTo;
+  final String transferToId;
   final List<String> transferReasons;
 
   /// Salle proposée à l'ajout.
@@ -205,6 +207,7 @@ class WardPlan extends Equatable {
     transferFrom,
     transferBeds,
     transferTo,
+    transferToId,
     newRoom,
   ];
 }

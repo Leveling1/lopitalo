@@ -23,6 +23,8 @@ abstract class PatientsRepository {
     ClinicalFollowupInput input,
   );
 
+  Future<Either<Failure, Unit>> updatePatient(PatientEditInput input);
+
   /// Sortie : [kind] est le libellé choisi.
   Future<Either<Failure, Unit>> discharge(String admissionId, String kind);
 }

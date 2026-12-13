@@ -249,6 +249,7 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => AdmitPatient(sl(), sl()));
   sl.registerLazySingleton(() => MarkPatientSeen(sl(), sl()));
   sl.registerLazySingleton(() => AddClinicalFollowup(sl(), sl()));
+  sl.registerLazySingleton(() => UpdatePatient(sl(), sl()));
   sl.registerLazySingleton(() => DischargePatient(sl(), sl()));
   sl.registerLazySingleton(SearchPatients.new);
   sl.registerLazySingleton(() => GetVitalsData(sl(), sl()));
@@ -374,9 +375,11 @@ Future<void> initDi() async {
   sl.registerFactory<PatientsBloc>(
     () => PatientsBloc(
       getPatientsData: sl(),
+      selectAdmissionService: sl(),
       openFile: sl(),
       admit: sl(),
       addClinicalFollowup: sl(),
+      updatePatient: sl(),
       markSeen: sl(),
       discharge: sl(),
       searchPatients: sl(),

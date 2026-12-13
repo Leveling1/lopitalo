@@ -10,9 +10,11 @@ class AdmissionFields {
   String history = '';
   String? contactPhone;
   int? level;
-  int? stay;
 
-  NewAdmission toAdmission(AdmissionDraft draft) => NewAdmission(
+  NewAdmission toAdmission(
+    AdmissionDraft draft, {
+    DateTime? plannedDischargeAt,
+  }) => NewAdmission(
     lastName: lastName,
     firstName: firstName,
     sex: sex ?? -1,
@@ -21,6 +23,6 @@ class AdmissionFields {
     history: history,
     contactPhone: contactPhone,
     levelIndex: level ?? draft.level,
-    stayIndex: stay ?? draft.stayOption,
+    plannedDischargeAt: plannedDischargeAt,
   );
 }

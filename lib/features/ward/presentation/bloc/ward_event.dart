@@ -51,14 +51,16 @@ final class WardBedChanged extends WardEvent {
     this.bedLabel,
     this.reasonIndex, {
     this.forAdmission = false,
+    this.bedId,
   });
 
   final bool forAdmission;
+  final String? bedId;
   final String bedLabel;
   final int reasonIndex;
 
   @override
-  List<Object?> get props => [bedLabel, reasonIndex, forAdmission];
+  List<Object?> get props => [bedLabel, reasonIndex, forAdmission, bedId];
 }
 
 /// Lit indisponible, ou remis en service.
@@ -120,4 +122,13 @@ final class WardBedFilterChanged extends WardEvent {
   final WardBedFilter filter;
   @override
   List<Object?> get props => [filter];
+}
+
+/// Choix du lit et du motif dans le sélecteur.
+final class WardTransferSelectionChanged extends WardEvent {
+  const WardTransferSelectionChanged({this.bedId, this.reasonIndex = 0});
+  final String? bedId;
+  final int reasonIndex;
+  @override
+  List<Object?> get props => [bedId, reasonIndex];
 }

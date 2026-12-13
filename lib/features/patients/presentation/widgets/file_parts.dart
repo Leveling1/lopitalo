@@ -67,6 +67,12 @@ class FileHeader extends StatelessWidget {
               'Séjour du ${stay.start} au ${stay.end}',
               style: context.text.subtitle,
             )
+          else if (!stay.hasTimeline)
+            Text(
+              'Admis le ${stay.start} · ${stay.todayLabel}\n'
+              '${stay.hasPlannedEnd ? 'Sortie prévue ${stay.end}' : 'Sortie prévue non renseignée'}',
+              style: context.text.subtitle,
+            )
           else
             StayTimeline(
               startLabel: stay.start,

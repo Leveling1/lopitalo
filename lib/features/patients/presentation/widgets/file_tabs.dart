@@ -58,7 +58,7 @@ class FileTabBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (tab == 4) return ClinicalFollowupView(file: file);
+    if (tab == 2) return ClinicalFollowupView(file: file);
     final children = switch (tab) {
       0 => [
         FileHeader(file: file),
@@ -102,7 +102,7 @@ class FileTabBody extends StatelessWidget {
           ),
         ),
       ],
-      2 => [
+      3 => [
         FileExams(
           file: file,
           onRequest: file.archived || !context.allows(AppAction.requestExam)
@@ -110,7 +110,7 @@ class FileTabBody extends StatelessWidget {
               : () => context.push(AppRoutes.labRequest),
         ),
       ],
-      3 => [LastNote(file: file)],
+      4 => [LastNote(file: file)],
       _ => [
         AccessGate(
           action: AppAction.readAudit,

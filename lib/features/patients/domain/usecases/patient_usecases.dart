@@ -55,7 +55,7 @@ class AdmitPatient extends UseCase<String, NewAdmission> {
   Future<Either<Failure, String>> call(NewAdmission admission) async {
     final denied = _current.deniedUnless({Permissions.patientAdmit});
     if (denied != null) return Left(denied);
-    for (final step in [0, 1]) {
+    for (final step in [0, 1, 2]) {
       final result = await ValidateAdmissionStep()(
         AdmissionStepParams(step, admission),
       );
@@ -120,9 +120,57 @@ class AddClinicalFollowup extends UseCase<Unit, ClinicalFollowupInput> {
     final denied = _current.deniedUnless({Permissions.notesWrite});
     if (denied != null) return Left(denied);
     if (input.admissionId.isEmpty ||
-        input.values.values.every((v) => v.trim().isEmpty)) {
-      return const Left(ValidationFailure('Renseignez au moins une rubrique.'));
+        (input.priorityId == null &&
+            input.values.values.every((v) => v.trim().isEmpty))) {
+      return const Left(
+        ValidationFailure(
+          'Renseignez au moins une rubrique ou changez le statut.',
+        ),
+      );
+    }
+    if (input.priorityId != null) {
+      final denied = _current.deniedUnless({Permissions.patientAdmit});
+      if (denied != null) return Left(denied);
+    }
+    if (input.values.containsKey(ClinicalSection.priority)) {
+      return const Left(
+        ValidationFailure('Choisissez un statut dans la liste.'),
+      );
     }
     return _repository.addClinicalFollowup(input);
+  }
+}
+
+/// Corrige l'identité et le motif du séjour affiché.
+class UpdatePatient extends UseCase<Unit, PatientEditInput> {
+  UpdatePatient(this._repository, this._current);
+  final PatientsRepository _repository;
+  final CurrentAccountHolder _current;
+
+  @override
+  Future<Either<Failure, Unit>> call(PatientEditInput input) async {
+    final denied = _current.deniedUnless({Permissions.patientAdmit});
+    if (denied != null) return Left(denied);
+    if (input.admissionId.isEmpty) {
+      return const Left(ValidationFailure('Aucun séjour sélectionné.'));
+    }
+    final admission = NewAdmission(
+      lastName: input.lastName,
+      firstName: input.firstName,
+      sex: input.sex,
+      age: input.age,
+      reason: input.reason,
+      history: '',
+      contactPhone: input.contactPhone,
+      levelIndex: 0,
+    );
+    for (final step in [0, 1]) {
+      final result = await ValidateAdmissionStep()(
+        AdmissionStepParams(step, admission),
+      );
+      final failure = result.fold((f) => f, (_) => null);
+      if (failure != null) return Left(failure);
+    }
+    return _repository.updatePatient(input);
   }
 }

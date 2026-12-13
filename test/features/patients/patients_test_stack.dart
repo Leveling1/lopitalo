@@ -17,6 +17,7 @@ PatientsLocalDataSource patientsSource(ClinicStack s, {DateTime? now}) =>
 
 /// Admission fictive.
 NewAdmission fakeAdmission({
+  DateTime? plannedDischargeAt,
   String lastName = 'Testeur',
   String firstName = 'Paul',
   int sex = 0,
@@ -32,5 +33,5 @@ NewAdmission fakeAdmission({
   history: '',
   contactPhone: null,
   levelIndex: level,
-  stayIndex: 1,
+  plannedDischargeAt: plannedDischargeAt,
 );
