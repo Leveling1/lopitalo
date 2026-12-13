@@ -35,10 +35,17 @@ class AccountSheet extends StatelessWidget {
         if (session == null) return const SizedBox.shrink();
         void leave(String route) {
           Navigator.of(context).pop();
-          if (route == AppRoutes.auth) {
-            context.read<SessionCubit>().signOut();
-          }
           context.go(route);
+        }
+
+        // Verrouiller : le verrou du téléphone rouvrira la session.
+        // Déconnexion : le mot de passe sera redemandé.
+        Future<void> close({required bool lock}) async {
+          final cubit = context.read<SessionCubit>();
+          final router = GoRouter.of(context);
+          Navigator.of(context).pop();
+          await (lock ? cubit.lock() : cubit.signOut());
+          router.go(lock ? AppRoutes.pin : AppRoutes.auth);
         }
 
         return AppSheet(
@@ -102,13 +109,13 @@ class AccountSheet extends StatelessWidget {
                   label: 'Verrouiller',
                   icon: AppIcons.lock,
                   style: AppButtonStyle.secondary,
-                  onPressed: () => leave(AppRoutes.pin),
+                  onPressed: () => close(lock: true),
                 ),
                 AppButton(
                   label: 'Déconnexion',
                   icon: AppIcons.logout,
                   style: AppButtonStyle.secondary,
-                  onPressed: () => leave(AppRoutes.auth),
+                  onPressed: () => close(lock: false),
                 ),
               ],
             ),

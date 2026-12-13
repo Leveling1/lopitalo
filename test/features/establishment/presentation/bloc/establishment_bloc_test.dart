@@ -1,59 +1,118 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
-import 'package:lopitalo/features/establishment/data/data_sources/local_datasource/establishment_fixtures.dart';
-import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
+import 'package:lopitalo/core/session/session.dart';
+import 'package:lopitalo/features/establishment/data/templates/general_hospital_template.dart';
+import 'package:lopitalo/features/establishment/domain/entities/establishment_setup.dart';
+import 'package:lopitalo/features/establishment/domain/entities/registration_template.dart';
 import 'package:lopitalo/features/establishment/domain/repositories/establishment_repository.dart';
-import 'package:lopitalo/features/establishment/domain/usecases/get_registration_draft.dart';
+import 'package:lopitalo/features/establishment/domain/usecases/get_registration_template.dart';
+import 'package:lopitalo/features/establishment/domain/usecases/register_establishment.dart';
 import 'package:lopitalo/features/establishment/presentation/bloc/establishment_bloc.dart';
 
 class _FakeRepository implements EstablishmentRepository {
-  _FakeRepository(this.result);
-
-  final Either<Failure, RegistrationDraft> result;
+  EstablishmentSetup? registered;
 
   @override
-  Future<Either<Failure, RegistrationDraft>> getRegistrationDraft() async =>
-      result;
+  Future<Either<Failure, RegistrationTemplate>> getTemplate() async =>
+      Right(GeneralHospitalTemplate.template);
+
+  @override
+  Future<Either<Failure, (RegistrationResult, Session)>> register(
+    EstablishmentSetup setup,
+  ) async {
+    registered = setup;
+    return const Right((
+      RegistrationResult(establishmentCode: 'HDT2K', ownerUsername: 'x'),
+      Session(
+        workspace: WorkspaceKind.direction,
+        initials: 'AT',
+        fullName: 'Testeur Alice',
+        roleLabel: 'Administrateur',
+        serviceName: "Tout l'établissement",
+        establishmentName: 'Hôpital de Test',
+        syncStatus: 'Hors ligne',
+      ),
+    ));
+  }
 }
 
-EstablishmentBloc _bloc(Either<Failure, RegistrationDraft> result) =>
-    EstablishmentBloc(GetRegistrationDraft(_FakeRepository(result)));
+Future<void> _settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
-  test("commence à l'état initial", () {
-    final bloc = _bloc(const Right(EstablishmentFixtures.data));
-    expect(bloc.state.status, LoadStatus.initial);
-    bloc.close();
+  late _FakeRepository repo;
+  late EstablishmentBloc bloc;
+
+  setUp(() async {
+    repo = _FakeRepository();
+    bloc = EstablishmentBloc(
+      GetRegistrationTemplate(repo),
+      RegisterEstablishment(repo),
+    );
+    bloc.add(const EstablishmentRequested());
+    await _settle();
+  });
+  tearDown(() => bloc.close());
+
+  void field(SetupField f, String v) =>
+      bloc.add(EstablishmentFieldChanged(f, v));
+
+  test('part du modèle, champs vides', () {
+    expect(bloc.state.status, LoadStatus.success);
+    expect(bloc.state.data!.name, isEmpty);
+    expect(bloc.state.data!.roles, hasLength(5));
   });
 
-  test('charge les données', () async {
-    final bloc = _bloc(const Right(EstablishmentFixtures.data));
-    bloc.add(const EstablishmentRequested());
-    await expectLater(
-      bloc.stream,
-      emitsInOrder([
-        const EstablishmentState(status: LoadStatus.loading),
-        const EstablishmentState(
-          status: LoadStatus.success,
-          data: EstablishmentFixtures.data,
-        ),
-      ]),
-    );
-    await bloc.close();
+  test('ajoute un service saisi puis une suggestion', () async {
+    field(SetupField.newService, 'Néonatologie');
+    bloc.add(const EstablishmentServiceAdded());
+    bloc.add(const EstablishmentServiceAdded('Urgences'));
+    await _settle();
+    final data = bloc.state.data!;
+    expect(data.services, containsAll(['Néonatologie', 'Urgences']));
+    expect(data.suggestions, isNot(contains('Urgences')));
+    expect(data.newService, isEmpty);
   });
 
-  test("signale l'échec", () async {
-    final failure = CasheFailure();
-    final bloc = _bloc(Left(failure));
-    bloc.add(const EstablishmentRequested());
-    await expectLater(
-      bloc.stream,
-      emitsThrough(
-        EstablishmentState(status: LoadStatus.failure, failure: failure),
-      ),
-    );
-    await bloc.close();
+  test('ajoute une salle et ses lits au service choisi', () async {
+    bloc.add(const EstablishmentServiceSelected(1));
+    bloc.add(const EstablishmentRoomAdded('Salle A', 'A', 3));
+    await _settle();
+    expect(bloc.state.data!.rooms.single.beds, ['A1', 'A2', 'A3']);
+    expect(bloc.state.data!.organisation[1].roomCount, 1);
+  });
+
+  test("l'administrateur garde la gestion du personnel", () async {
+    bloc.add(const EstablishmentRightToggled(0, 5, false));
+    await _settle();
+    expect(bloc.state.data!.matrix.first.rights[5], isTrue);
+    bloc.add(const EstablishmentRightToggled(2, 0, false));
+    await _settle();
+    expect(bloc.state.data!.matrix[2].rights[0], isFalse);
+  });
+
+  test('refuse une inscription incomplète', () async {
+    bloc.add(const EstablishmentSubmitted());
+    await _settle();
+    expect(bloc.state.submitStatus, LoadStatus.failure);
+    expect(bloc.state.submitFailure, isA<ValidationFailure>());
+    expect(repo.registered, isNull);
+  });
+
+  test('crée l’établissement', () async {
+    field(SetupField.name, 'Hôpital de Test');
+    field(SetupField.ownerLastName, 'Testeur');
+    field(SetupField.ownerFirstName, 'Alice');
+    field(SetupField.ownerEmail, 'alice@exemple.test');
+    field(SetupField.ownerPassword, 'MotDePasse1');
+    bloc.add(const EstablishmentSubmitted());
+    await _settle();
+    await _settle();
+    expect(bloc.state.submitFailure?.message, isNull);
+    expect(bloc.state.submitStatus, LoadStatus.success);
+    expect(bloc.state.data!.session?.fullName, 'Testeur Alice');
+    expect(repo.registered!.owner.email, 'alice@exemple.test');
   });
 }

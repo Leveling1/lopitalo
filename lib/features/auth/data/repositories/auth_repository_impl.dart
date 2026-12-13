@@ -1,31 +1,98 @@
 import 'package:dartz/dartz.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/session/session.dart';
+import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_exceptions.dart';
 import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_local_datasource.dart';
 import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
+import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
 import 'package:lopitalo/features/auth/domain/repositories/auth_repository.dart';
 
-/// Lit et écrit dans la base locale ; la synchronisation se fait à part.
+/// Tout se vérifie dans la base locale ; la synchronisation se fait à part.
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl(this._local);
 
   final AuthLocalDataSource _local;
 
   @override
-  Future<Either<Failure, AccessContext>> getAccessContext() async {
+  Future<Either<Failure, AccessContext>> getAccessContext() =>
+      _guard(_local.readAccessContext);
+
+  @override
+  Future<Either<Failure, StartPoint>> getStartPoint() =>
+      _guard(_local.readStartPoint);
+
+  @override
+  Future<Either<Failure, Session>> currentSession() =>
+      _guard(_local.currentSession);
+
+  @override
+  Future<Either<Failure, Session>> signIn(String identifier, String password) =>
+      _guard(() => _local.signIn(identifier, password));
+
+  @override
+  Future<Either<Failure, InvitedAccount>> checkInvite(String code) =>
+      _guard(() => _local.checkInvite(code));
+
+  @override
+  Future<Either<Failure, Session>> activate(String code, String password) =>
+      _guard(() => _local.activate(code, password));
+
+  @override
+  Future<Either<Failure, Session>> unlock() => _guard(_local.unlock);
+
+  static Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
     try {
-      return Right(await _local.readAccessContext());
-    } catch (_) {
-      return Left(CasheFailure());
+      return Right(await run());
+    } on Exception catch (e) {
+      return Left(_failure(e));
+    } on Error {
+      return const Left(StorageFailure());
     }
   }
 
-  @override
-  Future<Either<Failure, Session>> signIn(String identifier) async {
-    try {
-      return Right(await _local.readAccount(identifier));
-    } catch (_) {
-      return Left(AuthorizationFailure());
-    }
-  }
+  static Failure _failure(Exception e) => switch (e) {
+    NotEnrolledException() => const ValidationFailure(
+      "Cet appareil n'est rattaché à aucun établissement.",
+    ),
+    WrongCredentialsException(:final remaining) => CredentialsFailure(
+      'Identifiant ou mot de passe incorrect.',
+      remainingAttempts: remaining,
+    ),
+    AccountNotActivatedException() => const CredentialsFailure(
+      "Ce compte n'est pas encore activé : utilisez votre code d'activation.",
+    ),
+    AccountDisabledException() => const AccessRevokedFailure(
+      'Ce compte est désactivé. Adressez-vous à votre administrateur.',
+    ),
+    DeviceWipedException() => const DeviceWipedFailure(),
+    DeviceRevokedException() => const AccessRevokedFailure(
+      "Cet appareil a été retiré par l'établissement. Ses données ont été "
+      'effacées.',
+    ),
+    PasswordRequiredException() => const CredentialsFailure(
+      'Saisissez votre mot de passe pour continuer.',
+    ),
+    NoScreenLockException() => const DeviceLockFailure(
+      "Votre téléphone n'a pas de verrou d'écran. Ajoutez un code, un schéma "
+      "ou une empreinte dans les réglages du téléphone pour protéger les "
+      'données.',
+    ),
+    UnlockCanceledException() => const DeviceLockFailure(
+      'Déverrouillage annulé.',
+    ),
+    InvalidInviteException() => const CredentialsFailure(
+      'Code incorrect. Vérifiez-le avec votre administrateur.',
+    ),
+    TooManyAttemptsException(:final wait) => CredentialsFailure(
+      "Trop d'essais. Réessayez dans ${wait.inSeconds} s.",
+    ),
+    InviteExpiredException() => const CredentialsFailure(
+      'Ce code a expiré. Demandez-en un nouveau à votre administrateur.',
+    ),
+    AlreadyActivatedException() => const CredentialsFailure(
+      'Ce compte est déjà activé : connectez-vous avec votre mot de passe.',
+    ),
+    _ => const StorageFailure(),
+  };
 }

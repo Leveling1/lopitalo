@@ -37,7 +37,9 @@ class BlocScope extends StatelessWidget {
           create: (_) => sl<OnboardingBloc>()..add(const OnboardingRequested()),
         ),
         BlocProvider<AuthBloc>(
-          create: (_) => sl<AuthBloc>()..add(const AuthRequested()),
+          // Lu dès le lancement : où commencer, puis les écrans d'accès.
+          lazy: false,
+          create: (_) => sl<AuthBloc>()..add(const AuthStartRequested()),
         ),
         BlocProvider<EstablishmentBloc>(
           create: (_) =>

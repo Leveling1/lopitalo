@@ -20,7 +20,7 @@ class LoginDesktopView extends StatelessWidget {
 
   final String establishmentName;
   final String identifier;
-  final ValueChanged<String> onSubmit;
+  final void Function(String identifier, String password) onSubmit;
 
   @override
   Widget build(BuildContext context) {

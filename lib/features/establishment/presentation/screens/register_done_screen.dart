@@ -46,7 +46,9 @@ class _Done extends StatelessWidget {
   final RegistrationDraft data;
 
   void _open(BuildContext context, String route) {
-    context.read<SessionCubit>().open(data.session);
+    final session = data.session;
+    if (session == null) return;
+    context.read<SessionCubit>().open(session);
     context.go(AppRoutes.home);
     if (route != AppRoutes.home) context.push(route);
   }

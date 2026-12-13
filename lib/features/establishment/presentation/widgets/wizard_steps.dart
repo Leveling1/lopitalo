@@ -9,6 +9,8 @@ import 'package:lopitalo/features/establishment/presentation/widgets/steps/step_
 import 'package:lopitalo/features/establishment/presentation/widgets/steps/step_roles.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/steps/step_rooms.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/steps/step_services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/features/establishment/presentation/bloc/establishment_bloc.dart';
 
 /// Textes des six étapes de l'inscription.
 abstract final class WizardCopy {
@@ -97,12 +99,18 @@ class StepBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void addRoom() => AddRoomSheet.show(
-      context,
-      name: data.newRoom.name,
-      prefix: data.newRoom.prefix,
-      beds: data.newRoom.beds,
-    );
+    Future<void> addRoom() async {
+      final bloc = context.read<EstablishmentBloc>();
+      final room = await AddRoomSheet.show(
+        context,
+        name: data.newRoom.name,
+        prefix: data.newRoom.prefix,
+        beds: data.newRoom.beds,
+      );
+      if (room == null) return;
+      bloc.add(EstablishmentRoomAdded(room.name, room.prefix, room.bedCount));
+    }
+
     return switch (step) {
       0 => StepEstablishment(data: data),
       1 => StepServices(data: data),

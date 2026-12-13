@@ -120,7 +120,7 @@ class RegistrationDraft extends Equatable {
     required this.codeLength,
     required this.resendIn,
     required this.summary,
-    required this.session,
+    this.session,
   });
 
   final String name;
@@ -160,9 +160,26 @@ class RegistrationDraft extends Equatable {
   /// Résumé de l'organisation créée (libellé, nombre).
   final List<(String, int)> summary;
 
-  /// Session ouverte à la fin de l'inscription.
-  final Session session;
+  /// Session ouverte à la fin de l'inscription (`null` avant).
+  final Session? session;
 
   @override
-  List<Object?> get props => [name, services, rooms, roles, levels, admin];
+  List<Object?> get props => [
+    name,
+    type,
+    country,
+    city,
+    timezone,
+    services,
+    newService,
+    organisation,
+    selectedService,
+    rooms,
+    roles,
+    matrix,
+    levels,
+    admin,
+    summary,
+    session,
+  ];
 }

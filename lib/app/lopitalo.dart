@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/app/auto_lock.dart';
 import 'package:lopitalo/core/bloc/bloc_scope.dart';
 import 'package:lopitalo/core/routes/app_router.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
@@ -21,8 +22,10 @@ class MyApp extends StatelessWidget {
         routerConfig: _appRouter,
         // Sous toutes les pages (chacune a son Scaffold) : jamais le fond
         // noir de la fenêtre d'Android pendant un changement de page.
-        builder: (context, child) =>
-            ColoredBox(color: context.palette.background, child: child),
+        builder: (context, child) => AutoLock(
+          router: _appRouter,
+          child: ColoredBox(color: context.palette.background, child: child),
+        ),
       ),
     );
   }

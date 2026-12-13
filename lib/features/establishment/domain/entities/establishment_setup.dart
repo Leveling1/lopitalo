@@ -187,7 +187,11 @@ class OwnerSetup extends Equatable {
   );
 
   @override
-  List<Object?> get props => [lastName, firstName, jobTitle, email];
+  List<Object?> get props => [lastName, firstName, jobTitle, email, password];
+
+  /// Jamais de mot de passe dans un journal ou un message d'erreur.
+  @override
+  bool get stringify => false;
 }
 
 /// Établissement créé.

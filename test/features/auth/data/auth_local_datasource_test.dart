@@ -1,0 +1,218 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/database/services/account_directory.dart';
+import 'package:lopitalo/core/database/services/local_session_store.dart';
+import 'package:lopitalo/core/security/activation_codes.dart';
+import 'package:lopitalo/core/security/device_lock.dart';
+import 'package:lopitalo/core/security/password_hasher.dart';
+import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_exceptions.dart';
+import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_local_datasource.dart';
+import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
+import 'package:lopitalo/features/establishment/data/data_sources/local_datasource/establishment_local_datasource.dart';
+
+import '../../../core/database/test_database.dart';
+import '../../establishment/data/establishment_local_datasource_test.dart'
+    show fakeSetup;
+
+class _FakeLock implements DeviceLock {
+  DeviceLockResult next = DeviceLockResult.success;
+
+  @override
+  Future<DeviceLockResult> unlock(String reason) async => next;
+}
+
+void main() {
+  late TestDatabase t;
+  late AuthLocalDataSource auth;
+  late _FakeLock lock;
+  late String ownerUsername;
+  var clock = DateTime.utc(2027, 1, 14, 8);
+
+  setUp(() async {
+    clock = DateTime.utc(2027, 1, 14, 8);
+    t = await TestDatabase.create();
+    await t.manager.destroy();
+    t.context.clear();
+    final current = CurrentAccountHolder();
+    final sessions = LocalSessionStore(t.manager, t.context);
+    final accounts = AccountDirectory(t.manager);
+    const hasher = PasswordHasher(params: Argon2Params.fastForTests);
+    lock = _FakeLock();
+    final (result, _) = await EstablishmentLocalDataSource(
+      manager: t.manager,
+      keys: t.keys,
+      writer: t.writer,
+      sessions: sessions,
+      accounts: accounts,
+      current: current,
+      hasher: hasher,
+      platform: 'android',
+      now: () => clock,
+    ).register(fakeSetup());
+    ownerUsername = result.ownerUsername;
+    auth = AuthLocalDataSource(
+      manager: t.manager,
+      keys: t.keys,
+      writer: t.writer,
+      sessions: sessions,
+      accounts: accounts,
+      current: current,
+      context: t.context,
+      hasher: hasher,
+      deviceLock: lock,
+      now: () => clock,
+    );
+  });
+  tearDown(() async => t.dispose());
+
+  test('après l’inscription, la session est ouverte', () async {
+    expect(await auth.readStartPoint(), StartPoint.home);
+    final context = await auth.readAccessContext();
+    expect(context.establishment?.name, 'Hôpital de Test');
+    expect(context.lastIdentifier, ownerUsername);
+  });
+
+  test('connexion : mauvais mot de passe puis bon', () async {
+    await auth.signOut();
+    expect(await auth.readStartPoint(), StartPoint.signIn);
+    await expectLater(
+      auth.signIn(ownerUsername, 'Faux12345'),
+      throwsA(
+        isA<WrongCredentialsException>().having(
+          (e) => e.remaining,
+          'essais restants',
+          4,
+        ),
+      ),
+    );
+    final session = await auth.signIn(
+      ownerUsername.toUpperCase(),
+      'MotDePasse1',
+    );
+    expect(session.fullName, 'Testeur Alice');
+  });
+
+  test('identifiant inconnu : même erreur, sans compter', () async {
+    await expectLater(
+      auth.signIn('XXX-personne', 'MotDePasse1'),
+      throwsA(isA<WrongCredentialsException>()),
+    );
+  });
+
+  test('5 erreurs de mot de passe effacent les données', () async {
+    for (var i = 0; i < 4; i++) {
+      await expectLater(
+        auth.signIn(ownerUsername, 'Faux12345'),
+        throwsA(isA<WrongCredentialsException>()),
+      );
+    }
+    await expectLater(
+      auth.signIn(ownerUsername, 'Faux12345'),
+      throwsA(isA<DeviceWipedException>()),
+    );
+    expect(await t.manager.exists(), isFalse);
+    expect(await t.keys.exists(), isFalse);
+    expect(await auth.readStartPoint(), StartPoint.welcome);
+  });
+
+  test('verrou : le verrou du téléphone rouvre la session', () async {
+    await auth.lock();
+    expect(await auth.readStartPoint(), StartPoint.unlock);
+    lock.next = DeviceLockResult.noScreenLock;
+    await expectLater(auth.unlock(), throwsA(isA<NoScreenLockException>()));
+    lock.next = DeviceLockResult.success;
+    expect((await auth.unlock()).fullName, 'Testeur Alice');
+  });
+
+  test('verrouillage après le délai en arrière-plan', () async {
+    await auth.touch();
+    clock = clock.add(const Duration(minutes: 4));
+    expect(await auth.lockIfIdle(), isFalse);
+    clock = clock.add(const Duration(minutes: 2));
+    expect(await auth.lockIfIdle(), isTrue);
+    expect(await auth.readStartPoint(), StartPoint.unlock);
+  });
+
+  test('30 jours sans synchronisation : mot de passe redemandé', () async {
+    await auth.lock();
+    clock = clock.add(const Duration(days: 31));
+    expect(await auth.readStartPoint(), StartPoint.signIn);
+    await expectLater(auth.unlock(), throwsA(isA<PasswordRequiredException>()));
+  });
+
+  test('activation avec le code seul, puis connexion', () async {
+    final code = ActivationCodes.generate();
+    final id = await t.writer.insert('accounts', {
+      'username': 'TEST-bnouveau',
+      'last_name': 'Nouveau',
+      'first_name': 'Bob',
+      'status': 'pending',
+      'activation_code_hash': await ActivationCodes.hash(code),
+      'activation_expires_at': clock.add(const Duration(days: 7)),
+    });
+    await auth.signOut();
+
+    await expectLater(
+      auth.signIn('TEST-bnouveau', 'peu importe1'),
+      throwsA(isA<AccountNotActivatedException>()),
+    );
+    await expectLater(
+      auth.checkInvite('ZZZZZZ'),
+      throwsA(isA<InvalidInviteException>()),
+    );
+    final invited = await auth.checkInvite(code.toLowerCase());
+    expect(invited.identifier, 'TEST-bnouveau');
+    expect(invited.fullName, 'Nouveau Bob');
+
+    await auth.activate(code, 'Nouveau123');
+    await auth.signOut();
+    expect((await auth.signIn('TEST-bnouveau', 'Nouveau123')).initials, 'NB');
+    // Code à usage unique.
+    await expectLater(
+      auth.checkInvite(code),
+      throwsA(isA<InvalidInviteException>()),
+    );
+    expect(id, isNotEmpty);
+  });
+
+  test('code expiré', () async {
+    final code = ActivationCodes.generate();
+    await t.writer.insert('accounts', {
+      'username': 'TEST-cvieux',
+      'last_name': 'Vieux',
+      'first_name': 'Carl',
+      'status': 'pending',
+      'activation_code_hash': await ActivationCodes.hash(code),
+      'activation_expires_at': clock.subtract(const Duration(days: 1)),
+    });
+    await expectLater(
+      auth.checkInvite(code),
+      throwsA(isA<InviteExpiredException>()),
+    );
+  });
+
+  test('trop de codes faux : attente', () async {
+    for (var i = 0; i < AuthLocalDataSource.maxActivationAttempts; i++) {
+      await expectLater(
+        auth.checkInvite('AAAAAA'),
+        throwsA(isA<InvalidInviteException>()),
+      );
+    }
+    await expectLater(
+      auth.checkInvite('AAAAAA'),
+      throwsA(isA<TooManyAttemptsException>()),
+    );
+  });
+
+  test('appareil retiré par l’établissement : tout est effacé', () async {
+    await t.writer.update('devices', t.context.value.deviceId, {
+      'revoked_at': clock,
+    });
+    await auth.signOut();
+    await expectLater(
+      auth.signIn(ownerUsername, 'MotDePasse1'),
+      throwsA(isA<DeviceRevokedException>()),
+    );
+    expect(await t.manager.exists(), isFalse);
+  });
+}

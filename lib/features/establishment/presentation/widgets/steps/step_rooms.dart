@@ -9,6 +9,8 @@ import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/pane.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/features/establishment/presentation/bloc/establishment_bloc.dart';
 
 /// Étape 3 sur téléphone : un service à la fois, ses salles et ses lits.
 class StepRooms extends StatelessWidget {
@@ -31,11 +33,11 @@ class StepRooms extends StatelessWidget {
           ),
           child: ChipWrap(
             children: [
-              for (var i = 0; i < data.organisation.length - 1; i++)
+              for (var i = 0; i < data.organisation.length; i++)
                 AppChip(
                   label: data.organisation[i].shortName,
                   selected: i == data.selectedService,
-                  onTap: () {},
+                  onTap: () => _select(context, i),
                 ),
             ],
           ),
@@ -82,6 +84,7 @@ class StepRoomsPanes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (data.organisation.isEmpty) return const SizedBox.shrink();
     final service = data.organisation[data.selectedService];
     return SplitPanes(
       children: [
@@ -99,7 +102,7 @@ class StepRoomsPanes extends StatelessWidget {
                       title: data.organisation[i].name,
                       trailing: _RoomCount(data.organisation[i].roomCount),
                       highlighted: i == data.selectedService,
-                      onTap: () {},
+                      onTap: () => _select(context, i),
                     ),
                 ],
               ),
@@ -137,3 +140,6 @@ class _RoomCount extends StatelessWidget {
   Widget build(BuildContext context) =>
       Text('$count salles', style: context.text.subtitle);
 }
+
+void _select(BuildContext context, int index) =>
+    context.read<EstablishmentBloc>().add(EstablishmentServiceSelected(index));

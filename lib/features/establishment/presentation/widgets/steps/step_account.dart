@@ -4,6 +4,8 @@ import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/features/establishment/presentation/bloc/establishment_bloc.dart';
 
 /// Étape 6 : le compte du premier administrateur.
 class StepAccount extends StatelessWidget {
@@ -20,16 +22,25 @@ class StepAccount extends StatelessWidget {
         TwoColumns(
           left: AppField(
             label: 'Nom',
-            child: AppInput(initialValue: admin.lastName),
+            child: AppInput(
+              initialValue: admin.lastName,
+              onChanged: (v) => _field(context, SetupField.ownerLastName, v),
+            ),
           ),
           right: AppField(
             label: 'Prénom',
-            child: AppInput(initialValue: admin.firstName),
+            child: AppInput(
+              initialValue: admin.firstName,
+              onChanged: (v) => _field(context, SetupField.ownerFirstName, v),
+            ),
           ),
         ),
         AppField(
           label: 'Fonction',
-          child: AppInput(initialValue: admin.function),
+          child: AppInput(
+            initialValue: admin.function,
+            onChanged: (v) => _field(context, SetupField.ownerJobTitle, v),
+          ),
         ),
         AppField(
           label: 'Adresse e-mail',
@@ -38,12 +49,18 @@ class StepAccount extends StatelessWidget {
           child: AppInput(
             initialValue: admin.email,
             leadingIcon: AppIcons.mail,
+            keyboardType: TextInputType.emailAddress,
+            onChanged: (v) => _field(context, SetupField.ownerEmail, v),
           ),
         ),
-        const AppField(
+        AppField(
           label: 'Mot de passe',
           required: true,
-          child: AppInput(initialValue: '••••••••••', obscure: true),
+          hint: 'Au moins 8 caractères, dont un chiffre.',
+          child: AppInput(
+            obscure: true,
+            onChanged: (v) => _field(context, SetupField.ownerPassword, v),
+          ),
         ),
         Text.rich(
           TextSpan(
@@ -61,3 +78,7 @@ class StepAccount extends StatelessWidget {
     );
   }
 }
+
+void _field(BuildContext context, SetupField field, String value) => context
+    .read<EstablishmentBloc>()
+    .add(EstablishmentFieldChanged(field, value));

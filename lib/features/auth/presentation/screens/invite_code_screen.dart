@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
@@ -14,6 +16,7 @@ import 'package:lopitalo/core/widgets/layout/centered_content.dart';
 import 'package:lopitalo/core/widgets/layout/form_footer.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
+import 'package:lopitalo/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/access_builder.dart';
 
 /// Code d'invitation : le code montre l'établissement et la personne avant
@@ -31,15 +34,21 @@ class InviteCodeScreen extends StatelessWidget {
       ),
       footer: FormFooter(
         children: [
-          AppButton(
-            label: "C'est bien moi",
-            onPressed: () => context.push(AppRoutes.activate),
+          BlocSelector<AuthBloc, AuthState, bool>(
+            selector: (s) =>
+                s.inviteStatus == LoadStatus.success &&
+                s.data?.invitedAccount != null,
+            builder: (context, found) => AppButton(
+              label: "C'est bien moi",
+              onPressed: found ? () => context.push(AppRoutes.activate) : null,
+            ),
           ),
         ],
       ),
       body: AccessBuilder(
         builder: (context, data) {
           final account = data.invitedAccount;
+          final establishment = data.establishment;
           return CenteredContent(
             child: ListView(
               children: [
@@ -51,67 +60,81 @@ class InviteCodeScreen extends StatelessWidget {
                     AppDimens.space16,
                   ),
                   children: [
-                    AppField(
-                      label: "Code reçu de l'administrateur",
-                      hint: 'Majuscules et chiffres, sans espace.',
-                      child: OtpField(initialValue: account.inviteCode),
+                    BlocSelector<AuthBloc, AuthState, String?>(
+                      selector: (s) => s.inviteStatus == LoadStatus.failure
+                          ? s.errorText
+                          : null,
+                      builder: (context, error) => AppField(
+                        label: "Code reçu de l'administrateur",
+                        hint: error ?? 'Majuscules et chiffres, sans espace.',
+                        error: error != null,
+                        child: OtpField(
+                          initialValue: account?.inviteCode ?? '',
+                          onCompleted: (code) => context.read<AuthBloc>().add(
+                            AuthInviteSubmitted(code),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const SectionHeader(title: 'Compte trouvé'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimens.space16,
-                  ),
-                  child: AppCard(
-                    style: AppCardStyle.outlined,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        EstablishmentBanner(
-                          name: data.establishment.name,
-                          detail: data.establishment.place,
-                        ),
-                        const SizedBox(height: AppDimens.space14),
-                        Row(
-                          children: [
-                            AppAvatar(
-                              initials: account.initials,
-                              size: AppAvatarSize.large,
+                if (account != null) ...[
+                  const SectionHeader(title: 'Compte trouvé'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimens.space16,
+                    ),
+                    child: AppCard(
+                      style: AppCardStyle.outlined,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (establishment != null)
+                            EstablishmentBanner(
+                              name: establishment.name,
+                              detail: establishment.place,
                             ),
-                            const SizedBox(width: AppDimens.space12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(account.fullName, style: t.titleLarge),
-                                  Text(
-                                    '${account.roleLabel} · '
-                                    '${account.serviceName}',
-                                    style: t.subtitle,
-                                  ),
-                                ],
+                          const SizedBox(height: AppDimens.space14),
+                          Row(
+                            children: [
+                              AppAvatar(
+                                initials: account.initials,
+                                size: AppAvatarSize.large,
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
+                              const SizedBox(width: AppDimens.space12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(account.fullName, style: t.titleLarge),
+                                    Text(
+                                      '${account.roleLabel} · '
+                                      '${account.serviceName}',
+                                      style: t.subtitle,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppDimens.space16,
-                    AppDimens.space12,
-                    AppDimens.space16,
-                    AppDimens.space16,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimens.space16,
+                      AppDimens.space12,
+                      AppDimens.space16,
+                      AppDimens.space16,
+                    ),
+                    child: Text(
+                      "Ce n'est pas vous ? Vérifiez le code avec "
+                      "l'administrateur.",
+                      style: t.subtitle,
+                    ),
                   ),
-                  child: Text(
-                    "Ce n'est pas vous ? Vérifiez le code avec "
-                    "l'administrateur.",
-                    style: t.subtitle,
-                  ),
-                ),
+                ],
               ],
             ),
           );

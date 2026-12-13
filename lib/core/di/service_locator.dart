@@ -1,4 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
+import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/database/database_manager.dart';
+import 'package:lopitalo/core/database/device_context.dart';
+import 'package:lopitalo/core/database/local_writer.dart';
+import 'package:lopitalo/core/database/services/account_directory.dart';
+import 'package:lopitalo/core/database/services/local_session_store.dart';
+import 'package:lopitalo/core/security/device_keys.dart';
+import 'package:lopitalo/core/security/device_lock.dart';
+import 'package:lopitalo/core/security/password_hasher.dart';
+import 'package:lopitalo/core/security/secret_store.dart';
+import 'package:lopitalo/core/session/session_gate.dart';
 import 'package:lopitalo/core/session/session_cubit.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/alerts_local_datasource.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/remote_datasource/alerts_remote_datasource.dart';
@@ -16,14 +28,21 @@ import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_l
 import 'package:lopitalo/features/auth/data/data_sources/remote_datasource/auth_remote_datasource.dart';
 import 'package:lopitalo/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:lopitalo/features/auth/domain/repositories/auth_repository.dart';
+import 'package:lopitalo/features/auth/data/repositories/auth_session_gate.dart';
+import 'package:lopitalo/features/auth/domain/usecases/activate_account.dart';
+import 'package:lopitalo/features/auth/domain/usecases/check_invite_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_access_context.dart';
+import 'package:lopitalo/features/auth/domain/usecases/get_current_session.dart';
+import 'package:lopitalo/features/auth/domain/usecases/get_start_point.dart';
+import 'package:lopitalo/features/auth/domain/usecases/unlock_session.dart';
 import 'package:lopitalo/features/auth/domain/usecases/sign_in.dart';
 import 'package:lopitalo/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:lopitalo/features/establishment/data/data_sources/local_datasource/establishment_local_datasource.dart';
 import 'package:lopitalo/features/establishment/data/data_sources/remote_datasource/establishment_remote_datasource.dart';
 import 'package:lopitalo/features/establishment/data/repositories/establishment_repository_impl.dart';
 import 'package:lopitalo/features/establishment/domain/repositories/establishment_repository.dart';
-import 'package:lopitalo/features/establishment/domain/usecases/get_registration_draft.dart';
+import 'package:lopitalo/features/establishment/domain/usecases/get_registration_template.dart';
+import 'package:lopitalo/features/establishment/domain/usecases/register_establishment.dart';
 import 'package:lopitalo/features/establishment/presentation/bloc/establishment_bloc.dart';
 import 'package:lopitalo/features/handover/data/data_sources/local_datasource/handover_local_datasource.dart';
 import 'package:lopitalo/features/handover/data/data_sources/remote_datasource/handover_remote_datasource.dart';
@@ -95,6 +114,20 @@ final sl = GetIt.instance;
 /// Règles (voir AGENTS.md) : `registerFactory` pour les blocs,
 /// `registerLazySingleton` pour les use cases, repositories et datasources.
 Future<void> initDi() async {
+  /* =============================EXTERNAL=============================== */
+  // Base locale chiffrée, clés de l'appareil, compte connecté.
+  sl.registerLazySingleton<SecretStore>(DeviceSecretStore.new);
+  sl.registerLazySingleton(() => DatabaseManager(sl()));
+  sl.registerLazySingleton(() => DeviceKeys(sl()));
+  sl.registerLazySingleton(DeviceContextHolder.new);
+  sl.registerLazySingleton(CurrentAccountHolder.new);
+  sl.registerLazySingleton(PasswordHasher.new);
+  sl.registerLazySingleton<DeviceLock>(SystemDeviceLock.new);
+  sl.registerLazySingleton(() => LocalWriter(sl(), sl(), sl()));
+  sl.registerLazySingleton(() => LocalSessionStore(sl(), sl()));
+  sl.registerLazySingleton(() => AccountDirectory(sl()));
+  sl.registerLazySingleton<SessionGate>(() => AuthSessionGate(sl()));
+
   /* =============================REPOSITORIES=========================== */
   sl.registerLazySingleton<OnboardingRepository>(
     () => OnboardingRepositoryImpl(sl()),
@@ -124,8 +157,14 @@ Future<void> initDi() async {
   /* =============================USECASES=============================== */
   sl.registerLazySingleton(() => GetOnboardingContent(sl()));
   sl.registerLazySingleton(() => GetAccessContext(sl()));
+  sl.registerLazySingleton(() => GetStartPoint(sl()));
+  sl.registerLazySingleton(() => GetCurrentSession(sl()));
   sl.registerLazySingleton(() => SignIn(sl()));
-  sl.registerLazySingleton(() => GetRegistrationDraft(sl()));
+  sl.registerLazySingleton(() => CheckInviteCode(sl()));
+  sl.registerLazySingleton(() => ActivateAccount(sl()));
+  sl.registerLazySingleton(() => UnlockSession(sl()));
+  sl.registerLazySingleton(() => GetRegistrationTemplate(sl()));
+  sl.registerLazySingleton(() => RegisterEstablishment(sl()));
   sl.registerLazySingleton(() => GetHomeOverview(sl()));
   sl.registerLazySingleton(() => GetWardPlan(sl()));
   sl.registerLazySingleton(() => GetPatientsData(sl()));
@@ -140,10 +179,20 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => GetSettingsData(sl()));
 
   /* =============================BLOC=================================== */
-  sl.registerFactory<SessionCubit>(() => SessionCubit());
+  sl.registerFactory<SessionCubit>(() => SessionCubit(sl()));
   sl.registerFactory<OnboardingBloc>(() => OnboardingBloc(sl()));
-  sl.registerFactory<AuthBloc>(() => AuthBloc(sl(), sl()));
-  sl.registerFactory<EstablishmentBloc>(() => EstablishmentBloc(sl()));
+  sl.registerFactory<AuthBloc>(
+    () => AuthBloc(
+      getAccessContext: sl(),
+      getStartPoint: sl(),
+      getCurrentSession: sl(),
+      signIn: sl(),
+      checkInvite: sl(),
+      activate: sl(),
+      unlock: sl(),
+    ),
+  );
+  sl.registerFactory<EstablishmentBloc>(() => EstablishmentBloc(sl(), sl()));
   sl.registerFactory<HomeBloc>(() => HomeBloc(sl()));
   sl.registerFactory<WardBloc>(() => WardBloc(sl()));
   sl.registerFactory<PatientsBloc>(() => PatientsBloc(sl(), sl()));
@@ -163,12 +212,33 @@ Future<void> initDi() async {
   sl.registerLazySingleton<OnboardingRemoteDataSource>(
     () => OnboardingRemoteDataSourceImpl(),
   );
-  sl.registerLazySingleton<AuthLocalDataSource>(() => AuthLocalDataSource());
+  sl.registerLazySingleton<AuthLocalDataSource>(
+    () => AuthLocalDataSource(
+      manager: sl(),
+      keys: sl(),
+      writer: sl(),
+      sessions: sl(),
+      accounts: sl(),
+      current: sl(),
+      context: sl(),
+      hasher: sl(),
+      deviceLock: sl(),
+    ),
+  );
   sl.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(),
   );
   sl.registerLazySingleton<EstablishmentLocalDataSource>(
-    () => EstablishmentLocalDataSource(),
+    () => EstablishmentLocalDataSource(
+      manager: sl(),
+      keys: sl(),
+      writer: sl(),
+      sessions: sl(),
+      accounts: sl(),
+      current: sl(),
+      hasher: sl(),
+      platform: kIsWeb ? 'web' : defaultTargetPlatform.name,
+    ),
   );
   sl.registerLazySingleton<EstablishmentRemoteDataSource>(
     () => EstablishmentRemoteDataSourceImpl(),

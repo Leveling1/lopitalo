@@ -46,7 +46,8 @@ class SystemDeviceLock implements DeviceLock {
       return ok ? DeviceLockResult.success : DeviceLockResult.failed;
     } on LocalAuthException catch (e) {
       return switch (e.code) {
-        LocalAuthExceptionCode.noCredentialsSet => DeviceLockResult.noScreenLock,
+        LocalAuthExceptionCode.noCredentialsSet =>
+          DeviceLockResult.noScreenLock,
         LocalAuthExceptionCode.uiUnavailable ||
         LocalAuthExceptionCode.deviceError => DeviceLockResult.unavailable,
         _ => DeviceLockResult.failed,

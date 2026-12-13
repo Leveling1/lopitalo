@@ -46,10 +46,6 @@ class ActivateAccount extends UseCase<Session, ActivationParams> {
         ValidationFailure('Les deux mots de passe sont différents.'),
       );
     }
-    return _repository.activate(
-      params.identifier.trim(),
-      params.code.trim().toUpperCase(),
-      params.password,
-    );
+    return _repository.activate(params.code, params.password);
   }
 }

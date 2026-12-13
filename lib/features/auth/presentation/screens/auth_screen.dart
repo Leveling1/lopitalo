@@ -28,13 +28,13 @@ class AuthScreen extends StatelessWidget {
         child: AccessBuilder(
           builder: (context, data) => desktop
               ? LoginDesktopView(
-                  establishmentName: data.establishment.name,
-                  identifier: data.desktopIdentifier,
-                  onSubmit: (id) => _signIn(context, id),
+                  establishmentName: data.establishment?.name ?? '',
+                  identifier: data.lastIdentifier,
+                  onSubmit: (id, pw) => _signIn(context, id, pw),
                 )
               : _PhoneLogin(
-                  establishmentName: data.establishment.name,
-                  identifier: data.phoneIdentifier,
+                  establishmentName: data.establishment?.name ?? '',
+                  identifier: data.lastIdentifier,
                 ),
         ),
       ),
@@ -42,8 +42,8 @@ class AuthScreen extends StatelessWidget {
   }
 }
 
-void _signIn(BuildContext context, String identifier) =>
-    context.read<AuthBloc>().add(AuthSignInRequested(identifier));
+void _signIn(BuildContext context, String identifier, String password) =>
+    context.read<AuthBloc>().add(AuthSignInRequested(identifier, password));
 
 class _PhoneLogin extends StatelessWidget {
   const _PhoneLogin({
@@ -74,7 +74,7 @@ class _PhoneLogin extends StatelessWidget {
                 title: Text('Connexion', style: t.headlineSmall),
                 establishmentName: establishmentName,
                 initialIdentifier: identifier,
-                onSubmit: (id) => _signIn(context, id),
+                onSubmit: (id, pw) => _signIn(context, id, pw),
                 onChangeEstablishment: () => context.push(AppRoutes.join),
               ),
             ),

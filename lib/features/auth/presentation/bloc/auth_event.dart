@@ -12,12 +12,66 @@ final class AuthRequested extends AuthEvent {
   const AuthRequested();
 }
 
-/// Connexion avec un identifiant.
+/// Démarrage : où envoyer la personne.
+final class AuthStartRequested extends AuthEvent {
+  const AuthStartRequested();
+}
+
+/// Connexion avec un identifiant et un mot de passe.
 final class AuthSignInRequested extends AuthEvent {
-  const AuthSignInRequested(this.identifier);
+  const AuthSignInRequested(this.identifier, this.password);
 
   final String identifier;
+  final String password;
 
   @override
-  List<Object?> get props => [identifier];
+  List<Object?> get props => [identifier, password];
+
+  /// Jamais de mot de passe dans un journal ou un message d'erreur.
+  @override
+  bool get stringify => false;
+}
+
+/// Code d'activation saisi.
+final class AuthInviteSubmitted extends AuthEvent {
+  const AuthInviteSubmitted(this.code);
+
+  final String code;
+
+  @override
+  List<Object?> get props => [code];
+}
+
+/// Le nouveau mot de passe change : règles à revoir.
+final class AuthNewPasswordChanged extends AuthEvent {
+  const AuthNewPasswordChanged(this.password);
+
+  final String password;
+
+  @override
+  List<Object?> get props => [password];
+
+  /// Jamais de mot de passe dans un journal ou un message d'erreur.
+  @override
+  bool get stringify => false;
+}
+
+/// La personne choisit son mot de passe et active son compte.
+final class AuthActivationRequested extends AuthEvent {
+  const AuthActivationRequested(this.password, this.confirmation);
+
+  final String password;
+  final String confirmation;
+
+  @override
+  List<Object?> get props => [password, confirmation];
+
+  /// Jamais de mot de passe dans un journal ou un message d'erreur.
+  @override
+  bool get stringify => false;
+}
+
+/// Déverrouillage avec le verrou du téléphone.
+final class AuthUnlockRequested extends AuthEvent {
+  const AuthUnlockRequested();
 }

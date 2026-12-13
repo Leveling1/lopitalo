@@ -20,6 +20,7 @@ import 'package:lopitalo/features/establishment/presentation/screens/register_sc
 import 'package:lopitalo/features/establishment/presentation/screens/register_verify_screen.dart';
 import 'package:lopitalo/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:lopitalo/app/splash/presentation/screens/splash_screen.dart';
+import 'package:lopitalo/features/auth/presentation/widgets/start_gate.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -43,11 +44,8 @@ class AppRouter {
     routes: [
       GoRoute(
         path: AppRoutes.splash,
-        builder: (context, state) => SplashScreen(
-          // Tant que `auth` ne gère pas la session, on va toujours vers la
-          // connexion. Ensuite : `home` si une session valide existe.
-          onFinished: () => context.go(AppRoutes.onboarding),
-        ),
+        // Appareil neuf, connexion, verrou ou session encore ouverte.
+        builder: (context, state) => const StartGate(),
       ),
       // Écrans atteints depuis le splash : ils apparaissent en fondu.
       GoRoute(

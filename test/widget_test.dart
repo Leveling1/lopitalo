@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/app/lopitalo.dart';
 import 'package:lopitalo/core/di/service_locator.dart';
+import 'package:lopitalo/core/security/secret_store.dart';
 import 'package:lopitalo/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:lopitalo/app/splash/presentation/screens/splash_screen.dart';
 
@@ -8,6 +9,10 @@ void main() {
   setUp(() async {
     await sl.reset();
     await initDi();
+    // Pas de trousseau du téléphone en test : appareil neuf, en mémoire.
+    sl
+      ..allowReassignment = true
+      ..registerLazySingleton<SecretStore>(MemorySecretStore.new);
   });
 
   testWidgets("l'app démarre sur le splash puis affiche l'onboarding", (

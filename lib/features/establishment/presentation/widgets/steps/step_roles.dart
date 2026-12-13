@@ -10,6 +10,8 @@ import 'package:lopitalo/core/widgets/forms/toggles.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/features/establishment/presentation/bloc/establishment_bloc.dart';
 
 /// Étape 4 sur téléphone : les rôles proposés et leurs droits principaux.
 class StepRoles extends StatelessWidget {
@@ -45,7 +47,10 @@ class StepRoles extends StatelessWidget {
               ),
           ],
         ),
-        const AddLink(label: 'Ajouter un rôle'),
+        AddLink(
+          label: 'Ajouter un rôle',
+          onPressed: () => _send(context, const EstablishmentRoleAdded()),
+        ),
       ],
     );
   }
@@ -80,8 +85,12 @@ class RightsMatrix extends StatelessWidget {
               for (var k = 0; k < data.rights.length; k++)
                 AppTableRow([
                   AppTableText(data.rights[k], bold: true),
-                  for (final role in data.matrix)
-                    AppCheckbox(value: role.rights[k], onChanged: (_) {}),
+                  for (var r = 0; r < data.matrix.length; r++)
+                    AppCheckbox(
+                      value: data.matrix[r].rights[k],
+                      onChanged: (v) =>
+                          _send(context, EstablishmentRightToggled(r, k, v)),
+                    ),
                 ]),
             ],
           ),
@@ -91,9 +100,12 @@ class RightsMatrix extends StatelessWidget {
           label: 'Ajouter un rôle',
           icon: AppIcons.add,
           dense: true,
-          onPressed: () {},
+          onPressed: () => _send(context, const EstablishmentRoleAdded()),
         ),
       ],
     );
   }
 }
+
+void _send(BuildContext context, EstablishmentEvent event) =>
+    context.read<EstablishmentBloc>().add(event);

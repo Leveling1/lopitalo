@@ -1,10 +1,13 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/data/establishment_banner.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
+import 'package:lopitalo/features/auth/presentation/bloc/auth_bloc.dart';
 
 /// Formulaire de connexion : établissement, identifiant, mot de passe.
 class LoginForm extends StatefulWidget {
@@ -22,7 +25,9 @@ class LoginForm extends StatefulWidget {
 
   final String establishmentName;
   final String initialIdentifier;
-  final ValueChanged<String> onSubmit;
+
+  /// Identifiant et mot de passe saisis.
+  final void Function(String identifier, String password) onSubmit;
   final VoidCallback onChangeEstablishment;
 
   /// Titre « Connexion » (style selon l'écran).
@@ -37,6 +42,9 @@ class LoginForm extends StatefulWidget {
 
 class _LoginFormState extends State<LoginForm> {
   late String _identifier = widget.initialIdentifier;
+  String _password = '';
+
+  void _submit() => widget.onSubmit(_identifier, _password);
 
   @override
   Widget build(BuildContext context) {
@@ -57,15 +65,20 @@ class _LoginFormState extends State<LoginForm> {
           onChanged: (v) => _identifier = v,
         ),
       ),
-      const AppField(
-        label: 'Mot de passe',
-        child: AppInput(initialValue: '••••••••••', obscure: true),
+      BlocSelector<AuthBloc, AuthState, String?>(
+        selector: (s) => s.errorText,
+        builder: (context, error) => AppField(
+          label: 'Mot de passe',
+          hint: error,
+          error: error != null,
+          child: AppInput(
+            obscure: true,
+            onChanged: (v) => _password = v,
+            textInputAction: TextInputAction.done,
+          ),
+        ),
       ),
-      AppButton(
-        label: 'Se connecter',
-        expand: true,
-        onPressed: () => widget.onSubmit(_identifier),
-      ),
+      AppButton(label: 'Se connecter', expand: true, onPressed: _submit),
       Text(
         'Mot de passe oublié ? Un administrateur de votre établissement peut '
         'le réinitialiser.',

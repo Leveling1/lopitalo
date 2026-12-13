@@ -1,0 +1,59 @@
+// Exceptions de la base locale « Accès », traduites en `Failure` par le
+// repository.
+
+class NotEnrolledException implements Exception {
+  const NotEnrolledException();
+}
+
+class WrongCredentialsException implements Exception {
+  const WrongCredentialsException({this.remaining});
+
+  /// Essais restants avant l'effacement des données de l'appareil.
+  final int? remaining;
+}
+
+class AccountNotActivatedException implements Exception {
+  const AccountNotActivatedException();
+}
+
+class AccountDisabledException implements Exception {
+  const AccountDisabledException();
+}
+
+class DeviceWipedException implements Exception {
+  const DeviceWipedException();
+}
+
+class DeviceRevokedException implements Exception {
+  const DeviceRevokedException();
+}
+
+class PasswordRequiredException implements Exception {
+  const PasswordRequiredException();
+}
+
+class NoScreenLockException implements Exception {
+  const NoScreenLockException();
+}
+
+class UnlockCanceledException implements Exception {
+  const UnlockCanceledException();
+}
+
+class InvalidInviteException implements Exception {
+  const InvalidInviteException();
+}
+
+class TooManyAttemptsException implements Exception {
+  const TooManyAttemptsException(this.wait);
+
+  final Duration wait;
+}
+
+class InviteExpiredException implements Exception {
+  const InviteExpiredException();
+}
+
+class AlreadyActivatedException implements Exception {
+  const AlreadyActivatedException();
+}

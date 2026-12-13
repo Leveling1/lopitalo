@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/identifiers.dart';
 import 'package:lopitalo/core/access/permissions.dart';
@@ -137,7 +136,12 @@ class EstablishmentLocalDataSource {
     });
 
     await _sessions.recordFullLogin(ownerId, now);
-    await _sessions.setAccount(ownerId);
+    final lockMin =
+        ClinicalDefaults.securitySettings['security.lock_after_min']! as int;
+    await _sessions.setAccount(
+      ownerId,
+      unlockedUntil: now.add(Duration(minutes: lockMin)),
+    );
     _current.value = await _accounts.loadAccount(ownerId);
     final session = await _accounts.buildSession(ownerId);
     return (

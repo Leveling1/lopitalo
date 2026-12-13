@@ -1,76 +1,118 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
-import 'package:lopitalo/core/errors/failure.dart';
-import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_fixtures.dart';
-import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
-import 'package:lopitalo/features/auth/domain/repositories/auth_repository.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
+import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
+import 'package:lopitalo/features/auth/domain/usecases/activate_account.dart';
+import 'package:lopitalo/features/auth/domain/usecases/check_invite_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_access_context.dart';
+import 'package:lopitalo/features/auth/domain/usecases/get_current_session.dart';
+import 'package:lopitalo/features/auth/domain/usecases/get_start_point.dart';
 import 'package:lopitalo/features/auth/domain/usecases/sign_in.dart';
-import 'package:lopitalo/core/session/session.dart';
+import 'package:lopitalo/features/auth/domain/usecases/unlock_session.dart';
 import 'package:lopitalo/features/auth/presentation/bloc/auth_bloc.dart';
 
-class _FakeRepository implements AuthRepository {
-  _FakeRepository(this.result);
+import '../../fake_auth_repository.dart';
 
-  final Either<Failure, AccessContext> result;
+AuthBloc _bloc(FakeAuthRepository r) => AuthBloc(
+  getAccessContext: GetAccessContext(r),
+  getStartPoint: GetStartPoint(r),
+  getCurrentSession: GetCurrentSession(r),
+  signIn: SignIn(r),
+  checkInvite: CheckInviteCode(r),
+  activate: ActivateAccount(r),
+  unlock: UnlockSession(r),
+);
 
-  @override
-  Future<Either<Failure, AccessContext>> getAccessContext() async => result;
-
-  @override
-  Future<Either<Failure, Session>> signIn(String identifier) async =>
-      Right(AuthFixtures.accounts[identifier] ?? AuthFixtures.care);
-}
-
-AuthBloc _bloc(Either<Failure, AccessContext> result) {
-  final repository = _FakeRepository(result);
-  return AuthBloc(GetAccessContext(repository), SignIn(repository));
-}
+Future<void> _settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  late FakeAuthRepository repo;
+  late AuthBloc bloc;
+
+  setUp(() {
+    repo = FakeAuthRepository();
+    bloc = _bloc(repo);
+  });
+  tearDown(() => bloc.close());
+
   test("commence à l'état initial", () {
-    final bloc = _bloc(const Right(AuthFixtures.data));
     expect(bloc.state.status, LoadStatus.initial);
-    bloc.close();
+    expect(bloc.state.start, isNull);
   });
 
   test('charge les données', () async {
-    final bloc = _bloc(const Right(AuthFixtures.data));
     bloc.add(const AuthRequested());
-    await expectLater(
-      bloc.stream,
-      emitsInOrder([
-        const AuthState(status: LoadStatus.loading),
-        const AuthState(status: LoadStatus.success, data: AuthFixtures.data),
-      ]),
-    );
-    await bloc.close();
+    await _settle();
+    expect(bloc.state.status, LoadStatus.success);
+    expect(bloc.state.data, fakeContext);
   });
 
-  test("signale l'échec", () async {
-    final failure = CasheFailure();
-    final bloc = _bloc(Left(failure));
+  test('signale l’échec du chargement', () async {
+    repo.context = const Left(StorageFailure());
     bloc.add(const AuthRequested());
-    await expectLater(
-      bloc.stream,
-      emitsThrough(AuthState(status: LoadStatus.failure, failure: failure)),
-    );
-    await bloc.close();
+    await _settle();
+    expect(bloc.state.status, LoadStatus.failure);
   });
 
-  test("ouvre la session du compte de l'identifiant", () async {
-    final bloc = _bloc(const Right(AuthFixtures.data));
-    bloc.add(const AuthSignInRequested('m.kalala'));
-    await expectLater(
-      bloc.stream,
-      emitsThrough(
-        const AuthState(
-          signInStatus: LoadStatus.success,
-          session: AuthFixtures.direction,
-        ),
-      ),
-    );
-    await bloc.close();
+  test('démarrage : session encore ouverte', () async {
+    repo.start = StartPoint.home;
+    bloc.add(const AuthStartRequested());
+    await _settle();
+    expect(bloc.state.start, StartPoint.home);
+    expect(bloc.state.session, fakeSession);
+  });
+
+  test('connexion réussie', () async {
+    bloc.add(const AuthSignInRequested('TST-atesteur', 'MotDePasse1'));
+    await _settle();
+    expect(bloc.state.signInStatus, LoadStatus.success);
+    expect(bloc.state.session, fakeSession);
+  });
+
+  test('mauvais mot de passe : message et essais restants', () async {
+    bloc.add(const AuthSignInRequested('TST-atesteur', 'faux'));
+    await _settle();
+    expect(bloc.state.signInStatus, LoadStatus.failure);
+    expect(bloc.state.errorText, contains('Encore 4 essais'));
+  });
+
+  test('champs vides : refus sans appeler la base', () async {
+    bloc.add(const AuthSignInRequested('', ''));
+    await _settle();
+    expect(bloc.state.actionFailure, isA<ValidationFailure>());
+  });
+
+  test('code puis activation', () async {
+    bloc.add(const AuthRequested());
+    await _settle();
+    bloc.add(const AuthInviteSubmitted('abc234'));
+    await _settle();
+    expect(bloc.state.inviteStatus, LoadStatus.success);
+    expect(bloc.state.data?.invitedAccount, fakeInvite);
+
+    bloc.add(const AuthNewPasswordChanged('court'));
+    await _settle();
+    expect(bloc.state.data!.passwordRules.first.met, isFalse);
+
+    bloc.add(const AuthActivationRequested('Nouveau123', 'Autre1234'));
+    await _settle();
+    expect(bloc.state.errorText, contains('différents'));
+
+    bloc.add(const AuthActivationRequested('Nouveau123', 'Nouveau123'));
+    await _settle();
+    expect(bloc.state.signInStatus, LoadStatus.success);
+  });
+
+  test('code de mauvaise longueur', () async {
+    bloc.add(const AuthInviteSubmitted('ABC'));
+    await _settle();
+    expect(bloc.state.inviteStatus, LoadStatus.failure);
+  });
+
+  test('déverrouillage', () async {
+    bloc.add(const AuthUnlockRequested());
+    await _settle();
+    expect(bloc.state.session, fakeSession);
   });
 }
