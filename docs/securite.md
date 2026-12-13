@@ -90,6 +90,7 @@ Un même serveur héberge plusieurs établissements. Leurs données ne doivent *
   3. sur le serveur, avec la même règle.
 - **Garde-fou** : un établissement garde toujours au moins un compte actif avec `users.manage`. Le rôle du propriétaire ne peut pas être retiré.
 - Un changement de rôle est une modification comme une autre : il est tracé dans le journal.
+- **Interface selon les droits** : les règles sont rassemblées dans `lib/core/access/app_access.dart`. `AppAction` relie chaque action de l'interface aux permissions qui l'autorisent (une seule suffit, comme dans les use cases) ; `AccessRules.routes` donne l'action nécessaire pour ouvrir chaque écran ; `AccessRules.workspaceFor` choisit l'accueil (soins, laboratoire, direction) d'après les permissions, jamais d'après le nom du rôle. La session porte ces droits (`Session.access`). Le menu n'affiche que les écrans permis, le routeur renvoie vers l'accueil un écran interdit, et les écrans masquent leurs boutons avec `AccessGate`, `context.allows(...)` ou `context.canOpen(...)` (`lib/core/widgets/access/`). Ces filtres évitent les impasses ; le contrôle reste celui des use cases.
 
 ## 6. Appareils
 

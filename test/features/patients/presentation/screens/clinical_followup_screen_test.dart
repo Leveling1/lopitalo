@@ -13,6 +13,7 @@ import 'package:lopitalo/features/patients/presentation/widgets/clinical_followu
 import 'package:lopitalo/features/patients/presentation/widgets/clinical_followup_view.dart';
 import '../../../../support/clinic_stack.dart';
 import '../../patients_test_stack.dart';
+import '../../../../support/session_fixture.dart';
 
 void main() {
   late ClinicStack stack;
@@ -49,11 +50,13 @@ void main() {
       tester.view.physicalSize = size;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        BlocProvider.value(
-          value: bloc,
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const PatientFileScreen(),
+        withSession(
+          BlocProvider.value(
+            value: bloc,
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const PatientFileScreen(),
+            ),
           ),
         ),
       );

@@ -14,6 +14,7 @@ import 'package:lopitalo/features/patients/presentation/screens/patient_file_scr
 
 import '../../../../support/clinic_stack.dart';
 import '../../patients_test_stack.dart';
+import '../../../../support/session_fixture.dart';
 
 void main() {
   late ClinicStack stack;
@@ -70,11 +71,13 @@ void main() {
       );
       addTearDown(router.dispose);
       await tester.pumpWidget(
-        BlocProvider.value(
-          value: patients,
-          child: MaterialApp.router(
-            theme: AppTheme.light,
-            routerConfig: router,
+        withSession(
+          BlocProvider.value(
+            value: patients,
+            child: MaterialApp.router(
+              theme: AppTheme.light,
+              routerConfig: router,
+            ),
           ),
         ),
       );

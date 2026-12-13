@@ -6,6 +6,8 @@ import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/features/home/domain/entities/home_overview.dart';
 import 'package:lopitalo/features/home/presentation/widgets/direction_home_view.dart';
 
+import '../../../../support/session_fixture.dart';
+
 const overview = HomeOverview(
   todos: [],
   serviceFigures: [],
@@ -62,7 +64,10 @@ void main() {
       );
       addTearDown(router.dispose);
       await tester.pumpWidget(
-        MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+        withSession(
+          MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+          permissions: TestRights.direction,
+        ),
       );
       await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));
