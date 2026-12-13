@@ -99,6 +99,9 @@ class _OtpFieldState extends State<OtpField> {
               focusNode: _focus,
               maxLength: widget.length,
               showCursor: false,
+              // Toucher en dehors ferme le clavier (sur iPhone, le clavier
+              // chiffres n'a pas de touche pour se fermer).
+              onTapOutside: (_) => _focus.unfocus(),
               enableInteractiveSelection: false,
               keyboardType: widget.digitsOnly
                   ? TextInputType.number

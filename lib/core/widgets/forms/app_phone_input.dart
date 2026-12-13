@@ -122,43 +122,52 @@ class _AppPhoneInputState extends State<AppPhoneInput> {
         borderColor: border,
         borderWidth: width,
       ),
-      child: PhoneInput(
-        controller: _controller,
-        focusNode: _focus,
-        // Le pays choisi reste affiché même si le numéro est effacé.
-        defaultCountry: _country,
-        enabled: widget.look != AppInputLook.readOnly,
-        countrySelectorNavigator: const CountrySelectorNavigator.bottomSheet(),
-        // Le pays se choisit avec le drapeau ; l'indicatif n'est qu'affiché.
-        isCountrySelectionEnabled: false,
-        showFlagInInput: false,
-        showArrow: false,
-        // La validité du numéro est décidée par le bloc, pas par le champ.
-        validator: PhoneValidator.none,
-        autovalidateMode: AutovalidateMode.disabled,
-        autofillHints: const [AutofillHints.telephoneNumber],
-        style: t.mono,
-        textAlignVertical: TextAlignVertical.center,
-        countryCodeStyle: t.mono.copyWith(color: p.inkSecondary),
-        cursorColor: p.link,
-        decoration: InputDecoration(
-          isDense: true,
-          filled: false,
-          contentPadding: EdgeInsets.zero,
-          border: none,
-          enabledBorder: none,
-          focusedBorder: none,
-          disabledBorder: none,
-          errorBorder: none,
-          focusedErrorBorder: none,
-          hintText: widget.placeholder,
-          hintStyle: t.input.copyWith(color: p.inkSecondary),
-          prefixIcon: _CountryButton(
-            country: _country,
-            onTap: widget.look == AppInputLook.readOnly ? null : _chooseCountry,
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minHeight: AppDimens.inputHeight,
+      // Toucher en dehors du champ ferme le clavier : sur iPhone, le clavier
+      // du téléphone n'a pas de touche pour se fermer. Le drapeau fait
+      // partie du champ : le toucher ne ferme pas le clavier.
+      child: TextFieldTapRegion(
+        onTapOutside: (_) => _focus.unfocus(),
+        child: PhoneInput(
+          controller: _controller,
+          focusNode: _focus,
+          // Le pays choisi reste affiché même si le numéro est effacé.
+          defaultCountry: _country,
+          enabled: widget.look != AppInputLook.readOnly,
+          countrySelectorNavigator:
+              const CountrySelectorNavigator.bottomSheet(),
+          // Le pays se choisit avec le drapeau ; l'indicatif n'est qu'affiché.
+          isCountrySelectionEnabled: false,
+          showFlagInInput: false,
+          showArrow: false,
+          // La validité du numéro est décidée par le bloc, pas par le champ.
+          validator: PhoneValidator.none,
+          autovalidateMode: AutovalidateMode.disabled,
+          autofillHints: const [AutofillHints.telephoneNumber],
+          style: t.mono,
+          textAlignVertical: TextAlignVertical.center,
+          countryCodeStyle: t.mono.copyWith(color: p.inkSecondary),
+          cursorColor: p.link,
+          decoration: InputDecoration(
+            isDense: true,
+            filled: false,
+            contentPadding: EdgeInsets.zero,
+            border: none,
+            enabledBorder: none,
+            focusedBorder: none,
+            disabledBorder: none,
+            errorBorder: none,
+            focusedErrorBorder: none,
+            hintText: widget.placeholder,
+            hintStyle: t.input.copyWith(color: p.inkSecondary),
+            prefixIcon: _CountryButton(
+              country: _country,
+              onTap: widget.look == AppInputLook.readOnly
+                  ? null
+                  : _chooseCountry,
+            ),
+            prefixIconConstraints: const BoxConstraints(
+              minHeight: AppDimens.inputHeight,
+            ),
           ),
         ),
       ),
