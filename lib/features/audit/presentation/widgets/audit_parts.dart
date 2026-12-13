@@ -1,10 +1,8 @@
 import 'package:flutter/widgets.dart';
-import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/data/app_table.dart';
 import 'package:lopitalo/core/widgets/data/key_value_list.dart';
-import 'package:lopitalo/core/widgets/data/priority_tag.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/features/audit/domain/entities/audit_data.dart';
@@ -150,14 +148,14 @@ class EventList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final line = context.palette.line;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, e) in events.indexed) ...[
-          if (i > 0) Container(height: AppDimens.borderThin, color: line),
-          EventRow(event: e, highlighted: e.time == highlightedTime),
-        ],
-      ],
+    return SliverList.separated(
+      itemCount: events.length,
+      separatorBuilder: (_, _) =>
+          Container(height: AppDimens.borderThin, color: line),
+      itemBuilder: (_, i) => EventRow(
+        event: events[i],
+        highlighted: events[i].time == highlightedTime,
+      ),
     );
   }
 }
@@ -176,17 +174,11 @@ class AuditDetail extends StatelessWidget {
       children: [
         Text(data.selectedTitle, style: t.headlineSmall),
         const SizedBox(height: AppDimens.space18),
-        AppCard(
-          style: AppCardStyle.outlined,
-          child: ChangeLine(
-            large: true,
-            change: data.selectedChange,
-            newValue: PriorityTag(
-              label: data.selectedChange.$2,
-              tone: PriorityTone.urgent,
-            ),
+        if (data.events.firstOrNull?.change != null)
+          AppCard(
+            style: AppCardStyle.outlined,
+            child: ChangeLine(large: true, change: data.selectedChange),
           ),
-        ),
         const SizedBox(height: AppDimens.space18),
         KeyValueList(
           items: [

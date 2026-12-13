@@ -12,8 +12,28 @@ class AuditEvent extends Equatable {
     this.authorRole,
     this.action,
     this.record,
+    this.id = '',
+    this.accountId,
+    this.patientId,
+    this.admissionId,
+    this.device = '',
+    this.tableName = '',
+    this.operation = '',
+    this.occurredAt,
+    this.receivedAt,
+    this.facts = const [],
   });
 
+  final String id;
+  final String? accountId;
+  final String? patientId;
+  final String? admissionId;
+  final String device;
+  final String tableName;
+  final String operation;
+  final DateTime? occurredAt;
+  final DateTime? receivedAt;
+  final List<(String, String, bool)> facts;
   final String time;
 
   /// Texte de l'action, par morceaux (gras ou non).
@@ -35,7 +55,27 @@ class AuditEvent extends Equatable {
   final String? record;
 
   @override
-  List<Object?> get props => [time, text, by];
+  List<Object?> get props => [
+    id,
+    time,
+    text,
+    by,
+    change,
+    detail,
+    author,
+    authorRole,
+    action,
+    record,
+    accountId,
+    patientId,
+    admissionId,
+    device,
+    tableName,
+    operation,
+    occurredAt,
+    receivedAt,
+    facts,
+  ];
 }
 
 /// Tout ce qu'affichent les écrans de l'historique.
@@ -57,8 +97,12 @@ class AuditData extends Equatable {
     required this.types,
     required this.resultCount,
     required this.desktopFilters,
+    this.accounts = const [],
+    this.canReadAccesses = false,
   });
 
+  final List<(String, String)> accounts;
+  final bool canReadAccesses;
   final String service;
 
   /// « Jeudi 12 janvier ».
@@ -81,5 +125,15 @@ class AuditData extends Equatable {
   final List<String> desktopFilters;
 
   @override
-  List<Object?> get props => [service, events, table];
+  List<Object?> get props => [
+    service,
+    day,
+    events,
+    recordEvents,
+    patient,
+    table,
+    selectedFacts,
+    accounts,
+    canReadAccesses,
+  ];
 }

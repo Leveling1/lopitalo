@@ -25,7 +25,7 @@ class AuditScreen extends StatelessWidget {
         navigation: true,
         topBar: MainTopBar(
           title: 'Historique',
-          subtitle: "${data.service} · aujourd'hui",
+          subtitle: data.service,
           searchHint: 'Rechercher un patient, une personne',
           account: false,
           actions: [
@@ -38,18 +38,20 @@ class AuditScreen extends StatelessWidget {
           ],
         ),
         body: switch (layout) {
-          AppLayout.phone => ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimens.space16,
-                  AppDimens.space16,
-                  AppDimens.space16,
-                  AppDimens.space0,
+          AppLayout.phone => CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimens.space16,
+                    AppDimens.space16,
+                    AppDimens.space16,
+                    AppDimens.space0,
+                  ),
+                  child: _Filters(data: data, labels: [data.periods.first]),
                 ),
-                child: _Filters(data: data, labels: [data.periods.first]),
               ),
-              DayLabel(data.day),
+              SliverToBoxAdapter(child: DayLabel(data.day)),
               EventList(events: data.events),
             ],
           ),
@@ -58,9 +60,9 @@ class AuditScreen extends StatelessWidget {
               Pane(
                 width: AppDimens.auditListWidth,
                 divider: PaneDivider.right,
-                child: ListView(
-                  children: [
-                    DayLabel(data.day),
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(child: DayLabel(data.day)),
                     EventList(
                       events: data.events,
                       highlightedTime: data.selectedTime,

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/core/widgets/forms/app_chip.dart';
+import 'package:lopitalo/features/audit/domain/entities/audit_filter.dart';
+import 'package:lopitalo/features/audit/presentation/bloc/audit_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
@@ -21,18 +25,42 @@ class AuditRecordScreen extends StatelessWidget {
           leading: TopBarLeading.back,
         ),
         body: CenteredContent(
-          child: ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimens.space16,
-                  AppDimens.space16,
-                  AppDimens.space16,
-                  AppDimens.space0,
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimens.space16,
+                    AppDimens.space16,
+                    AppDimens.space16,
+                    AppDimens.space0,
+                  ),
+                  child: Text(data.recordIntro, style: context.text.subtitle),
                 ),
-                child: Text(data.recordIntro, style: context.text.subtitle),
               ),
-              const DayLabel("Aujourd'hui"),
+              if (data.canReadAccesses)
+                SliverToBoxAdapter(
+                  child: ChipWrap(
+                    children: [
+                      AppChip(
+                        label: 'Modifications',
+                        onTap: () => context.read<AuditBloc>().add(
+                          const AuditFilterChanged(AuditFilter()),
+                        ),
+                      ),
+                      AppChip(
+                        label: 'Consultations du dossier',
+                        onTap: () => context.read<AuditBloc>().add(
+                          const AuditFilterChanged(
+                            AuditFilter(),
+                            accesses: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              SliverToBoxAdapter(child: DayLabel(data.day)),
               EventList(events: data.recordEvents),
             ],
           ),

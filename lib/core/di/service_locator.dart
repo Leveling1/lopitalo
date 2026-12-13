@@ -229,7 +229,11 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => CreateStaffAccount(sl(), sl()));
   sl.registerLazySingleton(() => IssueActivationCode(sl(), sl()));
   sl.registerLazySingleton(() => SetAccountSuspended(sl(), sl()));
-  sl.registerLazySingleton(() => GetAuditData(sl()));
+  sl.registerLazySingleton(() => GetAuditData(sl(), sl()));
+  sl.registerLazySingleton(() => GetAuditLog(sl(), sl()));
+  sl.registerLazySingleton(() => GetStayHistory(sl(), sl()));
+  sl.registerLazySingleton(() => GetRecordAccesses(sl(), sl()));
+  sl.registerLazySingleton(() => GetAccessesByAccount(sl(), sl()));
   sl.registerLazySingleton(() => GetSyncData(sl()));
   sl.registerLazySingleton(() => GetSettingsData(sl()));
 
@@ -329,7 +333,9 @@ Future<void> initDi() async {
       setSuspended: sl(),
     ),
   );
-  sl.registerFactory<AuditBloc>(() => AuditBloc(sl()));
+  sl.registerFactory<AuditBloc>(
+    () => AuditBloc(getAuditLog: sl(), getRecordAccesses: sl(), watch: sl()),
+  );
   sl.registerFactory<SyncBloc>(() => SyncBloc(sl()));
   sl.registerFactory<SettingsBloc>(() => SettingsBloc(sl()));
 
@@ -465,7 +471,9 @@ Future<void> initDi() async {
   sl.registerLazySingleton<UsersRemoteDataSource>(
     () => UsersRemoteDataSourceImpl(),
   );
-  sl.registerLazySingleton<AuditLocalDataSource>(() => AuditLocalDataSource());
+  sl.registerLazySingleton<AuditLocalDataSource>(
+    () => AuditLocalDataSource(manager: sl(), current: sl(), context: sl()),
+  );
   sl.registerLazySingleton<AuditRemoteDataSource>(
     () => AuditRemoteDataSourceImpl(),
   );
