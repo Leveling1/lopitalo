@@ -5,7 +5,7 @@ import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/brand/app_wordmark.dart';
 import 'package:lopitalo/features/establishment/domain/entities/registration_draft.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/vertical_steps.dart';
-import 'package:lopitalo/core/widgets/layout/wizard_footer.dart';
+import 'package:lopitalo/features/establishment/presentation/widgets/registration_footer.dart';
 import 'package:lopitalo/features/establishment/presentation/widgets/wizard_steps.dart';
 
 /// Inscription sur ordinateur : les étapes restent visibles à gauche.
@@ -105,6 +105,7 @@ class RegisterDesktopView extends StatelessWidget {
                           child: step == 2
                               ? StepBody(step: step, data: data, wide: true)
                               : SingleChildScrollView(
+                                  key: ValueKey(step),
                                   child: Align(
                                     alignment: Alignment.topLeft,
                                     child: ConstrainedBox(
@@ -126,7 +127,7 @@ class RegisterDesktopView extends StatelessWidget {
                     ),
                   ),
                 ),
-                WizardFooter(
+                RegistrationFooter(
                   label: nextLabel,
                   onNext: onNext,
                   onBack: onBack,

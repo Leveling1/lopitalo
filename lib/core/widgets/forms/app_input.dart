@@ -167,6 +167,8 @@ class _AppInputState extends State<AppInput> {
               obscureText: widget.obscure && _hidden,
               obscuringCharacter: '•',
               keyboardType: widget.keyboardType,
+              enableSuggestions: !widget.obscure,
+              autocorrect: !widget.obscure,
               maxLines: widget.multiline ? null : 1,
               style: style,
               cursorColor: p.link,
@@ -188,14 +190,13 @@ class _AppInputState extends State<AppInput> {
           ],
           if (widget.obscure && widget.showObscureToggle)
             Pressable(
+              semanticLabel: _hidden
+                  ? 'Afficher le mot de passe'
+                  : 'Masquer le mot de passe',
               onTap: () => setState(() => _hidden = !_hidden),
               builder: (context, _) => Padding(
-                padding: const EdgeInsets.only(left: AppDimens.space8),
-                child: AppIcon(
-                  AppIcons.eye,
-                  color: p.ink,
-                  semanticLabel: 'Afficher le mot de passe',
-                ),
+                padding: const EdgeInsets.all(AppDimens.space12),
+                child: AppIcon(AppIcons.eye, color: p.ink),
               ),
             ),
           if (widget.trailingIcon != null) ...[

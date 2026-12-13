@@ -1,3 +1,8 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../models/registration_codec.dart';
+import '../../../domain/entities/registration_draft.dart';
+import '../../../domain/entities/registration_draft_builder.dart';
+import '../../../domain/entities/registration_location.dart';
 import 'dart:convert';
 
 import 'package:lopitalo/core/access/current_account.dart';
@@ -52,6 +57,31 @@ class EstablishmentLocalDataSource {
   final PasswordHasher _hasher;
   final String _platform;
   final DateTime Function() _now;
+
+  static const _draftKey = 'establishment_registration_v1';
+  SharedPreferencesAsync get _preferences => SharedPreferencesAsync();
+
+  Future<RegistrationDraft> readRegistrationDraft() async {
+    final raw = await _preferences.getString(_draftKey);
+    if (raw != null)
+      return RegistrationCodec.decode(jsonDecode(raw) as Map<String, dynamic>);
+    final template = await readTemplate();
+    return RegistrationDraftBuilder.build(
+      setup: template.initial.copyWith(
+        country: RegistrationLocation.defaultCountry,
+        city: RegistrationLocation.defaultCity,
+        timezone: RegistrationLocation.defaultTimezone,
+      ),
+      template: template,
+      newService: '',
+      selectedService: 0,
+    );
+  }
+
+  Future<void> save(RegistrationDraft draft) => _preferences.setString(
+    _draftKey,
+    jsonEncode(RegistrationCodec.encode(draft)),
+  );
 
   Future<RegistrationTemplate> readTemplate() async =>
       GeneralHospitalTemplate.template;

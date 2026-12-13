@@ -26,12 +26,12 @@ abstract final class RegistrationDraftBuilder {
   }) {
     final chosen = {for (final s in setup.services) s.name.toLowerCase()};
     final roomServices = setup.services.where((s) => !s.technical).toList();
-    final selected = roomServices.isEmpty
+    final selected = setup.services.isEmpty
         ? 0
-        : selectedService.clamp(0, roomServices.length - 1);
-    final rooms = roomServices.isEmpty
+        : selectedService.clamp(0, setup.services.length - 1);
+    final rooms = setup.services.isEmpty
         ? const <RoomSetup>[]
-        : roomServices[selected].rooms;
+        : setup.services[selected].rooms;
     final nextLetter = String.fromCharCode(
       'A'.codeUnitAt(0) + rooms.length % 26,
     );
@@ -40,6 +40,9 @@ abstract final class RegistrationDraftBuilder {
       for (final role in setup.roles)
         RoleDraft(
           name: role.name,
+          scope: role.scope,
+          permissions: role.permissions,
+          isSystem: role.isSystem,
           summary: _summary(role.permissions),
           rights: [
             for (var i = 0; i < rights.length; i++)
@@ -65,17 +68,35 @@ abstract final class RegistrationDraftBuilder {
           if (!chosen.contains(s.name.toLowerCase())) s.name,
       ],
       organisation: [
-        for (final s in roomServices)
+        for (final s in setup.services)
           ServiceDraft(
             name: s.name,
+            technical: s.technical,
             shortName: s.shortName,
             roomCount: s.rooms.length,
           ),
       ],
-      selectedService: selected,
+      selectedService: setup.services.isEmpty
+          ? 0
+          : selectedService.clamp(0, setup.services.length - 1),
       rooms: [
+        for (final service in setup.services)
+          for (final r in service.rooms)
+            RoomDraft(
+              name: r.name,
+              service: service.name,
+              prefix: r.prefix,
+              beds: r.beds,
+            ),
+      ],
+      selectedRooms: [
         for (final r in rooms)
-          RoomDraft(name: r.name, prefix: r.prefix, beds: r.beds),
+          RoomDraft(
+            name: r.name,
+            service: setup.services[selected].name,
+            prefix: r.prefix,
+            beds: r.beds,
+          ),
       ],
       newRoom: RoomDraft(
         name: 'Salle $nextLetter',
@@ -90,7 +111,7 @@ abstract final class RegistrationDraftBuilder {
           PriorityLevelDraft(
             label: level.name,
             tone: level.tone,
-            alarm: _alarm(level.unseenDelayMin),
+            alarm: '${level.unseenDelayMin ?? 0}',
           ),
       ],
       labReminder:
@@ -124,11 +145,5 @@ abstract final class RegistrationDraftBuilder {
     ];
     if (granted.length == WizardRights.all.length) return const ['Tout'];
     return granted.take(3).toList();
-  }
-
-  static String _alarm(int? minutes) {
-    if (minutes == null) return "Pas d'alarme";
-    if (minutes % 60 == 0) return 'Alarme si non vu depuis ${minutes ~/ 60} h';
-    return 'Alarme si non vu depuis $minutes min';
   }
 }

@@ -12,13 +12,38 @@ import 'package:lopitalo/features/establishment/domain/usecases/edit_setup.dart'
 import 'package:lopitalo/features/establishment/domain/usecases/get_registration_template.dart';
 import 'package:lopitalo/features/establishment/domain/usecases/register_establishment.dart';
 
+import '../../domain/usecases/edit_registration.dart';
+import '../../domain/entities/registration_validation.dart';
+import '../../domain/entities/registration_setup_mapper.dart';
+import '../../domain/usecases/validate_registration_step.dart';
+import '../../domain/usecases/get_registration_draft.dart';
+import '../../domain/usecases/save_registration.dart';
+import '../../domain/usecases/submit_registration.dart';
+
+part 'registration_handlers.dart';
 part 'establishment_event.dart';
 part 'establishment_state.dart';
 
 /// État de l'assistant « Inscription d'un établissement ».
 class EstablishmentBloc extends Bloc<EstablishmentEvent, EstablishmentState> {
-  EstablishmentBloc(this._getTemplate, this._register)
-    : super(const EstablishmentState()) {
+  EstablishmentBloc(
+    this._getTemplate,
+    this._register, {
+    SaveRegistration? save,
+    GetRegistrationDraft? getDraft,
+    SubmitRegistration? submit,
+    VerifyRegistration? verify,
+    ResendRegistration? resend,
+  }) : _save = save,
+       _getDraft = getDraft,
+       _submit = submit,
+       _verify = verify,
+       _resend = resend,
+       super(const EstablishmentState()) {
+    on<RegistrationEvent>(
+      _onRegistration,
+      transformer: (events, mapper) => events.asyncExpand(mapper),
+    );
     on<EstablishmentRequested>(_onRequested);
     on<EstablishmentFieldChanged>(_onField);
     on<EstablishmentTypeSelected>(
@@ -53,8 +78,30 @@ class EstablishmentBloc extends Bloc<EstablishmentEvent, EstablishmentState> {
     on<EstablishmentSubmitted>(_onSubmitted);
   }
 
-  final GetRegistrationTemplate _getTemplate;
-  final RegisterEstablishment _register;
+  EstablishmentBloc.fromDraft(
+    GetRegistrationDraft getDraft, {
+    SaveRegistration? save,
+    SubmitRegistration? submit,
+    VerifyRegistration? verify,
+    ResendRegistration? resend,
+  }) : this(
+         null,
+         null,
+         getDraft: getDraft,
+         save: save,
+         submit: submit,
+         verify: verify,
+         resend: resend,
+       );
+
+  final SaveRegistration? _save;
+  final GetRegistrationDraft? _getDraft;
+  final SubmitRegistration? _submit;
+  final VerifyRegistration? _verify;
+  final ResendRegistration? _resend;
+  String _password = '';
+  final GetRegistrationTemplate? _getTemplate;
+  final RegisterEstablishment? _register;
 
   Future<void> _onRequested(
     EstablishmentRequested event,
@@ -62,13 +109,49 @@ class EstablishmentBloc extends Bloc<EstablishmentEvent, EstablishmentState> {
   ) async {
     if (state.status == LoadStatus.loading) return;
     emit(state.copyWith(status: LoadStatus.loading));
+    if (_getTemplate == null) {
+      final result = await _getDraft!(NoParams());
+      result.fold(
+        (failure) =>
+            emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
+        (data) => emit(state.copyWith(status: LoadStatus.success, data: data)),
+      );
+      return;
+    }
     final result = await _getTemplate(NoParams());
-    result.fold(
-      (failure) =>
+    await result.fold<Future<void>>(
+      (failure) async =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
-      (template) {
-        emit(state.copyWith(status: LoadStatus.success, template: template));
-        _emitDraft(emit, template.initial);
+      (template) async {
+        emit(state.copyWith(template: template));
+        if (_getDraft != null) {
+          final saved = await _getDraft(NoParams());
+          saved.fold(
+            (failure) {
+              _emitDraft(emit, template.initial);
+              emit(
+                state.copyWith(
+                  status: LoadStatus.success,
+                  message: failure.message,
+                ),
+              );
+            },
+            (data) => emit(
+              state.copyWith(
+                status: LoadStatus.success,
+                data: data,
+                setup: RegistrationSetupMapper.fromDraft(
+                  data,
+                  template.initial,
+                  '',
+                ),
+              ),
+            ),
+          );
+        } else {
+          _emitDraft(emit, template.initial);
+          emit(state.copyWith(status: LoadStatus.success));
+        }
       },
     );
   }
@@ -120,7 +203,7 @@ class EstablishmentBloc extends Bloc<EstablishmentEvent, EstablishmentState> {
         submitFailure: () => null,
       ),
     );
-    final result = await _register(s);
+    final result = await _register!(s);
     result.fold(
       (failure) => emit(
         state.copyWith(
