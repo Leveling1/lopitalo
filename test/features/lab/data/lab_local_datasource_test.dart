@@ -32,6 +32,17 @@ void main() {
     expect(data.reminder, 'Aucun rappel en attente');
   });
 
+  test('sélection périmée : ne saisit jamais une autre demande', () async {
+    final catalog = (await lab.readData()).catalog;
+    await lab.requestExams([catalog.first.id], true);
+    expect((await lab.readData()).entry, isNotNull);
+    s.clinical.openExamRequest('demande-disparue');
+    expect((await lab.readData()).entry, isNull);
+    expect((await lab.readData('demande-disparue')).entry, isNull);
+    final request = (await lab.readData()).queue(LabQueueFilter.all).single;
+    expect((await lab.readData(request.id)).entry!.requestId, request.id);
+  });
+
   test('demande urgente : en tête de file, rappel, suivi du patient', () async {
     var data = await lab.readData();
     await lab.requestExams([typeId(data, 'Créatinine')], false);
