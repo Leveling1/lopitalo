@@ -3,7 +3,6 @@ import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/permission_check.dart';
 import 'package:lopitalo/core/access/permissions.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
-import 'package:lopitalo/core/clinical/vital_flags.dart';
 import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
