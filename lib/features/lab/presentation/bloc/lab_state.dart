@@ -8,6 +8,10 @@ class LabState extends Equatable {
     this.status = LoadStatus.initial,
     this.data,
     this.failure,
+    this.catalog = const [],
+    this.catalogQuery = '',
+    this.chosenExamIds = const {},
+    this.orderUrgent = true,
     this.filter = LabQueueFilter.urgent,
     this.selectedId,
     this.values = const {},
@@ -21,6 +25,10 @@ class LabState extends Equatable {
   final LabData? data;
   final Failure? failure;
   final LabQueueFilter filter;
+  final List<CatalogExam> catalog;
+  final String catalogQuery;
+  final Set<String> chosenExamIds;
+  final bool orderUrgent;
 
   /// Demande saisie, et les valeurs tapées pour elle.
   final String? selectedId;
@@ -35,6 +43,10 @@ class LabState extends Equatable {
     LabData? data,
     Failure? failure,
     LabQueueFilter? filter,
+    List<CatalogExam>? catalog,
+    String? catalogQuery,
+    Set<String>? chosenExamIds,
+    bool? orderUrgent,
     String? Function()? selectedId,
     Map<String, String>? values,
     String? comment,
@@ -46,6 +58,10 @@ class LabState extends Equatable {
     data: data ?? this.data,
     failure: failure ?? this.failure,
     filter: filter ?? this.filter,
+    catalog: catalog ?? this.catalog,
+    catalogQuery: catalogQuery ?? this.catalogQuery,
+    chosenExamIds: chosenExamIds ?? this.chosenExamIds,
+    orderUrgent: orderUrgent ?? this.orderUrgent,
     selectedId: selectedId != null ? selectedId() : this.selectedId,
     values: values ?? this.values,
     comment: comment ?? this.comment,
@@ -60,6 +76,10 @@ class LabState extends Equatable {
     data,
     failure,
     filter,
+    catalog,
+    catalogQuery,
+    chosenExamIds,
+    orderUrgent,
     selectedId,
     values,
     comment,

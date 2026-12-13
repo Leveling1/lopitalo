@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
-import 'package:lopitalo/core/widgets/data/list_row.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
@@ -17,16 +16,8 @@ import 'package:lopitalo/features/lab/presentation/widgets/lab_builder.dart';
 import 'package:lopitalo/features/lab/presentation/widgets/lab_request_parts.dart';
 
 /// Demander des examens : catalogue du labo de l'établissement, urgence.
-class LabRequestScreen extends StatefulWidget {
+class LabRequestScreen extends StatelessWidget {
   const LabRequestScreen({super.key});
-
-  @override
-  State<LabRequestScreen> createState() => _LabRequestScreenState();
-}
-
-class _LabRequestScreenState extends State<LabRequestScreen> {
-  Set<int>? _chosen;
-  bool _urgent = true;
 
   @override
   Widget build(BuildContext context) {
@@ -35,10 +26,9 @@ class _LabRequestScreenState extends State<LabRequestScreen> {
       onSuccess: () => context.pop(),
       child: LabBuilder(
         builder: (context, data) {
-          final chosen = _chosen ??= {
-            for (var i = 0; i < data.catalog.length; i++)
-              if (data.catalog[i].selected) i,
-          };
+          final state = context.watch<LabBloc>().state;
+          final chosen = state.chosenExamIds;
+          final catalog = state.catalog;
           final bloc = context.read<LabBloc>();
           final n = chosen.length;
           return AppPage(
@@ -53,57 +43,60 @@ class _LabRequestScreenState extends State<LabRequestScreen> {
                   label: n > 1 ? 'Envoyer $n demandes' : 'Envoyer la demande',
                   onPressed: n == 0
                       ? null
-                      : () => bloc.add(
-                          LabExamsOrdered([
-                            for (final i in chosen) data.catalog[i].id,
-                          ], urgent: _urgent),
-                        ),
+                      : () => bloc.add(const LabOrderSubmitted()),
                 ),
               ],
             ),
             body: CenteredContent(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: AppDimens.space16),
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppDimens.space16,
-                      AppDimens.space16,
-                      AppDimens.space16,
-                      AppDimens.space4,
-                    ),
-                    child: AppInput(
-                      placeholder: 'Chercher un examen',
-                      leadingIcon: AppIcons.search,
-                    ),
-                  ),
-                  SectionHeader(
-                    title: 'Examens',
-                    meta: n > 1 ? '$n choisis' : '$n choisi',
-                  ),
-                  DividedColumn(
-                    children: [
-                      for (var i = 0; i < data.catalog.length; i++)
-                        ExamCheckRow(
-                          name: data.catalog[i].name,
-                          selected: chosen.contains(i),
-                          onChanged: (v) => setState(
-                            () => v ? chosen.add(i) : chosen.remove(i),
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.only(bottom: AppDimens.space16),
+                    sliver: SliverList.list(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppDimens.space16,
+                            AppDimens.space16,
+                            AppDimens.space16,
+                            AppDimens.space4,
+                          ),
+                          child: AppInput(
+                            placeholder: 'Chercher un examen',
+                            leadingIcon: AppIcons.search,
+                            onChanged: (query) =>
+                                bloc.add(LabCatalogQueryChanged(query)),
                           ),
                         ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppDimens.space16,
-                      AppDimens.space12,
-                      AppDimens.space16,
-                      AppDimens.space0,
+                        SectionHeader(
+                          title: 'Examens',
+                          meta: n > 1 ? '$n choisis' : '$n choisi',
+                        ),
+                      ],
                     ),
-                    child: UrgentToggle(
-                      hint: data.urgentHint,
-                      value: _urgent,
-                      onChanged: (v) => setState(() => _urgent = v),
+                  ),
+                  SliverList.builder(
+                    itemCount: catalog.length,
+                    itemBuilder: (context, i) => ExamCheckRow(
+                      name: catalog[i].name,
+                      selected: chosen.contains(catalog[i].id),
+                      onChanged: (_) =>
+                          bloc.add(LabCatalogExamToggled(catalog[i].id)),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppDimens.space16,
+                        AppDimens.space12,
+                        AppDimens.space16,
+                        AppDimens.space0,
+                      ),
+                      child: UrgentToggle(
+                        hint: data.urgentHint,
+                        value: state.orderUrgent,
+                        onChanged: (v) => bloc.add(LabOrderUrgencyChanged(v)),
+                      ),
                     ),
                   ),
                 ],

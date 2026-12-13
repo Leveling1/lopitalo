@@ -57,6 +57,42 @@ void main() {
     expect(done.values, isEmpty);
   });
 
+  test(
+    'recherche différée : seule la dernière saisie filtre le catalogue',
+    () async {
+      bloc.add(const LabRequested());
+      final loaded = await next((s) => s.status == LoadStatus.success);
+      final all = loaded.catalog;
+      final gly = all.firstWhere((c) => c.name == 'Glycémie');
+      bloc.add(LabCatalogExamToggled(gly.id));
+      await next((s) => s.chosenExamIds.contains(gly.id));
+      bloc.add(const LabCatalogQueryChanged('créa'));
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      expect(bloc.state.catalog, all);
+      bloc.add(const LabCatalogQueryChanged('  GLYC  '));
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      expect(bloc.state.catalog, all);
+      final filtered = await next((s) => s.catalogQuery == '  GLYC  ');
+      expect(filtered.catalog, [gly]);
+      bloc.add(const LabCatalogQueryChanged('inexistant'));
+      await next((s) => s.catalogQuery == 'inexistant');
+      expect(bloc.state.catalog, isEmpty);
+      expect(bloc.state.chosenExamIds, {gly.id});
+      bloc.add(const LabCatalogQueryChanged(''));
+      await next((s) => s.catalogQuery.isEmpty);
+      expect(bloc.state.catalog, all);
+      expect(bloc.state.chosenExamIds, {gly.id});
+    },
+  );
+
+  test('fermer le bloc annule la recherche en attente', () async {
+    bloc.add(const LabCatalogQueryChanged('gly'));
+    await Future<void>.delayed(Duration.zero);
+    await bloc.close();
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    expect(bloc.isClosed, isTrue);
+  });
+
   test('aucune valeur : le résultat est refusé', () async {
     bloc.add(const LabRequested());
     final loaded = await next((x) => x.status == LoadStatus.success);

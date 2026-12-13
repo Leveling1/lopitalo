@@ -29,9 +29,43 @@ class LabBloc extends Bloc<LabEvent, LabState> {
        _interpret = interpret,
        super(const LabState()) {
     on<LabRequested>((e, emit) {
-      if (e.reset) emit(const LabState());
+      if (e.reset) {
+        _searchTimer?.cancel();
+        emit(const LabState());
+      }
       return _load(emit);
     });
+    on<LabCatalogQueryChanged>((e, emit) {
+      _searchTimer?.cancel();
+      _searchTimer = Timer(const Duration(milliseconds: 300), () {
+        add(_LabCatalogSearchApplied(e.query));
+      });
+    });
+    on<_LabCatalogSearchApplied>((e, emit) async {
+      final result = await _search((state.data?.catalog ?? const [], e.query));
+      result.fold(
+        (_) {},
+        (catalog) =>
+            emit(state.copyWith(catalog: catalog, catalogQuery: e.query)),
+      );
+    });
+    on<LabCatalogExamToggled>((e, emit) {
+      final chosen = {...state.chosenExamIds};
+      chosen.contains(e.id) ? chosen.remove(e.id) : chosen.add(e.id);
+      emit(state.copyWith(chosenExamIds: chosen));
+    });
+    on<LabOrderUrgencyChanged>(
+      (e, emit) => emit(state.copyWith(orderUrgent: e.urgent)),
+    );
+    on<LabOrderSubmitted>(
+      (e, emit) => _act(
+        emit,
+        LabAction.order,
+        () => _requestExams(
+          ExamOrder(state.chosenExamIds.toList(), urgent: state.orderUrgent),
+        ),
+      ),
+    );
     on<LabFilterChanged>((e, emit) => emit(state.copyWith(filter: e.filter)));
     on<LabRequestSelected>((e, emit) {
       if (e.requestId == state.selectedId) return null;
@@ -81,6 +115,8 @@ class LabBloc extends Bloc<LabEvent, LabState> {
         .listen((c) => add(LabRequested(reset: c == ClinicalChange.session)));
   }
 
+  final _search = SearchExamCatalog();
+  Timer? _searchTimer;
   final GetLabData _getLabData;
   final RequestExams _requestExams;
   final ReceiveSample _receiveSample;
@@ -103,16 +139,18 @@ class LabBloc extends Bloc<LabEvent, LabState> {
   Future<void> _load(Emitter<LabState> emit) async {
     emit(state.copyWith(status: LoadStatus.loading));
     final result = await _getLabData(state.selectedId);
-    result.fold(
-      (failure) =>
+    await result.fold<Future<void>>(
+      (failure) async =>
           emit(state.copyWith(status: LoadStatus.failure, failure: failure)),
-      (data) {
+      (data) async {
         final id = data.entry?.requestId;
         // Une autre demande est saisie : les valeurs tapées sont oubliées.
         final same = id == state.selectedId;
         final values = same ? state.values : const <String, String>{};
+        final catalog = await _search((data.catalog, state.catalogQuery));
         emit(
           state.copyWith(
+            catalog: catalog.getOrElse(() => const []),
             status: LoadStatus.success,
             data: _withValues(data, values),
             selectedId: () => id,
@@ -148,6 +186,9 @@ class LabBloc extends Bloc<LabEvent, LabState> {
       );
       return;
     }
+    if (action == LabAction.order) {
+      emit(state.copyWith(chosenExamIds: const {}));
+    }
     if (action == LabAction.result) {
       emit(state.copyWith(values: const {}, comment: ''));
     }
@@ -157,6 +198,7 @@ class LabBloc extends Bloc<LabEvent, LabState> {
 
   @override
   Future<void> close() async {
+    _searchTimer?.cancel();
     await _changes?.cancel();
     return super.close();
   }

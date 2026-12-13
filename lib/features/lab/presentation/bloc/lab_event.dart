@@ -78,3 +78,30 @@ final class LabExamsOrdered extends LabEvent {
   @override
   List<Object?> get props => [examTypeIds, urgent];
 }
+
+/// Texte du champ de recherche du catalogue.
+final class LabCatalogQueryChanged extends LabEvent {
+  const LabCatalogQueryChanged(this.query);
+  final String query;
+  @override
+  List<Object?> get props => [query];
+}
+
+final class _LabCatalogSearchApplied extends LabEvent {
+  const _LabCatalogSearchApplied(this.query);
+  final String query;
+}
+
+final class LabCatalogExamToggled extends LabEvent {
+  const LabCatalogExamToggled(this.id);
+  final String id;
+}
+
+final class LabOrderUrgencyChanged extends LabEvent {
+  const LabOrderUrgencyChanged(this.urgent);
+  final bool urgent;
+}
+
+final class LabOrderSubmitted extends LabEvent {
+  const LabOrderSubmitted();
+}

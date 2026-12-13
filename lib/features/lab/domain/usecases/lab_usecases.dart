@@ -155,3 +155,18 @@ class RecordLabResult extends UseCase<Unit, LabResultInput> {
     );
   }
 }
+
+/// Filtre le catalogue local sans modifier les examens choisis.
+class SearchExamCatalog
+    extends UseCase<List<CatalogExam>, (List<CatalogExam>, String)> {
+  @override
+  Future<Either<Failure, List<CatalogExam>>> call(
+    (List<CatalogExam>, String) params,
+  ) async {
+    final query = params.$2.trim().toLowerCase();
+    return Right([
+      for (final exam in params.$1)
+        if (exam.name.toLowerCase().contains(query)) exam,
+    ]);
+  }
+}

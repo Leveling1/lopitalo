@@ -21,6 +21,22 @@ const _hb = ResultParam(
 void main() {
   const interpret = InterpretLabInput();
 
+  test(
+    'catalogue : casse et espaces, recherche vide ou sans résultat',
+    () async {
+      const catalog = [
+        CatalogExam('Glycémie', id: 'gly'),
+        CatalogExam('Créatinine', id: 'crea'),
+      ];
+      final search = SearchExamCatalog();
+      expect((await search((catalog, '  GLYC  '))).getOrElse(() => []), [
+        catalog.first,
+      ]);
+      expect((await search((catalog, ''))).getOrElse(() => []), catalog);
+      expect((await search((catalog, 'absent'))).getOrElse(() => []), isEmpty);
+    },
+  );
+
   test('valeur basse : en rouge, avec la norme', () {
     final p = interpret(_hb, '11,2');
     expect(p.alert, isTrue);
