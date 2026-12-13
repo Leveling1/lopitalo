@@ -49,7 +49,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final bootstrap = OwnerBootstrap.fromJson(
         Map<String, dynamic>.from(json as Map),
       );
-      final owner = bootstrap.tables['accounts']!.single;
+      final owner = bootstrap.tables['accounts']!.singleWhere(
+        (a) => a['id'] == bootstrap.accountId,
+      );
       if (owner['auth_provider_id'] != response.user!.id ||
           owner['is_owner'] != true ||
           owner['status'] != 'active' ||

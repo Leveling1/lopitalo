@@ -28,8 +28,8 @@ class AuthSessionGate implements SessionGate {
 
   @override
   Future<void> signOut() async {
-    _clinical.clear();
     await _local.signOut();
+    _clinical.clear();
   }
 
   @override

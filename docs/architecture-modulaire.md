@@ -1,6 +1,6 @@
 # Lopitalo — Une application modulaire et paramétrable
 
-*10 décembre 2026. Ce document complète [analyse-technique.md](analyse-technique.md). Si les deux se contredisent, c'est celui-ci qui compte.*
+*Principes du 10 décembre 2026, état d’implémentation relu le 13 décembre 2026. Ce document fixe la cible de modularité ; les propositions non réalisées sont signalées ci-dessous. Pour le code actuel, voir [analyse-technique.md](analyse-technique.md) et les [fiches des features](features/README.md).*
 
 ## 1. Le principe
 
@@ -11,7 +11,7 @@ Pour savoir où ranger une information, on se pose une question :
 - **« Un autre hôpital ferait-il autrement ? »** Si oui, c'est de la configuration.
 - Si non, c'est du code.
 
-Exemples : les 4 services, les 7 rôles, le rappel du labo toutes les 10 min, les 3 niveaux de priorité, les noms de salles (« Égypte », « Centre A »)… **rien de tout ça n'est écrit dans le code**. L'hôpital du Dr Pemba devient **le premier modèle de configuration**.
+Les services, rôles, priorités, catalogues et délais viennent des tables de configuration. `GeneralHospitalTemplate` fournit dans le code un modèle de départ ajustable à l’installation : quatre services de soins et un laboratoire, cinq rôles (Administrateur, Médecin, Infirmier, Laborantin, Direction), trois priorités. Le rappel labo vaut initialement 10 minutes. Ce modèle ne représente pas des dossiers patients fictifs et ne remplace pas les données propres à chaque établissement.
 
 ## 2. Ce qui est paramétrable
 
@@ -30,8 +30,10 @@ Exemples : les 4 services, les 7 rôles, le rappel du labo toutes les 10 min, le
 
 ## 3. Modularité du code
 
-### Chaque module se déclare lui-même
-Chaque feature (générée avec `clean_structure`) fournit un **descripteur de module**. Le reste de l'application n'a besoin de rien savoir d'autre :
+### Descripteurs de modules (cible non implémentée)
+Le contrat `AppModule` ci-dessous est une proposition, pas une classe présente dans le dépôt. L’injection et les routes actuelles sont enregistrées explicitement dans `service_locator.dart` et `app_router.dart`. `establishment_modules` est stockée mais ne monte pas dynamiquement les features.
+
+Dans cette cible, chaque feature (générée avec `clean_structure`) fournit un **descripteur de module**. Le reste de l'application n'a besoin de rien savoir d'autre :
 
 ```dart
 abstract class AppModule {
@@ -46,7 +48,7 @@ abstract class AppModule {
 }
 ```
 
-Au démarrage, l'application **lit la configuration** de l'établissement. Elle **monte seulement les modules activés**, dans l'ordre de leurs dépendances. Le menu, les routes et les permissions se construisent tout seuls.
+Dans la cible, le démarrage lira la configuration et montera les modules activés dans l’ordre de leurs dépendances. Le code actuel ne construit pas automatiquement les routes et menus à partir de descripteurs.
 
 ### Modules prévus
 | Toujours présents | Optionnels |
@@ -59,48 +61,48 @@ Au démarrage, l'application **lit la configuration** de l'établissement. Elle 
 | `settings` (configuration, installation) | `reports` (export, impression) |
 | `patients` (séjours, dossier, archives) | *plus tard : `pharmacy`, `imaging`, `consultations`, `dashboard`…* |
 
-### Règles entre modules
+### Règles entre features
 1. **Un module n'importe jamais le code interne d'un autre module.** Il passe soit par une **interface publique** du module (son dossier `domain/`), soit par des **événements** (`ExamResultAvailable`, `VitalsRecorded`, `PatientDischarged`…).
-   Exemple : `alerts` écoute `VitalsRecorded` pour remettre à zéro le compteur « non vu ». `vitals` ne sait pas que `alerts` existe.
-2. **Un module optionnel désactivé ne casse rien.** Le badge « examen en attente » du plan des lits n'apparaît que si `lab` est monté. C'est `lab` qui fournit ce badge.
-3. On fait respecter ces règles automatiquement : une règle de lint sur les imports, ou un test d'architecture.
+   Actuellement, `ClinicalContext.changes` et `WatchClinicalChanges` propagent des événements génériques (`session`, `unit`, `patient`, `examRequest`, `data`). Les alertes sont recalculées en lisant la base, sans événement `VitalsRecorded` dédié.
+2. **Cible : un module optionnel désactivé ne doit rien casser.** Le montage conditionnel et les fournisseurs de badges ne sont pas encore réalisés ; le plan lit aujourd’hui les demandes locales.
+3. Le contrôle automatique des imports entre modules reste une cible ; la séparation doit être vérifiée lors des revues.
 4. On commence avec **une seule application**, des dossiers bien séparés et ces règles. On sortira les modules dans des **packages** (monorepo `melos`) seulement si un besoin réel apparaît, par exemple une version web pour la direction.
 
 ## 4. Initialisation dans un centre
 
 ### Ce qu'on installe : un « profil d'établissement »
 C'est un document versionné (JSON) qui décrit tout le §2. On ne part jamais de zéro : on part d'un **modèle**.
-- `modele-hgr-4-services` : l'hôpital du Dr Pemba (chirurgie, médecine interne, pédiatrie, gynéco-obstétrique, laboratoire, les 7 rôles, les 3 priorités)
-- `modele-centre-de-sante` : plus simple, sans plateau technique
+- `modele-hgr-4-services` : modèle actuel `GeneralHospitalTemplate` (quatre services de soins, laboratoire, cinq rôles et trois priorités)
+- `modele-centre-de-sante` : modèle envisagé, non fourni actuellement
 - Ensuite, chaque nouvel hôpital peut devenir un modèle à son tour.
 
-### Comment se déroule l'installation (hors ligne)
-1. **Premier téléphone** : l'assistant d'installation crée l'établissement et le **premier administrateur** (le MD).
+### Installation et enrôlement actuels
+1. **Premier téléphone** : l’assistant soumet le propriétaire au serveur (confirmation d’e-mail si requise), puis crée l’établissement et le premier administrateur en local. La primitive `RegisterEstablishment` peut fonctionner séparément hors ligne ; ce n’est pas le parcours injecté actuel. Voir [inscription-etablissement.md](inscription-etablissement.md).
 2. **Choix d'un modèle**, puis ajustement : services, salles, lits (on peut générer « CH1 à CH12 » d'un coup), rôles, catalogues, modules actifs.
 3. **Création des comptes** du personnel (par le MD ou le MCS, ou par un rôle qui a la permission `users.manage`).
-4. **Enrôlement des autres téléphones** : on scanne un **QR code** qui contient l'identifiant de l'établissement, sa clé et le compte. Le téléphone récupère alors la configuration et les données par le réseau local.
+4. **Enrôlement des autres téléphones** : l’administrateur choisit le compte et présente un QR avec établissement, adresse locale, clé publique et jeton à usage unique de trois minutes. La clé de partage est remise dans la réponse chiffrée, jamais dans le QR. Voir [partage-local.md](partage-local.md).
 5. Ensuite, **la configuration se synchronise comme n'importe quelle donnée** (journal, de téléphone en téléphone). Ajouter un lit sur un téléphone le fait apparaître sur tous les autres.
 
 ### Garde-fous
 - **La configuration est versionnée.** Supprimer un service ou un lit qui a des patients est **interdit**. On l'**archive**.
-- **Chaque ligne porte un `etablissement_id`, partout.** En local et sur le serveur : Supabase aujourd'hui (RLS par établissement), notre backend demain. Un serveur peut donc héberger **plusieurs hôpitaux** sans jamais mélanger leurs données.
+- **Chaque ligne porte un `establishment_id`, partout.** En local et sur le serveur : Supabase aujourd'hui (RLS par établissement), notre backend demain. Un serveur peut donc héberger **plusieurs hôpitaux** sans jamais mélanger leurs données.
 - **On distingue deux niveaux d'administration** : celui de l'établissement (MD, MCS) et celui de la plateforme (**Young Solver** : modèles, assistance, mises à jour).
 
 ## 5. Ce que ça change
 
 | Sujet | Avant | Maintenant |
 |---|---|---|
-| Liste des fonctionnalités | 13 modules | **+ `settings`** (paramétrage et assistant d'installation) et **+ `access`** (rôles dynamiques). `ward` devient `organization`. |
+| Liste des fonctionnalités | 13 modules | **+ `settings`** (paramétrage et assistant d'installation) et **+ `access`** (rôles dynamiques). Les noms présents restent `ward` et `users` ; `organization` et `access` sont des regroupements conceptuels, pas des renommages réalisés. |
 | Rôles (7) et services (4) | Prévus en dur | Un **modèle** chargé à l'installation |
 | Rappel labo 10 min, délais « non vu » | Valeurs fixes | **Paramètres** |
 | Planning | 5 semaines | Plus de travail au départ, surtout la configuration et les champs de dossier en plus. Voir le §6. |
 
-## 6. Ce qu'il faut pour le 14 janvier
+## 6. Périmètre cible initial pour le 14 janvier (planification)
 
 | Dans la V1 | Peut attendre la V1.1 |
 |---|---|
-| Arbre d'unités, rôles et permissions dynamiques, priorités, catalogues (paramètres de surveillance, examens), paramètres d'alertes, modules activables, `etablissement_id` partout | **Écrans** de paramétrage complets : en V1, la configuration peut être **importée depuis le fichier modèle** et ajustée avec quelques écrans simples (lits, comptes) |
+| Arbre d'unités, rôles et permissions dynamiques, priorités, catalogues (paramètres de surveillance, examens), paramètres d'alertes, modules activables, `establishment_id` partout | **Écrans** de paramétrage complets : en V1, la configuration peut être **importée depuis le fichier modèle** et ajustée avec quelques écrans simples (lits, comptes) |
 | Assistant d'installation minimal : établissement, MD, modèle, comptes, QR d'enrôlement | **Champs en plus dans le dossier patient** (formulaires dynamiques) : prévoir la structure en V1 et l'interface en V1.1 |
 | Modèle `modele-hgr-4-services` | Second modèle, éditeur de modèles, administration de la plateforme |
 
-**Ce qui coûte cher plus tard, c'est ce qu'il faut prévoir dès le départ** : la configuration rangée comme des données, le catalogue de permissions, le système de modules, et l'`etablissement_id` partout. Les écrans de paramétrage, eux, peuvent arriver progressivement.
+**Ce qui coûte cher plus tard, c'est ce qu'il faut prévoir dès le départ** : la configuration rangée comme des données, le catalogue de permissions, le système de modules, et l'`establishment_id` partout. Les écrans de paramétrage, eux, peuvent arriver progressivement.

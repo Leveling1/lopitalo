@@ -21,7 +21,9 @@ class OwnerBootstrapInstaller {
     String passwordHash, {
     bool staff = false,
   }) async {
-    final owner = data.tables['accounts']!.single;
+    final owner = data.tables['accounts']!.singleWhere(
+      (a) => a['id'] == data.accountId,
+    );
     final establishment = data.tables['establishments']!.single;
     if (owner['id'] != data.accountId ||
         owner['is_owner'] != !staff ||
@@ -43,22 +45,60 @@ class OwnerBootstrapInstaller {
           ),
       ]),
     );
-    for (final name in OwnerBootstrap.tableNames) {
+    for (final name in [
+      ...OwnerBootstrap.tableNames,
+      if (!staff) ...OwnerBootstrap.clinicalTableNames,
+    ]) {
       final table = db.allTables.singleWhere((t) => t.actualTableName == name);
-      for (final source in data.tables[name]!) {
+      for (final source
+          in data.tables[name] ?? const <Map<String, dynamic>>[]) {
         if (source['establishment_id'] != data.establishmentId) {
           throw const FormatException('Établissement incohérent.');
         }
         final row = <String, Object?>{};
         for (final column in table.$columns) {
           var value = source[column.name];
+          if (name == 'beds' && column.name == 'status') {
+            // Le serveur historique mélange l'état du lit et son occupation.
+            // En local, les affectations déterminent seules l'occupation.
+            value = switch (value) {
+              'available' || 'occupied' => 'in_service',
+              'blocked' => 'out_of_service',
+              _ => value,
+            };
+          }
+          // L'ancien schéma serveur autorise un prénom absent. Le nom complet
+          // reste dans last_name ; aucune identité n'est déduite ou découpée.
+          if ((name == 'patients' || name == 'accounts') &&
+              column.name == 'first_name') {
+            value ??= '';
+          }
+          if (name == 'diagnoses' &&
+              column.name == 'certainty' &&
+              value == null) {
+            // Le modèle local exige un état : un import non validé ne doit
+            // jamais devenir un diagnostic « confirmé » par défaut.
+            value = 'suspected';
+          }
+          if (name == 'diagnoses' && column.name == 'diagnosed_at') {
+            // Repère technique de saisie si le diagnostic source n'est pas daté.
+            value ??= source['created_at'];
+          }
           if (column.name == 'device_id') {
             value ??= deviceId;
           }
           if (name == 'accounts' && column.name == 'password_hash') {
-            value = passwordHash;
+            value = source['id'] == data.accountId ? passwordHash : null;
           }
-          if (!staff && name == 'accounts' && column.name == 'username') {
+          if (name == 'accounts' &&
+              (column.name == 'activation_code_hash' ||
+                  column.name == 'activation_expires_at')) {
+            value = null;
+          }
+          if (!staff &&
+              name == 'accounts' &&
+              source['id'] == data.accountId &&
+              column.name == 'username') {
             value = owner['email'];
           }
           if (value == null &&

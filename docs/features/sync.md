@@ -15,7 +15,7 @@ La synchronisation avec le serveur reste à implémenter.
    - Ils s'échangent ensuite les opérations qui manquent à l'autre.
    - Les données passent de proche en proche : un téléphone transmet aussi ce qu'il a reçu des autres.
 3. **Secours par QR code** : un téléphone affiche un QR code, l'autre le scanne. Ça sert à activer un nouveau téléphone ou à transmettre une info urgente quand le Wi-Fi ne marche pas.
-4. **Synchronisation avec le serveur** dès qu'internet est disponible : envoi et réception des opérations.
+4. **Synchronisation clinique serveur prévue**, non raccordée : la présence d’Internet ne déclenche pas encore d’échange du journal.
 5. **Pas de conflit entre deux modifications faites hors ligne** :
    - les relevés, résultats et notes sont des **ajouts**, donc ils ne se gênent jamais ;
    - pour un champ modifiable, c'est **la modification la plus récente qui gagne**, et l'ancienne valeur reste dans le journal.
@@ -25,14 +25,14 @@ La synchronisation avec le serveur reste à implémenter.
 - **État de la synchro** : dernière synchro avec le serveur, nombre de modifications pas encore partagées, téléphones vus récemment.
 - **Partage par QR** : afficher un QR code, en scanner un.
 
-**Données** : `Operation` (id, entité, id de l'élément, champ, valeur, auteur, téléphone, horodatage), `Peer` (téléphone connu, dernière rencontre), `SyncStatus`.
+**Données** : `SyncData` pour les écrans, `SyncOperation` pour les opérations signées, appareils, pairs et versions locales pour les échanges et leur revue.
 
-**Use cases** : `RecordOperation`, `SyncWithPeer`, `SyncWithServer`, `ExportOperationsAsQr`, `ImportOperationsFromQr`, `GetSyncStatus`.
+**Use cases présents** : `GetSyncData`, `RunLocalSync`, `WatchSyncActivity`, `ResolveSyncConflict`.
 
 **Règles importantes**
-- **Supabase n'est utilisé que dans le datasource distant de cette feature.** Le jour où on passe à notre backend, seul ce fichier change.
+- Le moteur local ne dépend pas de Supabase. Le transport distant du journal reste à réaliser derrière un contrat ; les adaptateurs Supabase de comptes sont confinés aux datasources distants d’authentification, d’établissement et de personnel.
 - Le format des opérations est **le nôtre**. C'est le même entre deux téléphones et avec le serveur.
-- La synchro tourne en arrière-plan et **ne doit jamais bloquer l'interface**.
+- Les échanges sont asynchrones. Aucun service natif ne garantit encore une synchronisation écran éteint.
 
 **Utilisée par** : toutes les features qui enregistrent des données.
 
@@ -43,4 +43,4 @@ La synchronisation avec le serveur reste à implémenter.
 - La revue compare les dernières mises à jour de deux origines différentes pour un champ clinique, en prenant `field_versions` comme référence gagnante. Les HLC ne prouvent pas la concurrence : l'écran présente des versions à revoir, pas une certitude de conflit causal. Les ajouts seuls, métadonnées, numéros attribués et secrets sont exclus. Les droits et le périmètre du compte courant sont vérifiés avant affichage et avant écriture.
 - `ResolveSyncConflict` vérifie encore les versions dans la transaction, puis `LocalWriter` crée une nouvelle opération signée portant uniquement le champ choisi. Une référence locale de revue `__sync_review__:<champ>` dans `field_versions` acquitte les versions examinées sans supprimer le journal ni changer le schéma. Cette référence n'est pas une colonne métier et ne modifie pas le protocole d'opérations. La valeur choisie circule normalement ; les autres appareils gardent leur propre état de revue et peuvent encore proposer une vérification. Une nouvelle valeur distante postérieure peut rouvrir la revue.
 - Tant que `patients.file_number` reste vide, le numéro `P-<appareil>-NNNN` porte la mention « provisoire » dans le dossier, le formulaire d'admission et la revue de versions. Seul un numéro attribué par le serveur remplace cet affichage.
-- `sync_fixtures.dart` a été supprimé après accord explicite ; l'application et les tests utilisent les données locales.
+- L’application lit SQLite ; les tests construisent leurs propres données fictives, sans simulation de progression dans les écrans.

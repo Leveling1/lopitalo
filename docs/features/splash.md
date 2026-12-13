@@ -8,8 +8,11 @@
 - Affiche le logo Lopitalo animé (déjà fait).
 - Pendant l'animation, prépare l'appli : ouverture de la base locale, lecture de la session.
 - Envoie ensuite vers le bon écran :
-  - aucun compte activé sur ce téléphone → activation (`auth`) ;
+  - appareil non rattaché → bienvenue, inscription ou rejoindre un établissement ;
+  - appareil rattaché sans session utilisable → connexion (`auth`) ;
   - compte activé mais appli verrouillée → déverrouillage par le verrou du téléphone (`auth`) ;
   - session valide → accueil (`home`).
 
 **Dépend de** : `auth` (état de la session). **Mène vers** : `auth`, `home`.
+
+La destination est fournie par `GetStartPoint` (`welcome`, `signIn`, `unlock`, `home`). Le splash affiche l’animation ; les décisions de session et d’ouverture de base appartiennent aux services d’authentification.

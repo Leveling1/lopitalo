@@ -1,6 +1,6 @@
 # Lopitalo — Analyse technique (V1)
 
-*9 décembre 2026. Ce document complète [analyse-initiale.md](analyse-initiale.md) avec les réponses du client et les décisions prises. Pour l'échéance, les rôles, le découpage et les questions, c'est ce document qui fait foi.*
+*Document initial du 9 décembre 2026, mis à jour le 13 décembre 2026. Ce document complète [analyse-initiale.md](analyse-initiale.md) avec les réponses du client et les décisions prises. Pour l'échéance, les rôles, le découpage et les questions, c'est ce document qui fait foi.*
 
 > **Mise à jour 10 déc.** : l'application doit être **modulaire et paramétrable pour n'importe quel hôpital**. Les services, rôles, priorités, examens et délais ne sont plus écrits dans le code : ils viennent d'un **profil d'établissement** chargé à l'installation. Le tableau du §2 et les valeurs du §1 deviennent le **modèle** de ce premier hôpital. Voir [architecture-modulaire.md](architecture-modulaire.md), qui l'emporte en cas de contradiction.
 
@@ -44,14 +44,14 @@ On stocke les rôles et les permissions **comme des données** : une table `role
 Il faut que tout marche hors ligne, et en plus que les informations passent d'un téléphone à l'autre : un examen urgent doit arriver au labo, un résultat doit revenir au médecin, et une admission doit être visible par toute l'équipe. Le tout **avec seulement les téléphones**.
 
 ### La solution : chaque téléphone garde toutes les données et se synchronise avec ceux qui sont à côté
-1. **Chaque téléphone a sa propre base SQLite**, qui contient toutes les données de son service. L'application lit et écrit **uniquement dans cette base**. L'interface ne dépend donc jamais du réseau.
+1. **Chaque téléphone a sa propre base SQLite**, qui contient les données de son établissement ; les lectures appliquent le périmètre du compte. L'application lit et écrit **uniquement dans cette base**. L'interface ne dépend donc jamais du réseau.
 2. **Chaque modification est enregistrée dans un journal** (on n'efface jamais rien) : `{id, entité, champ, valeur, auteur, appareil, horodatage}`. L'horodatage est un **HLC** (Hybrid Logical Clock), une horloge qui reste fiable même si l'heure des téléphones est mal réglée.
 3. **Deux appareils qui se rencontrent s'échangent ce qui manque à l'autre.** Chacun dit jusqu'où il en est pour chaque appareil connu (vecteur de versions), et l'autre lui envoie la suite.
 4. **Pas de conflit grâce à des règles simples (CRDT)** :
    - **ajouts seuls** pour les relevés, résultats, notes et historique : deux personnes ne peuvent pas écrire au même endroit ;
    - **champ par champ** pour les valeurs modifiables (lit, priorité, conduite à tenir…) : la valeur la plus récente gagne, et l'ancienne reste dans le journal.
 5. **Les informations circulent de proche en proche** : un téléphone qui reçoit des données les transmet aux suivants qu'il croise. Même si le labo et le médecin ne sont jamais connectés en même temps, l'info passe par un infirmier ou un collègue qui a croisé les deux.
-6. **Dès qu'un téléphone a internet**, il envoie et reçoit le journal avec le serveur (Supabase aujourd'hui, notre backend demain). **C'est exactement le même échange** qu'entre deux téléphones.
+6. **Échange serveur prévu** : le journal devra aussi être envoyé et reçu via le backend. Ce raccordement clinique n’est pas implémenté ; la connexion et les invitations distantes existantes sont distinctes du journal.
 
 > Bonus : **le journal sert aussi d'historique des modifications** (« qui a modifié quoi »), sans rien développer en plus.
 
@@ -64,25 +64,48 @@ Il faut que tout marche hors ligne, et en plus que les informations passent d'un
 
 **Recommandation** : V1 = **A** (le même code marche sur Android et iOS), **C** en secours pour les cas critiques (activer un compte, transmettre un résultat urgent). On ajoute **B** si un test sur place montre que personne ne pense à activer le point d'accès. Tous ces moyens passent par une même interface `PeerTransport`.
 
-### Notifications : générées sur chaque téléphone
-Toutes les alertes sont **programmées sur le téléphone** (`flutter_local_notifications`) à partir des données qu'il a en local. Elles **ne passent jamais par un serveur** :
-- **Patient non vu** : un compte à rebours repart de zéro à chaque saisie de signes vitaux. Le délai est fixé patient par patient.
-- **Date de sortie dépassée** : programmée à la date prévue.
-- **Examen urgent** : quand le téléphone du labo **reçoit** la demande, il programme un rappel toutes les 10 min jusqu'à ce que le résultat soit saisi.
-- **Résultat disponible** : quand le téléphone du médecin **reçoit** le résultat, il le notifie.
-- **Accusé de réception** : le médecin voit « reçu par le labo » ou « pas encore reçu ». S'il n'est pas reçu, il sait qu'il faut se rapprocher du labo ou passer par un QR code.
+### Alertes calculées à la lecture (implémentation actuelle)
+`AlertsLocalDataSource.readData` recalcule les alertes à partir de SQLite et de l'heure courante :
+
+- **Patient non vu** : dernière visite « vu » ou dernier relevé (sinon admission), plus le délai du séjour ou de sa priorité.
+- **Sortie dépassée** : date prévue atteinte, séjour encore ouvert.
+- **Examen urgent non reçu** : demande urgente au statut `requested` ou `delivered`. Les soignants voient celles des patients du service ; un compte ayant `lab.result.write` peut voir toutes les demandes concernées. La réception retire cette alerte du centre.
+- **Résultat disponible** : résultat saisi dans les dernières 24 h pour un patient du service.
+- **Rappel** : ligne `reminders` arrivée à échéance, non terminée et visible pour son destinataire.
+
+Les règles `alert_rules.enabled` activent les calculs correspondants. La liste est triée par urgence, puis par timestamp complet de déclenchement. Les mentions de destinataires décrivent l'alerte dans l'interface ; elles ne constituent pas un envoi réseau.
+
+Les alertes calculées ne sont pas enregistrées. `notifications` garde seulement le traitement (`alert_handled`) ou le report (`alert_snoozed`, date de reprise dans `read_at`) par compte et par téléphone, ainsi que les préférences de son et de vibration de l'appareil (`device_alert_setting`). Ces écritures ne passent pas par `LocalWriter` et ne sont jamais synchronisées.
+
+**Aucune notification système n'est encore programmée.** `scheduled_notifications` est prévue dans le schéma, mais aucun ordonnanceur de notifications locales n’est encore raccordé dans le code vérifié. Le rappel sonore périodique des examens urgents reste donc à réaliser. L'état « reçu par le labo » vient des écritures de réception de la demande ; il n'atteste pas simplement d'un échange réseau.
+
+### Contexte clinique et rechargement des écrans
+
+`ClinicalContext` (`lib/core/clinical/clinical_context.dart`) est un service partagé en mémoire : `unitId` (service), `patientId`, `admissionId` (dossier ouvert), `bedId` (lit proposé à l'admission) et `examRequestId` (demande choisie depuis l'accueil du labo).
+
+Son flux broadcast `changes` émet `session`, `unit`, `patient`, `examRequest` ou `data`. Changer `unitId` ou appeler `openPatient` n'émet que si la sélection change ; `openExamRequest` signale la demande choisie. `clear()` efface toutes les sélections et émet `session`. Ce contexte n'est ni une table ni une donnée synchronisée.
+
+Les blocs cliniques écoutent `WatchClinicalChanges` et relisent les données lors des changements utiles. Les datasources signalent `ClinicalChange.data` après une écriture validée. Les sélections interfeatures passent par les use cases et le contexte, sans importer un autre bloc ou écran. La navigation vers une saisie labo attend le succès du use case ; une demande périmée ne doit pas en ouvrir une autre. Voir [contexte-clinique.md](contexte-clinique.md).
+
+### Tâches répétées : `CareTaskStore`
+
+`CareTaskStore` (`lib/core/database/services/care_task_store.dart`), utilisé par l'accueil et les transmissions, coche ou décoche une ligne `reminders` via `LocalWriter`. Il écrit `done_at` et `done_by` dans une transaction. À la première coche d'une tâche répétée (`repeat_min > 0`), il crée automatiquement la suivante en conservant patient, séjour, titre, répétition et destinataires.
+
+La prochaine échéance est calculée depuis l'échéance précédente, par pas de `repeat_min`, jusqu'à être **strictement après** l'heure de la coche : aucun rattrapage de toutes les occurrences manquées. Une tâche déjà faite ne recrée pas de suite si on la coche encore. Décocher efface les champs de réalisation sans supprimer la tâche suivante ; une nouvelle coche après décochage peut donc créer une autre occurrence. Ce n'est pas une génération autonome en arrière-plan. Chaque écriture produit sa propre opération signée dans la même transaction.
+
+Les limites des gardes sont lues dans `care.day_shift_start_hour` / `care.night_shift_start_hour` (6 h / 18 h par défaut), modifiables dans les réglages.
 
 ### Limites à connaître
 - **Si aucun téléphone ne se croise, rien ne circule.** Aucun système sans matériel ne règle ça. L'accusé de réception rend ce problème visible.
-- **Android coupe les applis en arrière-plan.** Pour synchroniser écran éteint, il faut un *service de premier plan* (une notification « Lopitalo synchronise » reste affichée). **iOS ne permet pas** de synchroniser en arrière-plan : seulement quand l'appli est ouverte.
-- **Rappels toutes les 10 min** : il faut l'autorisation d'alarmes exactes sur Android 12+ (`SCHEDULE_EXACT_ALARM`). Certaines marques (Tecno, Infinix, Xiaomi…) tuent les applis en arrière-plan : il faudra un guide de réglage.
+- **Échanges en arrière-plan** : aucun service de premier plan Android ni ordonnanceur iOS n’est raccordé. Ne pas promettre d’échange écran éteint ; le partage actuel est décrit dans [partage-local.md](partage-local.md).
+- **Rappels système toutes les 10 min (à implémenter)** : il faudra l'autorisation d'alarmes exactes sur Android 12+ (`SCHEDULE_EXACT_ALARM`). Certaines marques (Tecno, Infinix, Xiaomi…) tuent les applis en arrière-plan : il faudra un guide de réglage.
 - **Données par téléphone** : un service avec 62 lits, c'est quelques Mo par an. Ça tient sans problème.
 
 ### Connexion et sécurité hors ligne (minimum même en V1)
-- **Création d'un compte hors ligne** : le MD ou le MCS crée le compte sur son téléphone. La création circule comme n'importe quelle donnée. Le nouvel utilisateur se synchronise une première fois (réseau local, QR ou internet), puis se connecte et **change son mot de passe**.
-- **Connexion hors ligne** : le mot de passe est vérifié contre une empreinte stockée en local (Argon2/bcrypt). Ensuite, l'appli se déverrouille avec le **verrou du téléphone** (code, schéma, empreinte ou visage) : pas de PIN propre à l'appli. Voir [securite.md](securite.md) §4.4.
-- **Base de données chiffrée** sur le téléphone (SQLite3MultipleCiphers via `sqlite3` version 3, clé rangée dans `flutter_secure_storage`). Un téléphone perdu ne doit pas exposer de données de patients.
-- **Échanges entre téléphones authentifiés** avec une **clé propre à l'établissement**, remise à l'activation du compte. Un téléphone étranger branché sur le point d'accès ne peut rien lire.
+- **Création d’un compte hors ligne** : un compte ayant `users.manage` crée le personnel et son code d’activation. Après enrôlement local et réception des données, le membre active le compte avec son code et choisit son mot de passe. Sur un appareil vierge utilisant une invitation distante, Internet est requis ; voir [activation-personnel.md](activation-personnel.md).
+- **Connexion hors ligne** : le mot de passe est vérifié contre une empreinte stockée en local (Argon2id). Ensuite, l'appli se déverrouille avec le **verrou du téléphone** (code, schéma, empreinte ou visage) : pas de PIN propre à l'appli. Voir [securite.md](securite.md) §4.4.
+- **Base de données chiffrée** sur le téléphone (chacha20, SQLite3MultipleCiphers via `sqlite3` version 3, clé rangée dans `flutter_secure_storage`). Un téléphone perdu ne doit pas exposer de données de patients.
+- **Échanges entre téléphones authentifiés** avec une **clé propre à l'établissement**, remise lors de l’enrôlement local autorisé. Un téléphone étranger branché sur le point d'accès ne peut rien lire.
 - **Permissions vérifiées à la réception** : un téléphone refuse une modification qui ne respecte pas les rôles (par exemple un résultat d'examen saisi par quelqu'un qui n'est pas laborantin). Le serveur refait la même vérification.
 
 ## 4. Utiliser Supabase sans en dépendre
@@ -92,38 +115,27 @@ Présentation (Bloc)  →  Domain (entités, use cases, interfaces de repository
                               ↑
 Data : repositories  →  base locale (drift/SQLite)   ← seule source de vérité pour l'appli
                               ↑
-Sync : SyncEngine  →  journal + vecteurs de versions
-         ├── PeerTransport   (réseau local / Nearby / QR)
-         └── RemoteGateway   (interface)
-               ├── SupabaseGateway    ← prototype
-               └── HttpGateway        ← notre backend plus tard
+Sync : LocalSyncEngine  →  journal + vecteurs de versions
+         ├── PeerTransport   (réseau local) + QR de secours
+         └── échange serveur du journal à raccorder
 ```
 
 Règles :
-1. **Les repositories ne parlent jamais à Supabase.** Ils parlent seulement à la base locale. Le package `supabase_flutter` n'est importé **que** dans `SupabaseGateway` (et dans l'authentification en ligne, derrière l'interface `AuthGateway`).
-2. **Le serveur stocke le journal et ne contient aucune logique métier.** Supabase garde une table `ops` (le journal) et des vues lisibles des données. **Pas d'Edge Functions ni de logique dans des triggers.** Notre futur backend n'aura donc qu'à proposer `POST /sync` (envoyer et recevoir le journal).
+1. **Les repositories cliniques utilisent SQLite.** Les appels Supabase d’inscription, de récupération du propriétaire et d’invitation sont isolés dans les datasources distants ; les couches domain et présentation ne dépendent pas du SDK. Aucun `SupabaseGateway` ou `AuthGateway` n’est défini dans le code actuel.
+2. **Le journal clinique reste local et échangeable entre appareils.** Le serveur possède son schéma et des fonctions SQL pour l’inscription, l’amorçage du propriétaire et les invitations. Il applique leurs contrôles de droits et d’usage unique ; le transport du journal clinique vers le serveur reste à raccorder.
 3. **Le format de synchro est à nous et il est versionné** (JSON). Ni PowerSync, ni ElectricSQL, ni Realtime : aucun ne gère la synchro entre téléphones, et ils nous lieraient au fournisseur.
-4. **Le code de synchro est en Dart pur**, dans un package séparé (`packages/lopitalo_sync`). Plus tard, le même code pourra tourner dans un backend Dart (`shelf` / `dart_frog` / Serverpod), et il tourne déjà sur les téléphones pour les échanges entre eux.
+4. **Les primitives HLC et les opérations** sont dans `lib/core/sync/`. Le moteur, les imports et les transports sont dans `lib/features/sync/data/`, leurs contrats dans `domain/`. Aucun package `packages/lopitalo_sync` n’existe actuellement ; une extraction reste une possibilité future.
 5. **Migrations SQL en fichiers classiques** (Postgres standard). Les règles RLS servent de filet de sécurité, pas à porter la logique métier.
 
-## 5. État du projet Flutter initialisé
+## 5. État du projet au 13 décembre 2026
 
-| Constat | Gravité | Détail |
-|---|---|---|
-| **Le projet ne compile pas** | 🔴 | `lib/core/routes/app_router.dart` : il manque `import 'package:flutter/material.dart';` (`GlobalKey` et `NavigatorState` sont inconnus) |
-| `main.dart` et `test/widget_test.dart` | 🟡 | Ce sont encore la démo « compteur » de Flutter. Rien n'est branché : pas de `initDi`, pas de `AppRouter`, pas de `BlocScope`, pas de `MyBlocObserver`. |
-| `package:bloc` importé sans être déclaré | 🟡 | `bloc_observer.dart` l'utilise, mais il n'est pas dans le `pubspec.yaml` : il n'arrive que par `flutter_bloc`. |
-| 76 alertes `flutter analyze` | 🟢 | Viennent surtout de `AppDimens` : des constantes en MAJUSCULES qui ne servent pas à ce projet (`heightMarketStatisticsChart`, `modalHeightDetailRecruiter`…). À vider. |
-| Fautes de frappe dans les noms générés | 🟢 | `constatns.dart`, `exeptions.dart`, `app_diemens.dart`, `UknownExeption`, `CasheFailure`, `Otpfailure`. À corriger **avant** que le reste du code les utilise. |
-| Paramètre générique `Type` dans `UseCase<Type, Params>` | 🟢 | Il masque le type Dart `Type`. Le renommer `T`. |
-| Conventions différentes de la doc de `clean_structure` | ℹ️ | Le projet utilise `screens/` et `data_sources/local_datasource/` au lieu de `pages/` et `datasources/`. **Il faut figer la convention dans AGENTS.md.** |
-| Plateformes `linux/ macos/ windows/ web/` | ℹ️ | Ne servent pas à la V1. Garder `web/` seulement s'il y a un tableau de bord de la direction. |
-| Identifiant de l'appli | ✅ | `com.youngsolver.lopitalo` sur Android et iOS |
-| `dartz` | ℹ️ | N'est plus maintenu depuis 2022. Il marche, mais `fpdart` est l'équivalent maintenu. |
+L'application démarre avec injection, routeur et blocs. Les features cliniques, l'audit et les réglages lisent SQLite ; le partage local dispose d'un moteur, d'un enrôlement et de QR réels. Les anciens constats de démo compteur et de routeur non compilable ne décrivent plus le dépôt.
 
-**Packages à ajouter quand on commencera à coder** : `drift` + `sqlite3` (version 3, chiffrement SQLite3MultipleCiphers ; `sqlcipher_flutter_libs` est abandonné), `flutter_secure_storage`, `local_auth`, `supabase_flutter` (dans le gateway seulement), `flutter_local_notifications`, `flutter_foreground_task`, `connectivity_plus`, `bonsoir`, `shelf`, `fl_chart`, `uuid`, `mobile_scanner` + `qr_flutter`.
+Les dépendances installées comprennent `drift`, `sqlite3` v3 (`source: sqlite3mc`), `flutter_secure_storage`, `local_auth`, `cryptography`, `cryptography_flutter`, `supabase_flutter`, `bonsoir`, `shelf`, `mobile_scanner` et `qr_flutter`. Un ajout de `flutter_local_notifications` et `timezone` est présent dans le fichier de dépendances de travail au moment de cette relecture, sans ordonnanceur raccordé dans le code vérifié. Les packages de service de premier plan et Nearby ne sont pas installés. Tout ajout suit AGENTS.md.
 
-## 6. Features prévues (`lib/features/`)
+La base web attend encore `web/sqlite3mc.wasm`. Les essais de partage et de protection sur de vrais appareils restent nécessaires. Les noms historiques `constatns.dart`, `exeptions.dart`, `app_diemens.dart` restent conservés conformément à AGENTS.md.
+
+## 6. Features présentes (`lib/features/`)
 
 | Feature | Rôle |
 |---|---|
@@ -133,11 +145,14 @@ Règles :
 | `patients` | Admission, fiche, transmissions, priorité, sortie prévue, archives |
 | `vitals` | Relevés de signes vitaux et de glycémie, courbes |
 | `lab` | Demandes, urgence, file du labo, résultats |
-| `alerts` | Règles d'alarme par patient, programmation des notifications locales |
+| `alerts` | Alertes calculées, traitement et report locaux ; notifications système à réaliser |
 | `audit` | Historique des modifications (lu dans le journal) |
-| `sync` *(transverse, dans `core/` ou en package)* | Journal, HLC, moteur de synchro, transports pair à pair, gateway distant, écran d'état de la synchro |
+| `sync` | Moteur et transports locaux, enrôlement, état et revue des versions ; primitives HLC et journal partagés dans `core/` |
+| `settings` | Salles et lits, priorités, rôles, gardes, sécurité en lecture et taille du texte |
+| `establishment` | Brouillon, inscription distante et installation locale de l’établissement |
+| `home`, `handover`, `splash`, `onboarding` | Accueils, transmissions et tâches, démarrage et présentation |
 
-## 7. Plan jusqu'au 14 janvier (environ 5 semaines)
+## 7. Plan initial jusqu’au 14 janvier (historique)
 
 | Semaine | Objectif |
 |---|---|

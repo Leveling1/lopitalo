@@ -20,11 +20,13 @@ Dans un autre environnement, fournir ces deux valeurs avec `--dart-define` ou `-
 
 ## Création et confirmation
 
-L’assistant principal crée l’établissement, son organisation et son propriétaire dans la base locale chiffrée. Il ouvre une session locale réelle et fonctionne sans réseau ni configuration Supabase. Le mot de passe est validé par la politique locale et seul son dérivé est stocké dans la base. Le brouillon sauvegardé ne crée jamais de session.
+Le parcours principal appelle `SubmitRegistration` puis `RegistrationStoreImpl.submit`, qui sauvegarde le brouillon et soumet le compte au datasource distant. Internet et la configuration Supabase sont nécessaires à cette étape. Si le serveur demande une confirmation d’e-mail, `VerifyRegistration` doit réussir avant de terminer. Une erreur réseau conserve le brouillon et ne crée pas de session.
+
+Après succès distant, `_completeRegistration` appelle `RegisterEstablishment` pour installer l’établissement, l’organisation, le propriétaire et la session dans la base locale chiffrée. Cette primitive locale, prise séparément, fonctionne sans réseau ni vérification d’e-mail ; le parcours injecté ne l’utilise toutefois qu’après la soumission distante. Le mot de passe est validé localement et son dérivé Argon2id est stocké. Le brouillon sauvegardé ne crée jamais de session.
 
 Les formulaires conservent les portées des rôles, leurs permissions détaillées et la distinction entre unités de soins et plateaux techniques. Le rôle du propriétaire conserve la gestion du personnel.
 
-L’adaptateur distant et ses migrations restent disponibles pour le futur raccordement au serveur ; ils ne remplacent pas la création locale dans l’injection de dépendances. La vérification d’e-mail distante est différée, conformément au fonctionnement hors ligne de `main`.
+La décision historique de différer la vérification d’e-mail hors ligne décrit donc le service local, pas l’assistant actuellement raccordé au distant. Cette distinction doit être conservée tant que le parcours n’est pas modifié. La récupération d’un propriétaire existant sur un appareil vierge utilise aussi le serveur et exige un e-mail confirmé.
 
 ## Vérifications
 
@@ -33,3 +35,32 @@ L’adaptateur distant et ses migrations restent disponibles pour le futur racco
 - Le contrôle de sécurité Supabase ne signale aucune nouvelle alerte. Les alertes préexistantes de `public.rls_auto_enable()` restent hors de ce changement ; les deux catalogues sans politique restent fermés.
 
 La livraison réelle d’e-mails dépend de la configuration Auth/SMTP du projet ; aucun e-mail réel n’est envoyé par les tests.
+
+## Première connexion du propriétaire sur un appareil neuf
+
+Après authentification et vérification du propriétaire actif, `get_owner_bootstrap`
+renvoie l'ensemble des données métier de son établissement : organisation,
+personnel et affectations, paramétrage clinique, patients, visites, séjours,
+diagnostics, antécédents, allergies, soins, transmissions, examens, résultats,
+constantes, rappels et historique de consultation des dossiers.
+Le serveur déduit l'établissement de l'identité authentifiée ; le client ne
+choisit jamais un établissement ni les tables à lire. Les accès directs aux tables
+restent fermés. Les comptes sont expurgés des empreintes de mots de passe et des
+codes d'activation. Les clés d'appareil et le journal technique de synchronisation
+ne font pas partie de cette copie.
+
+L'installation est transactionnelle dans la base locale chiffrée. Tous les UUID
+sont conservés ; une ligne d'un autre établissement annule toute l'installation.
+Seul le compte connecté reçoit le dérivé local du mot de passe saisi. Les autres
+comptes ne reçoivent jamais ce dérivé. Les anciennes copies sans dossiers cliniques
+restent compatibles, et le chemin d'activation du personnel reste distinct.
+Une copie complète exige internet uniquement au premier accès ; les connexions
+suivantes utilisent la base locale. Ce mécanisme ne recharge pas une base déjà
+inscrite et ne remplace pas la synchronisation continue, encore distincte.
+
+Un import conserve le texte original et ses incertitudes dans une note de
+provenance. Un prénom absent reste vide ; aucune identité n'est découpée depuis
+un nom complet. Un diagnostic sans certitude reste à vérifier ; si sa date manque,
+la date de saisie est un repère technique, pas une date clinique déduite.
+L'occupation des lits vient des affectations des séjours, indépendamment du
+vocabulaire historique de leur état côté serveur.

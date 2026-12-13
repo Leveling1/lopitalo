@@ -1,34 +1,27 @@
 # Feature `patients`
 
-*Code : `lib/features/patients/` · Index : [README.md](README.md) · Règles de code : [AGENTS.md](../../AGENTS.md)*
+*Code : `lib/features/patients/` · Index : [README.md](README.md) · Règles : [AGENTS.md](../../AGENTS.md)*
 
-**Rôle** : gérer le **séjour** de chaque patient hospitalisé, de l'admission à la sortie.
+**Rôle** : admettre les patients, lire leur dossier, marquer leur passage et terminer leur séjour, depuis SQLite.
 
-**Ce qu'elle fait**
-- **Admission** dans un lit libre :
-  - code patient ou n° de dossier, nom, âge, sexe ;
-  - médecin responsable ;
-  - date d'admission, date d'intervention ;
-  - plaintes, diagnostic, intervention réalisée ;
-  - conduite à tenir, surveillance, notes de transmission ;
-  - **priorité** : Standard, À surveiller ou Prioritaire ;
-  - **délai d'alarme « non vu »** pour un patient Prioritaire ou À surveiller, choisi par l'utilisateur ;
-  - **date de sortie prévue**.
-- **Fiche patient** : toutes les informations du séjour, avec des onglets vers les signes vitaux (`vitals`), les examens (`lab`) et l'historique (`audit`).
-- **Modifier** la fiche, **changer de lit** ou de service.
-- **Faire sortir** le patient : le lit se libère et le séjour passe dans les **archives**.
-- **Archives** : séjours terminés, avec recherche.
-- **Contrôles** :
-  - champs obligatoires (au minimum nom, lit et diagnostic) ;
-  - un patient ne peut pas occuper deux lits ;
-  - un lit ne peut pas avoir deux patients.
+**Admission actuelle** : nom, prénom, sexe, âge, téléphone de contact facultatif, antécédent libre, motif, priorité et durée prévue du séjour. Le formulaire valide les noms, le sexe, un âge entier de 0 à 130 ans et le motif. Le datasource choisit un lit libre du service (ou celui proposé sur le plan), fixe la date à maintenant et le médecin responsable au compte connecté. La date de sortie prévue découle de la durée choisie. Il crée patient, éventuel antécédent, admission et affectation du lit dans une transaction `LocalWriter`.
 
-**Écrans** : formulaire d'admission et de modification, fiche patient, archives.
+La priorité vient du catalogue de l'établissement ; le délai « non vu » se lit dans le séjour ou sa priorité. Le formulaire actuel n'édite pas directement un délai personnalisé, un diagnostic ou une intervention. La modification générale du séjour et le transfert de service n'ont pas de use case dédié dans cette feature.
 
-**Données** : `Stay` (le séjour, avec tous les champs ci-dessus, le statut hospitalisé ou sorti, la date de sortie réelle), `Patient` (identité).
+**Fiche et listes** : patients hospitalisés, archives, recherche et dossier sélectionné ; liens vers constantes, examens, transmissions et historique. Le numéro `P-<appareil>-NNNN` est signalé comme provisoire tant que le serveur n'attribue pas le définitif. Les états sans dossier demandent d'ouvrir d'abord un patient.
 
-**Use cases** : `AdmitPatient`, `UpdateStay`, `ChangeBed`, `SetPriority`, `SetExpectedDischargeDate`, `DischargePatient`, `GetStay`, `GetArchivedStays`, `SearchStays`.
+**Actions** :
 
-**Qui peut s'en servir** : MD, MCS, Superviseur, Médecin, Médecin interne pour créer et modifier. Infirmier en lecture.
+- « Vu » ajoute une note `clinical_notes` de type `seen`, prise en compte par les alertes.
+- La sortie écrit sa date, son auteur, son résumé et le statut choisi dans `admissions`. Les lectures d'occupation ne comptent plus ce séjour ; les archives le conservent.
+- Le changement de lit passe par la feature `ward`, avec contrôle du lit libre.
 
-**Dépend de** : `ward` (lits), `users` (médecin responsable). **Utilisée par** : `vitals`, `handover`, `lab`, `alerts`.
+`openFile` conserve patient et séjour dans `ClinicalContext`. Il cherche une trace `file` du même compte et patient pendant `security.access_log_merge_min` (30 min), puis appelle `LocalWriter.logAccess` si nécessaire. Les changements d'onglet ne créent pas encore de trace dédiée.
+
+**Données** : `PatientsData`, `PatientFile`, `PatientRow`, `ArchivedStay`, `AdmissionDraft`, `NewAdmission` ; tables `patients`, `medical_history`, `admissions`, `bed_assignments` et `clinical_notes`.
+
+**Use cases présents** : `GetPatientsData`, `OpenPatientFile`, `AdmitPatient`, `MarkPatientSeen`, `DischargePatient`, `SearchPatients`, `ValidateAdmissionStep`.
+
+**Accès** : permissions et périmètre du compte, notamment `patient.read`, `patient.admit` et `care.write` selon l'action. Les noms de rôles ne déterminent pas les droits.
+
+**Écarts aux maquettes** : puce « Date » retirée et médecin responsable non éditable. Leur mention ici ne vaut pas validation visuelle ; voir le [suivi](../reste-a-faire-hors-ligne.md).

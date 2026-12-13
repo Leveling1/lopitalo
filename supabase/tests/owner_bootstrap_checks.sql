@@ -12,19 +12,37 @@ grant select on registration_test_draft to authenticated;
 set local role authenticated;
 select public.create_establishment(value) is not null as authenticated_creation from registration_test_draft;
 reset role;
+-- Dossiers et personnel fictifs ; même propriétaire, aucune clé exportée.
+do $$
+declare payload jsonb; eid uuid; aid uuid; uid uuid; pid uuid := gen_random_uuid(); sid uuid := gen_random_uuid();
+begin
+ payload := public.get_owner_bootstrap();
+ eid := (payload->>'establishment_id')::uuid;
+ aid := (payload->>'account_id')::uuid;
+ uid := (payload->'tables'->'units'->0->>'id')::uuid;
+ insert into public.accounts(id,establishment_id,updated_at,username,last_name,is_owner,status,password_hash,activation_code_hash)
+ values(gen_random_uuid(),eid,'test','FICTIF-personnel','Personnel fictif',false,'pending','empreinte-fictive','code-fictif');
+ insert into public.patients(id,establishment_id,updated_at,provisional_number,last_name,status)
+ values(pid,eid,'test','P-FICTIF-1','Patient fictif','active');
+ insert into public.admission_statuses(id,establishment_id,updated_at,label,base_state)
+ values(sid,eid,'test','Hospitalisé','active');
+ insert into public.admissions(id,establishment_id,updated_at,patient_id,unit_id,admitted_at,status_id,planned_discharge_at)
+ values(gen_random_uuid(),eid,'test',pid,uid,now(),sid,now());
+end $$;
 set local role authenticated;
 do $$
 declare payload jsonb;
 begin
   payload := public.get_owner_bootstrap();
   assert payload->>'schema_version' = '1';
-  assert jsonb_array_length(payload->'tables'->'accounts') = 1;
-  assert (payload->'tables'->'accounts'->0->>'is_owner')::boolean;
-  assert payload->>'account_id' = payload->'tables'->'accounts'->0->>'id';
+  assert jsonb_array_length(payload->'tables'->'accounts') = 2;
+  assert exists(select 1 from jsonb_array_elements(payload->'tables'->'accounts') a where a->>'id'=payload->>'account_id' and (a->>'is_owner')::boolean);
   assert payload->>'establishment_id' = payload->'tables'->'establishments'->0->>'id';
   assert not (payload->'tables'->'accounts'->0 ? 'password_hash');
   assert not (payload->'tables'->'accounts'->0 ? 'activation_code_hash');
-  assert not (payload->'tables' ? 'patients');
+  assert jsonb_array_length(payload->'tables'->'patients') = 1;
+  assert jsonb_array_length(payload->'tables'->'admissions') = 1;
+  assert not exists(select 1 from jsonb_array_elements(payload->'tables'->'accounts') a where a ? 'password_hash' or a ? 'activation_code_hash');
   assert not (payload->'tables' ? 'devices');
   assert jsonb_array_length(payload->'tables'->'units') = 1;
   assert jsonb_array_length(payload->'tables'->'beds') = 2;
