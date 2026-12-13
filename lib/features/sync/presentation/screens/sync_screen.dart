@@ -1,3 +1,5 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/sync_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
@@ -37,14 +39,12 @@ class SyncScreen extends StatelessWidget {
           leading: layout.isPhone ? TopBarLeading.back : TopBarLeading.none,
         ),
         body: switch (layout) {
-          AppLayout.phone => ListView(children: [SyncOverview(data: data)]),
+          AppLayout.phone => SyncOverview(data: data),
           AppLayout.tablet => SplitPanes(
             children: [
               Pane(
                 divider: PaneDivider.right,
-                child: ListView(
-                  children: [SyncOverview(data: data, nearbyMeta: false)],
-                ),
+                child: SyncOverview(data: data, nearbyMeta: false),
               ),
               Pane(
                 width: AppDimens.sharePaneWidth,
@@ -89,7 +89,7 @@ class _DesktopSync extends StatelessWidget {
                 icon: AppIcons.wifiOff,
                 title: data.stateTitleDesktop,
                 detail: data.stateDetail,
-                link: 'Réessayer le serveur',
+                link: 'Actualiser',
               ),
             ),
             const SizedBox(width: AppDimens.space20),
@@ -102,7 +102,8 @@ class _DesktopSync extends StatelessWidget {
                 trailing: AppButton(
                   label: 'Réessayer',
                   style: AppButtonStyle.secondary,
-                  onPressed: () {},
+                  onPressed: () =>
+                      context.read<SyncBloc>().add(const SyncRequested()),
                 ),
               ),
             ),
@@ -121,6 +122,15 @@ class _DesktopSync extends StatelessWidget {
         ),
       ),
       DeviceTable(devices: data.devices),
+      AppButton(
+        label: 'Échanger par Wi-Fi local',
+        onPressed: () => context.push(AppRoutes.syncExchange),
+      ),
+      if (data.conflicts.isNotEmpty)
+        AppButton(
+          label: '${data.conflicts.length} champs à revoir',
+          onPressed: () => context.push(AppRoutes.syncConflict),
+        ),
       const SizedBox(height: AppDimens.space20),
       Text(
         "Un appareil « en retard » a des données que les autres n'ont pas "

@@ -49,6 +49,11 @@ void main() {
     final ops = await db.select(db.ops).get();
     expect(ops.any((o) => o.changesJson.contains(issued.code)), isFalse);
 
+    // Simule la copie installée sur le téléphone enrôlé pour Bob.
+    await db.customStatement('UPDATE devices SET account_id=? WHERE id=?', [
+      issued.accountId,
+      s.t.context.value.deviceId,
+    ]);
     await s.auth.signOut();
     final invited = await s.auth.checkInvite(issued.code);
     expect(invited.fullName, 'Nouveau Bob');

@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'sync_conflict.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 
 /// Appareil de l'établissement et son état de synchronisation.
@@ -22,7 +23,15 @@ class SyncDevice extends Equatable {
   final bool late;
 
   @override
-  List<Object?> get props => [name, lastExchange, pending];
+  List<Object?> get props => [
+    name,
+    service,
+    lastExchange,
+    pending,
+    status,
+    tone,
+    late,
+  ];
 }
 
 /// Version d'une information modifiée hors ligne.
@@ -60,8 +69,10 @@ class SyncData extends Equatable {
     required this.versions,
     required this.conflictNote,
     required this.devices,
+    this.conflicts = const [],
   });
 
+  final List<SyncConflict> conflicts;
   final String stateTitle;
   final String stateTitleDesktop;
   final String stateDetail;
@@ -90,5 +101,27 @@ class SyncData extends Equatable {
   final List<SyncDevice> devices;
 
   @override
-  List<Object?> get props => [stateTitle, pendingCount, devices];
+  List<Object?> get props => [
+    stateTitle,
+    stateTitleDesktop,
+    stateDetail,
+    pendingCount,
+    pending,
+    pendingSummary,
+    nearby,
+    establishment,
+    countdown,
+    partner,
+    sent,
+    toSend,
+    received,
+    toReceive,
+    receivedDetail,
+    conflictSubject,
+    conflictIntro,
+    versions,
+    conflictNote,
+    devices,
+    conflicts,
+  ];
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/sync_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -59,7 +61,12 @@ class SyncStateCard extends StatelessWidget {
                 Text(title, style: t.item),
                 Text(detail, style: t.subtitle),
                 if (link != null)
-                  AppLinkButton(label: link!, dense: true, onPressed: () {}),
+                  AppLinkButton(
+                    label: link!,
+                    dense: true,
+                    onPressed: () =>
+                        context.read<SyncBloc>().add(const SyncRequested()),
+                  ),
               ],
             ),
           ),
@@ -83,59 +90,75 @@ class SyncOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppDimens.space16,
-            AppDimens.space16,
-            AppDimens.space16,
-            AppDimens.space0,
-          ),
-          child: SyncStateCard(
-            icon: AppIcons.wifiOff,
-            title: data.stateTitle,
-            detail: data.stateDetail,
-            link: 'Réessayer le serveur',
-          ),
-        ),
-        SectionHeader(
-          title: 'À envoyer',
-          meta: '${data.pendingCount} changements',
-        ),
-        DividedColumn(
-          children: [
-            for (final (label, n) in data.pending)
-              ListRow(
-                minHeight: AppDimens.pendingRowHeight,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.space16,
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimens.space16,
+                  AppDimens.space16,
+                  AppDimens.space16,
+                  AppDimens.space0,
                 ),
-                titleWidget: Text(label, style: t.bodyInk),
-                trailing: Text('$n', style: t.mono),
+                child: SyncStateCard(
+                  icon: AppIcons.wifiOff,
+                  title: data.stateTitle,
+                  detail: data.stateDetail,
+                  link: 'Actualiser',
+                ),
               ),
-          ],
-        ),
-        SectionHeader(
-          title: 'Appareils à proximité',
-          meta: nearbyMeta ? 'sans internet' : null,
-        ),
-        DividedColumn(
-          children: [
-            for (final (name, detail) in data.nearby)
+              SectionHeader(
+                title: 'À envoyer',
+                meta: '${data.pendingCount} changements',
+              ),
+              DividedColumn(
+                children: [
+                  for (final (label, n) in data.pending)
+                    ListRow(
+                      minHeight: AppDimens.pendingRowHeight,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimens.space16,
+                      ),
+                      titleWidget: Text(label, style: t.bodyInk),
+                      trailing: Text('$n', style: t.mono),
+                    ),
+                ],
+              ),
+              SectionHeader(
+                title: 'Appareils connus',
+                meta: nearbyMeta ? 'Dernier échange local' : null,
+              ),
               ListRow(
-                minHeight: AppDimens.taskRowHeight,
-                leading: const IconBox(
-                  AppIcons.phone,
-                  size: AppDimens.alertIconBox,
-                ),
-                title: name,
-                subtitle: detail,
+                title: 'Échanger par Wi-Fi local',
                 chevron: true,
                 onTap: () => context.push(AppRoutes.syncExchange),
               ),
-          ],
+              if (data.conflicts.isNotEmpty)
+                ListRow(
+                  title: '${data.conflicts.length} champs à revoir',
+                  chevron: true,
+                  onTap: () => context.push(AppRoutes.syncConflict),
+                ),
+            ],
+          ),
+        ),
+        SliverList.builder(
+          itemCount: data.devices.length,
+          itemBuilder: (context, index) {
+            final device = data.devices[index];
+            return ListRow(
+              minHeight: AppDimens.taskRowHeight,
+              leading: const IconBox(
+                AppIcons.phone,
+                size: AppDimens.alertIconBox,
+              ),
+              title: device.name,
+              subtitle: '${device.lastExchange} · ${device.status}',
+            );
+          },
         ),
       ],
     );

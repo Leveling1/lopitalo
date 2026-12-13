@@ -92,7 +92,8 @@ Un même serveur héberge plusieurs établissements. Leurs données ne doivent *
 
 ## 6. Appareils
 
-- **Enrôlement** : un nouvel appareil scanne un **QR code** affiché par un appareil déjà enrôlé. Le QR contient l'identifiant de l'établissement, sa clé de synchronisation et un code d'enrôlement à usage unique, valable quelques minutes.
+- **Enrôlement** : un administrateur ayant `devices.manage` choisit le compte et affiche un **QR code**. Il contient l’établissement, l’adresse locale, la clé publique de l’appareil administrateur et un jeton à usage unique valable 3 minutes. La clé de synchronisation est remise dans la réponse chiffrée, jamais directement dans le QR. Voir [partage-local.md](partage-local.md).
+- **Un téléphone, un compte** (décision validée le 13 décembre 2026) : `devices.account_id` est fixé à l’enrôlement. Un autre compte ne peut pas se connecter dessus ; chaque opération doit être signée par un appareil lié à son auteur.
 - À l'enrôlement, l'appareil **génère sa propre paire de clés**. Sa clé publique est enregistrée dans `devices`. Il reçoit un **jeton d'appareil** pour parler au serveur.
 - Le MD voit la **liste des appareils** de l'établissement : à qui, quel type (Android, iOS, web), dernière synchronisation.
 - **Révocation** (`devices.revoked_at`) : un appareil révoqué ne peut plus échanger avec personne. Ses modifications signées après la révocation sont refusées partout. Il détruit sa clé dès qu'il apprend sa révocation (§7.3).
@@ -160,6 +161,7 @@ Un navigateur n'a ni puce de sécurité, ni verrou de téléphone, ni blocage de
 ## 9. Données en transit
 
 ### 9.1 Entre téléphones
+- Implémentation locale : enveloppes signées Ed25519 et chiffrées AES-256-GCM, avec contextes, nonces et contrôle de rejeu. Protocole et limites : [partage-local.md](partage-local.md).
 - Deux appareils qui se rencontrent **prouvent chacun** qu'ils appartiennent au même établissement (clé de l'établissement) et qui ils sont (clé de l'appareil). Ensuite seulement, ils échangent, sur un canal **chiffré**.
 - Chaque modification du journal est **signée par l'appareil** qui l'a faite. Un téléphone qui ne fait que **relayer** des modifications ne peut pas les falsifier.
 - À la réception, chaque appareil vérifie la signature, que l'appareil n'est pas révoqué, et que l'auteur avait le droit (§5).
@@ -232,6 +234,10 @@ Dans `establishment_settings`, avec une valeur de départ :
 - Avant de fusionner un changement qui touche à la sécurité (comptes, synchronisation, chiffrement, permissions) : **revue de sécurité**.
 
 ## 14. Packages et accords
+
+Accord donné le 13 décembre 2026 pour `bonsoir`, `shelf`, `mobile_scanner`,
+`qr_flutter`, les réglages natifs nécessaires et les adaptations du cœur liées
+au partage local. L’enrôlement lie le téléphone au compte choisi par l’administrateur.
 
 Accord donné le 12 décembre 2026 pour les ajouter au moment de coder la base locale :
 

@@ -73,6 +73,7 @@ class BlocScope extends StatelessWidget {
           create: (_) => sl<AuditBloc>()..add(const AuditRequested()),
         ),
         BlocProvider<SyncBloc>(
+          lazy: false,
           create: (_) => sl<SyncBloc>()..add(const SyncRequested()),
         ),
         BlocProvider<SettingsBloc>(

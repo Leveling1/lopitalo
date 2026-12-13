@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/sync_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -14,68 +15,73 @@ import 'package:lopitalo/features/sync/domain/entities/sync_data.dart';
 import 'package:lopitalo/features/sync/presentation/widgets/sync_builder.dart';
 
 /// Deux versions d'une même information modifiée hors ligne.
-class SyncConflictScreen extends StatefulWidget {
+class SyncConflictScreen extends StatelessWidget {
   const SyncConflictScreen({super.key});
-
-  @override
-  State<SyncConflictScreen> createState() => _SyncConflictScreenState();
-}
-
-class _SyncConflictScreenState extends State<SyncConflictScreen> {
-  int _kept = 0;
 
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    return SyncBuilder(
-      builder: (context, data) => AppPage(
-        topBar: AppTopBar(
-          title: 'Deux versions',
-          subtitle: data.conflictSubject,
-          leading: TopBarLeading.back,
-        ),
-        footer: FormFooter(
-          children: [
-            AppButton(
-              label: 'Garder ${data.versions[_kept].value}',
-              onPressed: () => context.pop(),
-            ),
-          ],
-        ),
-        body: CenteredContent(
-          child: ListView(
-            padding: const EdgeInsets.all(AppDimens.space16),
+    return BlocBuilder<SyncBloc, SyncState>(
+      builder: (context, state) => SyncBuilder(
+        builder: (context, data) => AppPage(
+          topBar: AppTopBar(
+            title: 'Deux versions',
+            subtitle: data.conflictSubject,
+            leading: TopBarLeading.back,
+          ),
+          footer: FormFooter(
             children: [
-              Text(data.conflictIntro, style: t.subtitle),
-              const SizedBox(height: AppDimens.space14),
-              Row(
-                children: [
-                  for (final (i, v) in data.versions.indexed) ...[
-                    if (i > 0) const SizedBox(width: AppDimens.space10),
-                    Expanded(
-                      child: _Version(
-                        version: v,
-                        selected: i == _kept,
-                        onTap: () => setState(() => _kept = i),
+              AppButton(
+                label: data.versions.isEmpty
+                    ? 'Aucune version à revoir'
+                    : 'Garder ${data.versions[state.selectedVersion].value}',
+                onPressed: state.busy || data.versions.isEmpty
+                    ? null
+                    : () => context.read<SyncBloc>().add(
+                        const SyncConflictResolved(),
                       ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: AppDimens.space14),
-              AppCard(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppIcon(AppIcons.info, color: context.palette.ink),
-                    const SizedBox(width: AppDimens.space8),
-                    Expanded(
-                      child: Text(data.conflictNote, style: t.subtitleInk),
-                    ),
-                  ],
-                ),
               ),
             ],
+          ),
+          body: CenteredContent(
+            child: ListView(
+              padding: const EdgeInsets.all(AppDimens.space16),
+              children: [
+                Text(data.conflictIntro, style: t.subtitle),
+                if (state.message.isNotEmpty)
+                  Text(state.message, style: t.subtitleInk),
+                const SizedBox(height: AppDimens.space14),
+                Row(
+                  children: [
+                    for (final (i, v) in data.versions.indexed) ...[
+                      if (i > 0) const SizedBox(width: AppDimens.space10),
+                      Expanded(
+                        child: _Version(
+                          version: v,
+                          selected: i == state.selectedVersion,
+                          onTap: () => context.read<SyncBloc>().add(
+                            ConflictVersionSelected(i),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: AppDimens.space14),
+                AppCard(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppIcon(AppIcons.info, color: context.palette.ink),
+                      const SizedBox(width: AppDimens.space8),
+                      Expanded(
+                        child: Text(data.conflictNote, style: t.subtitleInk),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

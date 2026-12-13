@@ -21,7 +21,10 @@ void main() {
     expect(data.selected, isNull);
     expect(data.admission.bedId, isNotNull);
     expect(data.admission.bed, 'A1');
-    expect(data.admission.fileNumber, matches(RegExp(r'^P-\w+-0001$')));
+    expect(
+      data.admission.fileNumber,
+      matches(RegExp(r'^P-\w+-0001 · provisoire$')),
+    );
     expect(data.admission.levels.map((l) => l.label), contains('Prioritaire'));
   });
 
@@ -33,6 +36,14 @@ void main() {
     expect(data.patients.single.day, 'J0');
     final file = data.selected!;
     expect(file.admissionId, id);
+    expect(file.fileNumber, contains(' · provisoire'));
+    await s.t.writer.update('patients', file.patientId, {
+      'file_number': 'DOSSIER-FICTIF-001',
+    });
+    expect(
+      (await source.readData(id)).selected!.fileNumber,
+      'DOSSIER-FICTIF-001',
+    );
     expect(file.priority, 'Prioritaire');
     expect(file.tone, PriorityTone.urgent);
     expect(file.tags.first, '34 ans · homme');
@@ -40,7 +51,7 @@ void main() {
     expect(file.dischargeKinds, contains('Décédé'));
     // Le lit suivant est proposé pour la prochaine admission.
     expect(data.admission.bed, 'A2');
-    expect(data.admission.fileNumber, endsWith('-0002'));
+    expect(data.admission.fileNumber, endsWith('-0002 · provisoire'));
   });
 
   test('plus de lit libre : admission refusée', () async {

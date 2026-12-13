@@ -1,3 +1,13 @@
+import 'package:lopitalo/features/sync/domain/repositories/sync_control_repository.dart';
+import 'package:lopitalo/features/sync/domain/usecases/resolve_sync_conflict.dart';
+import 'package:lopitalo/features/sync/data/local_engine/enrollment_service.dart';
+import 'package:lopitalo/features/sync/data/local_engine/local_sync_engine.dart';
+import 'package:lopitalo/features/sync/data/local_engine/transit_cipher.dart';
+import 'package:lopitalo/features/sync/data/transport/peer_transport_factory.dart';
+import 'package:lopitalo/features/sync/data/repositories/local_sync_repository_impl.dart';
+import 'package:lopitalo/features/sync/domain/repositories/local_sync_repository.dart';
+import 'package:lopitalo/features/sync/domain/repositories/peer_transport.dart';
+import 'package:lopitalo/features/sync/domain/usecases/run_local_sync.dart';
 import 'package:lopitalo/features/establishment/domain/usecases/get_registration_draft.dart';
 import 'package:lopitalo/features/establishment/domain/repositories/registration_draft_repository.dart';
 import 'package:lopitalo/features/establishment/domain/repositories/registration_store.dart';
@@ -244,6 +254,42 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => GetRecordAccesses(sl(), sl()));
   sl.registerLazySingleton(() => GetAccessesByAccount(sl(), sl()));
   sl.registerLazySingleton(() => GetSyncData(sl()));
+  sl.registerLazySingleton<SyncControlRepository>(
+    () => sl<SyncRepository>() as SyncControlRepository,
+  );
+  sl.registerLazySingleton(() => ResolveSyncConflict(sl()));
+  sl.registerLazySingleton(() => WatchSyncActivity(sl()));
+  sl.registerLazySingleton<PeerTransport>(createPeerTransport);
+  sl.registerLazySingleton(() => EstablishmentKeyStore(sl()));
+  sl.registerLazySingleton(
+    () => EnrollmentService(
+      manager: sl(),
+      context: sl(),
+      current: sl(),
+      keys: sl(),
+      keyStore: sl(),
+      writer: sl(),
+      sessions: sl(),
+      transport: sl(),
+      platform: kIsWeb ? 'web' : defaultTargetPlatform.name,
+    ),
+  );
+  sl.registerLazySingleton(
+    () => LocalSyncEngine(
+      manager: sl(),
+      context: sl(),
+      keys: sl(),
+      keyStore: sl(),
+      writer: sl(),
+      clinical: sl(),
+      transport: sl(),
+      enrollment: sl(),
+    ),
+  );
+  sl.registerLazySingleton<LocalSyncRepository>(
+    () => LocalSyncRepositoryImpl(sl()),
+  );
+  sl.registerLazySingleton(() => RunLocalSync(sl()));
   sl.registerLazySingleton(() => GetSettingsData(sl(), sl()));
   sl.registerLazySingleton(() => SavePriority(sl(), sl()));
   sl.registerLazySingleton(() => SavePriorities(sl(), sl()));
@@ -352,7 +398,15 @@ Future<void> initDi() async {
   sl.registerFactory<AuditBloc>(
     () => AuditBloc(getAuditLog: sl(), getRecordAccesses: sl(), watch: sl()),
   );
-  sl.registerFactory<SyncBloc>(() => SyncBloc(sl()));
+  sl.registerFactory<SyncBloc>(
+    () => SyncBloc(
+      sl(),
+      runLocal: sl(),
+      watch: sl(),
+      resolveConflict: sl(),
+      watchActivity: sl(),
+    ),
+  );
   sl.registerFactory<SettingsBloc>(
     () => SettingsBloc(
       getData: sl(),
@@ -502,7 +556,9 @@ Future<void> initDi() async {
   sl.registerLazySingleton<AuditRemoteDataSource>(
     () => AuditRemoteDataSourceImpl(),
   );
-  sl.registerLazySingleton<SyncLocalDataSource>(() => SyncLocalDataSource());
+  sl.registerLazySingleton<SyncLocalDataSource>(
+    () => SyncLocalDataSource(manager: sl(), context: sl(), writer: sl()),
+  );
   sl.registerLazySingleton<SyncRemoteDataSource>(
     () => SyncRemoteDataSourceImpl(),
   );
