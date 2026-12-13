@@ -4,6 +4,27 @@ import 'package:lopitalo/features/patients/domain/usecases/validate_admission_st
 import '../../patients_test_stack.dart';
 
 void main() {
+  test('sortie facultative, date du jour acceptée et passé refusé', () async {
+    final now = DateTime(2026, 12, 13, 14);
+    final validate = ValidateAdmissionStep(now: () => now);
+    for (final date in [null, DateTime(2026, 12, 13), DateTime(2027, 1, 2)]) {
+      expect(
+        (await validate(
+          AdmissionStepParams(2, fakeAdmission(plannedDischargeAt: date)),
+        )).isRight(),
+        isTrue,
+      );
+    }
+    expect(
+      (await validate(
+        AdmissionStepParams(
+          2,
+          fakeAdmission(plannedDischargeAt: DateTime(2026, 12, 12)),
+        ),
+      )).isLeft(),
+      isTrue,
+    );
+  });
   final validate = ValidateAdmissionStep();
   for (final value in [
     fakeAdmission(lastName: ' '),

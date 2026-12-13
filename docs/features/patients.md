@@ -4,7 +4,7 @@
 
 **Rôle** : admettre les patients, lire leur dossier, marquer leur passage et terminer leur séjour, depuis SQLite.
 
-**Admission actuelle** : nom, prénom, sexe, âge, téléphone de contact facultatif, antécédent libre, motif, priorité et durée prévue du séjour. Le formulaire valide les noms, le sexe, un âge entier de 0 à 130 ans et le motif. Le datasource choisit un lit libre du service (ou celui proposé sur le plan), fixe la date à maintenant et le médecin responsable au compte connecté. La date de sortie prévue découle de la durée choisie. Il crée patient, éventuel antécédent, admission et affectation du lit dans une transaction `LocalWriter`.
+**Admission actuelle** : choix du service autorisé, nom, prénom, sexe, âge, téléphone de contact facultatif, antécédent libre, motif et priorité. Les lits disponibles appartiennent au service choisi ; ils sont regroupés par salle et triés naturellement (2 avant 10, A2 avant A10). Le lit touché sur le plan est présélectionné, identifié par son identifiant même si plusieurs salles partagent le même numéro. Le formulaire valide les noms, le sexe, un âge entier de 0 à 130 ans et le motif. La sortie prévue est facultative, vide par défaut, choisie dans un calendrier et effaçable ; une date passée est refusée. Sans date prévue ou pour un séjour d’un seul jour, la fiche affiche les dates en texte au lieu d’une frise. Le datasource fixe l'admission à maintenant et le médecin responsable au compte connecté. Il crée patient, éventuel antécédent, admission et affectation du lit dans une transaction `LocalWriter`.
 
 La priorité vient du catalogue de l'établissement ; le délai « non vu » se lit dans le séjour ou sa priorité. Le formulaire actuel n'édite pas directement un délai personnalisé, un diagnostic ou une intervention. Le transfert de service ne dispose pas de use case dédié dans cette feature.
 
@@ -24,7 +24,7 @@ La priorité vient du catalogue de l'établissement ; le délai « non vu » se 
 
 **Accès** : permissions et périmètre du compte, notamment `patient.read`, `patient.admit` et `care.write` selon l'action. Les noms de rôles ne déterminent pas les droits.
 
-**Écarts aux maquettes** : puce « Date » retirée et médecin responsable non éditable. Leur mention ici ne vaut pas validation visuelle ; voir le [suivi](../reste-a-faire-hors-ligne.md).
+**Écarts aux maquettes** : médecin responsable non éditable. Leur mention ici ne vaut pas validation visuelle ; voir le [suivi](../reste-a-faire-hors-ligne.md).
 
 ## Suivi clinique
 

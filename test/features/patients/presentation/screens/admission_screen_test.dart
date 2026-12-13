@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/widgets/forms/app_dropdown.dart';
 import 'package:lopitalo/features/ward/domain/usecases/manage_ward_rooms.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -36,8 +37,10 @@ void main() {
   setUp(() async {
     stack = await ClinicStack.create();
     final repository = PatientsRepositoryImpl(patientsSource(stack));
+    final beds = WardRepositoryImpl(wardSource(stack));
     patients = PatientsBloc(
       getPatientsData: GetPatientsData(repository, stack.current),
+      selectAdmissionService: SelectWardService(beds, stack.current),
       openFile: OpenPatientFile(repository, stack.current),
       admit: AdmitPatient(repository, stack.current),
       markSeen: MarkPatientSeen(repository, stack.current),
@@ -45,7 +48,6 @@ void main() {
       updatePatient: UpdatePatient(repository, stack.current),
       discharge: DischargePatient(repository, stack.current),
     );
-    final beds = WardRepositoryImpl(wardSource(stack));
     ward = WardBloc(
       getWardPlan: GetWardPlan(beds, stack.current),
       selectBed: SelectWardBed(beds, stack.current),
@@ -144,6 +146,19 @@ void main() {
       await tap(tester, 'Suivant');
       expect(find.text('Étape 3 sur 3 · Prise en charge'), findsOneWidget);
       expect(find.text('Priorité'), findsOneWidget);
+      expect(find.text('Dans 3 j'), findsNothing);
+      await tap(tester, 'Choisir une date');
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      await tap(tester, 'Annuler');
+      expect(find.text('Effacer la date'), findsNothing);
+      await tap(tester, 'Choisir une date');
+      await tap(tester, 'Choisir');
+      expect(find.text('Effacer la date'), findsOneWidget);
+      await tap(tester, 'Retour');
+      await tap(tester, 'Suivant');
+      expect(find.text('Effacer la date'), findsOneWidget);
+      await tap(tester, 'Effacer la date');
+      expect(find.text('Choisir une date'), findsOneWidget);
       await tap(tester, 'Retour');
       expect(find.text('Motif fictif'), findsOneWidget);
       await tap(tester, 'Retour');
@@ -153,6 +168,83 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('le lit touché remplace le lit du formulaire déjà chargé', (
+    tester,
+  ) async {
+    final oldBed = patients.state.data!.admission.bedId;
+    final chosen = ward.state.data!.transferBeds.last;
+    expect(chosen.bedId, isNot(oldBed));
+    await wardSource(stack).selectBed(chosen);
+    await show(tester, const Size(402, 874));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Lit ${chosen.bed}', findRichText: true),
+      findsOneWidget,
+    );
+    await tap(tester, 'Changer');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Choisir le lit ${chosen.bed}'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('service choisi : seuls ses lits libres sont proposés', (
+    tester,
+  ) async {
+    final unitId = await stack.t.writer.insert('units', {
+      'name': 'Service fictif secondaire',
+      'kind': 'care',
+      'sort_order': 99,
+    });
+    final roomId = await stack.t.writer.insert('rooms', {
+      'unit_id': unitId,
+      'name': 'Salle fictive secondaire',
+    });
+    for (final label in ['X10', 'X2']) {
+      await stack.t.writer.insert('beds', {
+        'room_id': roomId,
+        'label': label,
+        'status': 'in_service',
+      });
+    }
+    await show(tester, const Size(402, 874));
+    await tester.runAsync(() async {
+      patients.add(const PatientsRequested());
+      await patients.stream.firstWhere(
+        (s) => s.data!.services.any((u) => u.$1 == unitId),
+      );
+    });
+    await tester.pumpAndSettle();
+    await enter(tester, 0, 'Fictif');
+    await tester.tap(find.byType(AppDropdown));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Service fictif secondaire');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(patients.state.data!.admission.serviceId, unitId);
+    expect(find.text('Fictif'), findsOneWidget);
+    await tap(tester, 'Changer');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('X2'), findsOneWidget);
+    expect(find.text('X10'), findsOneWidget);
+    expect(find.text('A1'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('X2')).dx,
+      lessThan(tester.getTopLeft(find.text('X10')).dx),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('changer de salle avant admission conserve les champs', (
     tester,
@@ -178,6 +270,12 @@ void main() {
     await tap(tester, 'Changer');
     expect(find.text('Motif'), findsNothing);
     await tap(tester, 'B99');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(ward.state.selectedTransferBed?.bed, 'B99');
+    expect(find.text('Choisir le lit B99'), findsOneWidget);
     await tester.runAsync(() async {
       await tester.tap(find.text('Choisir le lit B99'));
       await ward.stream.firstWhere((s) => s.actionStatus == LoadStatus.success);

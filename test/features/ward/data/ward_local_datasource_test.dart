@@ -20,6 +20,36 @@ void main() {
   WardBed bed(WardPlan plan, String label) =>
       plan.rooms.expand((r) => r.beds).firstWhere((b) => b.bed == label);
 
+  test(
+    'numéros triés naturellement et choix conservé dans le même service',
+    () async {
+      final unit = await s.reader.activeUnit();
+      final room = await s.t.writer.insert('rooms', {
+        'unit_id': unit!.id,
+        'name': 'Salle fictive tri',
+        'sort_order': 99,
+      });
+      for (final label in ['12', '2', '9', '1', '10']) {
+        await s.t.writer.insert('beds', {
+          'room_id': room,
+          'label': label,
+          'status': 'in_service',
+        });
+      }
+      var plan = await ward.readPlan();
+      final sorted = plan.rooms.firstWhere((r) => r.id == room).beds;
+      expect(sorted.map((b) => b.bed), ['1', '2', '9', '10', '12']);
+      await ward.selectBed(sorted[1]);
+      await ward.selectService(unit.id);
+      plan = await ward.readPlan();
+      expect(plan.transferToId, sorted[1].bedId);
+      expect(
+        (await patientsSource(s).readData()).admission.bedId,
+        sorted[1].bedId,
+      );
+    },
+  );
+
   test('plan vide : salles et lits libres du service', () async {
     final plan = await ward.readPlan();
     expect(plan.rooms.first.name, 'Salle A');

@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/ward/domain/entities/location_order.dart';
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
@@ -40,27 +41,38 @@ class WardLocalDataSource {
 
   static const _reasons = ['Rapprocher du poste', 'Isolement', 'Autre'];
 
-  Future<List<RoomRow>> _rooms(String unitId) =>
-      (_db.select(_db.rooms)
-            ..where(
-              (r) =>
-                  r.deletedAt.isNull() &
-                  r.archivedAt.isNull() &
-                  r.unitId.equals(unitId),
-            )
-            ..orderBy([(r) => OrderingTerm.asc(r.sortOrder)]))
-          .get();
+  Future<List<RoomRow>> _rooms(String unitId) async {
+    final rows =
+        await (_db.select(_db.rooms)
+              ..where(
+                (r) =>
+                    r.deletedAt.isNull() &
+                    r.archivedAt.isNull() &
+                    r.unitId.equals(unitId),
+              )
+              ..orderBy([(r) => OrderingTerm.asc(r.sortOrder)]))
+            .get();
+    rows.sort((a, b) {
+      final order = a.sortOrder.compareTo(b.sortOrder);
+      return order != 0 ? order : compareLocationLabels(a.name, b.name);
+    });
+    return rows;
+  }
 
-  Future<List<BedRow>> _beds(String roomId) =>
-      (_db.select(_db.beds)
-            ..where(
-              (b) =>
-                  b.deletedAt.isNull() &
-                  b.archivedAt.isNull() &
-                  b.roomId.equals(roomId),
-            )
-            ..orderBy([(b) => OrderingTerm.asc(b.sortOrder)]))
-          .get();
+  Future<List<BedRow>> _beds(String roomId) async {
+    final rows =
+        await (_db.select(_db.beds)
+              ..where(
+                (b) =>
+                    b.deletedAt.isNull() &
+                    b.archivedAt.isNull() &
+                    b.roomId.equals(roomId),
+              )
+              ..orderBy([(b) => OrderingTerm.asc(b.sortOrder)]))
+            .get();
+    rows.sort((a, b) => compareLocationLabels(a.label, b.label));
+    return rows;
+  }
 
   Future<WardPlan> readPlan() async {
     final now = _now();
@@ -142,6 +154,7 @@ class WardLocalDataSource {
       transferFrom: open?.bedLabel ?? '',
       transferBeds: free,
       transferTo: (chosenFree ?? free.firstOrNull)?.bed ?? '',
+      transferToId: (chosenFree ?? free.firstOrNull)?.bedId ?? '',
       transferReasons: _reasons,
       newRoom: WardRoom(
         prefix: prefix,
@@ -215,6 +228,7 @@ class WardLocalDataSource {
         'Ce service est indisponible ou non autorisé.',
       );
     }
+    if ((await _reader.activeUnit())?.id == unitId) return;
     _context.bedId = null;
     _context.unitId = unitId;
   }
@@ -307,6 +321,7 @@ class WardLocalDataSource {
       _context.openPatient(stay.patient.id, admissionId: bed.admissionId);
     } else {
       _context.bedId = bed.bedId;
+      _context.notify(ClinicalChange.data);
     }
   }
 

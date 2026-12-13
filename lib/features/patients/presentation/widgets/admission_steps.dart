@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/widgets/forms/app_date_input.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:flutter/widgets.dart';
@@ -7,7 +8,6 @@ import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_link_button.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
-import 'package:lopitalo/core/widgets/forms/app_chip.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
 import 'package:lopitalo/core/widgets/forms/app_phone_input.dart';
@@ -47,7 +47,12 @@ class AdmissionBed extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: 'Lit ${draft.bed}', style: t.item),
+                    TextSpan(
+                      text: draft.bedId == null
+                          ? 'Aucun lit disponible'
+                          : 'Lit ${draft.bed}',
+                      style: t.item,
+                    ),
                     TextSpan(text: ' · ${draft.bedPlace}', style: t.subtitle),
                   ],
                 ),
@@ -189,15 +194,15 @@ class AdmissionCare extends StatelessWidget {
     required this.draft,
     required this.level,
     required this.onLevel,
-    required this.stay,
-    required this.onStay,
+    required this.plannedDischargeAt,
+    required this.onDischargeDate,
   });
 
   final AdmissionDraft draft;
   final int level;
   final ValueChanged<int> onLevel;
-  final int stay;
-  final ValueChanged<int> onStay;
+  final DateTime? plannedDischargeAt;
+  final ValueChanged<DateTime?> onDischargeDate;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -235,16 +240,11 @@ class AdmissionCare extends StatelessWidget {
           ),
           AppField(
             label: 'Sortie prévue',
-            hint: draft.stayHint,
-            child: ChipWrap(
-              children: [
-                for (var i = 0; i < draft.stayOptions.length; i++)
-                  AppChip(
-                    label: draft.stayOptions[i],
-                    selected: i == stay,
-                    onTap: () => onStay(i),
-                  ),
-              ],
+            hint: 'Facultatif',
+            child: AppDateInput(
+              label: 'Sortie prévue',
+              value: plannedDischargeAt,
+              onChanged: onDischargeDate,
             ),
           ),
         ],

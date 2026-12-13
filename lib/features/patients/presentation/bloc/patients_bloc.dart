@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/ward/domain/usecases/ward_usecases.dart';
 import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:dartz/dartz.dart' show Either;
 import 'package:equatable/equatable.dart';
@@ -29,6 +30,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     required DischargePatient discharge,
     required AddClinicalFollowup addClinicalFollowup,
     required UpdatePatient updatePatient,
+    SelectWardService? selectAdmissionService,
     SearchPatients? searchPatients,
     WatchClinicalChanges? watch,
   }) : _getPatientsData = getPatientsData,
@@ -60,6 +62,14 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
         archived: e.archived ?? _scope?.archived ?? false,
       );
       return _load(emit);
+    });
+    on<AdmissionServiceSelected>((e, emit) async {
+      if (selectAdmissionService == null) return;
+      await _act(
+        emit,
+        PatientAction.service,
+        () => selectAdmissionService(e.serviceId),
+      );
     });
     on<PatientsSearchChanged>(_onSearchChanged, transformer: debounce());
     on<PatientSelected>(_onSelected);

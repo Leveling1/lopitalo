@@ -94,3 +94,11 @@ final class PatientUpdated extends PatientsEvent {
   @override
   List<Object?> get props => [input];
 }
+
+/// Service choisi avant de sélectionner un lit pour l'admission.
+final class AdmissionServiceSelected extends PatientsEvent {
+  const AdmissionServiceSelected(this.serviceId);
+  final String serviceId;
+  @override
+  List<Object?> get props => [serviceId];
+}

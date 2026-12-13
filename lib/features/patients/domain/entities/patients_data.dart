@@ -32,6 +32,7 @@ class PriorityLevel extends Equatable {
 /// Séjour : dates et événements de la frise.
 class Stay extends Equatable {
   const Stay({
+    this.hasPlannedEnd = false,
     required this.start,
     required this.end,
     required this.days,
@@ -39,6 +40,9 @@ class Stay extends Equatable {
     required this.todayLabel,
     required this.events,
   });
+
+  final bool hasPlannedEnd;
+  bool get hasTimeline => hasPlannedEnd && days > 1;
 
   final String start;
   final String end;
@@ -48,7 +52,7 @@ class Stay extends Equatable {
   final List<(double, String)> events;
 
   @override
-  List<Object?> get props => [start, end, days, today];
+  List<Object?> get props => [start, end, days, today, hasPlannedEnd];
 }
 
 /// Fiche d'un patient hospitalisé.
@@ -250,8 +254,8 @@ class ArchivedStay extends Equatable {
 /// Nouvelle admission (formulaire prérempli).
 class AdmissionDraft extends Equatable {
   const AdmissionDraft({
+    this.serviceId = '',
     required this.bedId,
-    required this.stayDays,
     required this.bed,
     required this.bedPlace,
     required this.lastName,
@@ -264,16 +268,13 @@ class AdmissionDraft extends Equatable {
     required this.levels,
     required this.level,
     required this.doctor,
-    required this.stayOptions,
-    required this.stayOption,
-    required this.stayHint,
   });
+
+  final String serviceId;
 
   /// `null` : plus aucun lit libre dans le service.
   final String? bedId;
 
-  /// Durée de chaque choix de [stayOptions], en jours.
-  final List<int> stayDays;
   final String bed;
   final String bedPlace;
   final String lastName;
@@ -286,12 +287,16 @@ class AdmissionDraft extends Equatable {
   final List<PriorityLevel> levels;
   final int level;
   final String doctor;
-  final List<String> stayOptions;
-  final int stayOption;
-  final String stayHint;
 
   @override
-  List<Object?> get props => [bedId, bed, fileNumber, levels, stayHint];
+  List<Object?> get props => [
+    serviceId,
+    bedId,
+    bed,
+    bedPlace,
+    fileNumber,
+    levels,
+  ];
 }
 
 /// Tout ce qu'affichent les écrans des patients.
@@ -361,7 +366,7 @@ class NewAdmission extends Equatable {
     required this.history,
     required this.contactPhone,
     required this.levelIndex,
-    required this.stayIndex,
+    this.plannedDischargeAt,
   });
 
   final String lastName;
@@ -378,7 +383,7 @@ class NewAdmission extends Equatable {
   final String history;
   final String? contactPhone;
   final int levelIndex;
-  final int stayIndex;
+  final DateTime? plannedDischargeAt;
 
   @override
   bool? get stringify => false;
@@ -393,7 +398,7 @@ class NewAdmission extends Equatable {
     history,
     contactPhone,
     levelIndex,
-    stayIndex,
+    plannedDischargeAt,
   ];
 }
 

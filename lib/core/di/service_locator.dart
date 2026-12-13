@@ -375,6 +375,7 @@ Future<void> initDi() async {
   sl.registerFactory<PatientsBloc>(
     () => PatientsBloc(
       getPatientsData: sl(),
+      selectAdmissionService: sl(),
       openFile: sl(),
       admit: sl(),
       addClinicalFollowup: sl(),

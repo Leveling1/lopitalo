@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
@@ -25,8 +26,13 @@ class ChangeBedScreen extends StatefulWidget {
 }
 
 class _ChangeBedScreenState extends State<ChangeBedScreen> {
-  String? _bed;
-  int _reason = 0;
+  @override
+  void initState() {
+    super.initState();
+    context.read<WardBloc>()
+      ..add(const WardTransferSelectionChanged())
+      ..add(const WardRequested());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,85 +52,145 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
         }
       },
       child: WardBuilder(
-        builder: (context, data) {
-          final bed = _bed ?? data.transferTo;
-          return AppPage(
-            topBar: AppTopBar(
-              title: 'Changer de lit',
-              subtitle: forAdmission
-                  ? data.service
-                  : '${data.transferPatient} · actuellement ${data.transferFrom}',
-              leading: TopBarLeading.back,
-            ),
-            footer: FormFooter(
-              children: [
-                AppButton(
-                  label: bed.isEmpty
-                      ? 'Aucun lit libre'
-                      : forAdmission
-                      ? 'Choisir le lit $bed'
-                      : 'Transférer en $bed',
-                  onPressed: bed.isEmpty
-                      ? null
-                      : () => context.read<WardBloc>().add(
-                          WardBedChanged(
-                            bed,
-                            _reason,
-                            forAdmission: forAdmission,
-                          ),
-                        ),
-                ),
-              ],
-            ),
-            body: CenteredContent(
-              child: ListView(
+        builder: (context, data) => BlocBuilder<WardBloc, WardState>(
+          buildWhen: (a, b) =>
+              a.transferBedId != b.transferBedId ||
+              a.transferReason != b.transferReason ||
+              a.data != b.data,
+          builder: (context, selection) {
+            final selectedBed = selection.selectedTransferBed;
+            final bed = selectedBed?.bed ?? '';
+            final reason = selection.transferReason;
+            return AppPage(
+              topBar: AppTopBar(
+                title: 'Changer de lit',
+                subtitle: forAdmission
+                    ? data.service
+                    : '${data.transferPatient} · actuellement ${data.transferFrom}',
+                leading: TopBarLeading.back,
+              ),
+              footer: FormFooter(
                 children: [
-                  SectionHeader(title: 'Lits libres', meta: data.service),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimens.space16,
-                    ),
-                    child: CardGrid(
-                      columns: 2,
-                      children: [
-                        for (final b in data.transferBeds)
-                          BedCard(
-                            bed: b,
-                            compact: true,
-                            subtitle: b.room,
-                            selected: b.bed == bed,
-                            onTap: () => setState(() => _bed = b.bed),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (!forAdmission) ...[
-                    const SectionHeader(title: 'Motif'),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppDimens.space16,
-                        AppDimens.space0,
-                        AppDimens.space16,
-                        AppDimens.space16,
-                      ),
-                      child: ChipWrap(
-                        children: [
-                          for (var i = 0; i < data.transferReasons.length; i++)
-                            AppChip(
-                              label: data.transferReasons[i],
-                              selected: i == _reason,
-                              onTap: () => setState(() => _reason = i),
+                  AppButton(
+                    label: bed.isEmpty
+                        ? 'Aucun lit libre'
+                        : forAdmission
+                        ? 'Choisir le lit $bed'
+                        : 'Transférer en $bed',
+                    onPressed: bed.isEmpty
+                        ? null
+                        : () => context.read<WardBloc>().add(
+                            WardBedChanged(
+                              bed,
+                              reason,
+                              bedId: selectedBed?.bedId,
+                              forAdmission: forAdmission,
                             ),
-                        ],
-                      ),
-                    ),
-                  ],
+                          ),
+                  ),
                 ],
               ),
-            ),
-          );
-        },
+              body: CenteredContent(
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: SectionHeader(
+                        title: 'Lits libres',
+                        meta: data.service,
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimens.space16,
+                      ),
+                      sliver: SliverList.builder(
+                        itemCount: (data.transferBeds.length / 2).ceil(),
+                        itemBuilder: (context, index) => Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: AppDimens.space8,
+                          ),
+                          child: CardGrid(
+                            columns: 2,
+                            children: [
+                              for (
+                                var i = index * 2;
+                                i < (index + 1) * 2 &&
+                                    i < data.transferBeds.length;
+                                i++
+                              )
+                                _TransferBedCard(
+                                  bed: data.transferBeds[i],
+                                  selectedBedId: selectedBed?.bedId,
+                                  reason: reason,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (!forAdmission)
+                      SliverToBoxAdapter(
+                        child: Column(
+                          children: [
+                            const SectionHeader(title: 'Motif'),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppDimens.space16,
+                                AppDimens.space0,
+                                AppDimens.space16,
+                                AppDimens.space16,
+                              ),
+                              child: ChipWrap(
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < data.transferReasons.length;
+                                    i++
+                                  )
+                                    AppChip(
+                                      label: data.transferReasons[i],
+                                      selected: i == reason,
+                                      onTap: () => context.read<WardBloc>().add(
+                                        WardTransferSelectionChanged(
+                                          bedId: selectedBed?.bedId,
+                                          reasonIndex: i,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+class _TransferBedCard extends StatelessWidget {
+  const _TransferBedCard({
+    required this.bed,
+    required this.selectedBedId,
+    required this.reason,
+  });
+  final WardBed bed;
+  final String? selectedBedId;
+  final int reason;
+  @override
+  Widget build(BuildContext context) => BedCard(
+    bed: bed,
+    compact: true,
+    subtitle: bed.room,
+    selected: bed.bedId == selectedBedId,
+    onTap: () => context.read<WardBloc>().add(
+      WardTransferSelectionChanged(bedId: bed.bedId, reasonIndex: reason),
+    ),
+  );
 }

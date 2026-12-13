@@ -13,6 +13,9 @@ class AdmissionStepParams {
 
 /// Vérifie les champs avant de quitter une étape de l'admission.
 class ValidateAdmissionStep extends UseCase<Unit, AdmissionStepParams> {
+  ValidateAdmissionStep({DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+  final DateTime Function() _now;
   @override
   Future<Either<Failure, Unit>> call(AdmissionStepParams params) async {
     final admission = params.admission;
@@ -37,6 +40,15 @@ class ValidateAdmissionStep extends UseCase<Unit, AdmissionStepParams> {
       return const Left(
         ValidationFailure("Indiquez le motif d'hospitalisation."),
       );
+    }
+    if (params.step == 2 && admission.plannedDischargeAt != null) {
+      final now = _now().toLocal();
+      final today = DateTime(now.year, now.month, now.day);
+      if (admission.plannedDischargeAt!.toLocal().isBefore(today)) {
+        return const Left(
+          ValidationFailure('La sortie prévue ne peut pas être dans le passé.'),
+        );
+      }
     }
     return const Right(unit);
   }

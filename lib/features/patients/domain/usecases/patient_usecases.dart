@@ -55,7 +55,7 @@ class AdmitPatient extends UseCase<String, NewAdmission> {
   Future<Either<Failure, String>> call(NewAdmission admission) async {
     final denied = _current.deniedUnless({Permissions.patientAdmit});
     if (denied != null) return Left(denied);
-    for (final step in [0, 1]) {
+    for (final step in [0, 1, 2]) {
       final result = await ValidateAdmissionStep()(
         AdmissionStepParams(step, admission),
       );
@@ -163,7 +163,6 @@ class UpdatePatient extends UseCase<Unit, PatientEditInput> {
       history: '',
       contactPhone: input.contactPhone,
       levelIndex: 0,
-      stayIndex: 0,
     );
     for (final step in [0, 1]) {
       final result = await ValidateAdmissionStep()(
