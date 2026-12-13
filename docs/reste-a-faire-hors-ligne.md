@@ -78,7 +78,13 @@ Les fichiers de données fictives existent encore pour ces features : `audit_fix
 
 ### 2.2 Partage entre téléphones (étape 4 demandée par le propriétaire du projet)
 
-Rien n'est fait. **Avant de commencer, demander l'accord pour les packages**, comme le veut AGENTS.md. Packages envisagés :
+**Mise à jour du 13 décembre 2026** : le moteur local et ses tests sont implémentés,
+avec accord sur les quatre packages et la configuration native. Le téléphone est
+lié au compte choisi par l’administrateur. Voir [partage-local.md](partage-local.md)
+pour le protocole et ses limites ; les essais sur vrais téléphones restent à faire.
+La liste ci-dessous conserve le périmètre initial.
+
+Plan initial : **Avant de commencer, demander l'accord pour les packages**, comme le veut AGENTS.md. Packages envisagés :
 
 - `bonsoir` : trouver les téléphones du même Wi-Fi ;
 - `shelf` : petit serveur HTTP local sur le téléphone ;

@@ -2,6 +2,10 @@
 
 *Code : `lib/features/sync/` · Index : [README.md](README.md) · Règles de code : [AGENTS.md](../../AGENTS.md)*
 
+Le moteur local, l’enrôlement, les QR réels et l’état lu dans SQLite sont
+implémentés. Voir [le protocole, les limites et les essais à effectuer](../partage-local.md).
+La synchronisation avec le serveur reste à implémenter.
+
 **Rôle** : c'est le cœur technique. Grâce à elle, toutes les autres features marchent sans internet, et les données circulent entre les téléphones et vers le serveur.
 
 **Ce qu'elle fait**

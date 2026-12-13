@@ -182,6 +182,11 @@ void main() {
       'activation_code_hash': await ActivationCodes.hash(code),
       'activation_expires_at': clock.add(const Duration(days: 7)),
     });
+    // Simule le téléphone de Bob, lié à son compte lors de l’enrôlement.
+    await t.manager.db.customStatement(
+      'UPDATE devices SET account_id=? WHERE id=?',
+      [id, t.context.value.deviceId],
+    );
     await auth.signOut();
 
     await expectLater(
@@ -206,6 +211,27 @@ void main() {
     );
     expect(id, isNotEmpty);
   });
+
+  test(
+    'un autre compte ne peut pas se connecter sur le téléphone lié au propriétaire',
+    () async {
+      final hash = await const PasswordHasher(
+        params: Argon2Params.fastForTests,
+      ).hash('Nouveau123');
+      await t.writer.insert('accounts', {
+        'username': 'TEST-autre',
+        'last_name': 'Fictif',
+        'first_name': 'Bob',
+        'status': 'active',
+        'password_hash': hash,
+      });
+      await auth.signOut();
+      await expectLater(
+        auth.signIn('TEST-autre', 'Nouveau123'),
+        throwsA(isA<WrongCredentialsException>()),
+      );
+    },
+  );
 
   test('code expiré', () async {
     final code = ActivationCodes.generate();

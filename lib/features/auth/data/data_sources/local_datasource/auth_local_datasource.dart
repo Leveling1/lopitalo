@@ -137,6 +137,7 @@ class AuthLocalDataSource {
     final account = owner ?? await _accounts.findByUsername(identifier);
     // Identifiant inconnu : même message qu'un mauvais mot de passe.
     if (account == null) throw const WrongCredentialsException();
+    await _checkBoundAccount(account.id);
     if (account.status == 'disabled') throw const AccountDisabledException();
     final hash = account.passwordHash;
     if (account.status != 'active' || hash == null) {
@@ -219,6 +220,7 @@ class AuthLocalDataSource {
   Future<Session> activate(String code, String password) async {
     if (!await _ready()) throw const NotEnrolledException();
     final account = await _accountForCode(code);
+    await _checkBoundAccount(account.id);
     final hash = await _hasher.hash(password);
     _context.value = _context.value.withAccount(account.id);
     await _writer.update('accounts', account.id, {
@@ -308,7 +310,17 @@ class AuthLocalDataSource {
     _current.clear();
   }
 
+  Future<void> _checkBoundAccount(String accountId) async {
+    final device = await (_db.select(
+      _db.devices,
+    )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
+    if (device == null || device.accountId != accountId) {
+      throw const WrongCredentialsException();
+    }
+  }
+
   Future<Session> _open(String accountId) async {
+    await _checkBoundAccount(accountId);
     final lockMin = await _sessions.intSetting('security.lock_after_min', 5);
     await _sessions.setAccount(
       accountId,

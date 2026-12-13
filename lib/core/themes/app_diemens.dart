@@ -89,6 +89,7 @@ class AppDimens {
   /// Zone tactile minimale (AGENTS.md).
   static const double minTouchTarget = 48;
 
+  static const double syncAccountListHeight = 320;
   static const double buttonHeight = 52;
   static const double buttonHeightSmall = 44;
   static const double buttonPaddingH = space24;

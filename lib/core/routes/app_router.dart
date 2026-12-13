@@ -35,6 +35,7 @@ class AppRouter {
     redirect: (context, state) {
       // « / » est l'écran de lancement, pas l'accueil.
       final path = state.uri.path;
+      if (path == AppRoutes.syncScan) return null;
       final inside =
           path != AppRoutes.splash &&
           AppNavigation.roots.contains(AppNavigation.selectedFor(path));

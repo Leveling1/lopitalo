@@ -1,3 +1,6 @@
+import 'package:go_router/go_router.dart';
+import 'package:lopitalo/core/routes/app_routes.dart';
+import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
@@ -6,8 +9,7 @@ import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
-import 'package:lopitalo/core/widgets/surfaces/qr_card.dart';
-import 'package:lopitalo/features/sync/presentation/widgets/qr_share.dart';
+import '../widgets/live_qr.dart';
 import 'package:lopitalo/features/sync/presentation/widgets/sync_builder.dart';
 
 /// Partager ses données : un QR code à faire scanner par un collègue.
@@ -30,20 +32,12 @@ class SyncShareScreen extends StatelessWidget {
               vertical: AppDimens.space20,
             ),
             children: [
-              QrCard(
-                qrSize: AppDimens.qrSizeLarge,
-                seed: shareQrSeed,
-                gap: AppDimens.space14,
-                children: [
-                  Text(
-                    'Faites scanner ce code par un collègue',
-                    style: t.item,
-                    textAlign: TextAlign.center,
-                  ),
-                  QrCountdown(countdown: data.countdown),
-                ],
-              ),
+              const AppCard(child: LiveQr(size: AppDimens.qrSizeLarge)),
               const SizedBox(height: AppDimens.space16),
+              AppButton(
+                label: 'Scanner un code',
+                onPressed: () => context.push(AppRoutes.syncScan),
+              ),
               AppCard(
                 child: Row(
                   children: [
