@@ -38,6 +38,12 @@ void main() {
     expect(issued.code, hasLength(6));
     expect(issued.username, endsWith('-bnouveau'));
     expect(issued.validity, 'Valable 7 jours');
+    expect(issued.loginIdentifier, '+243000000000');
+    expect(issued.shareMessage, contains('+243000000000'));
+    expect(
+      issued.withPublication(published: true).loginIdentifier,
+      '+243000000000',
+    );
 
     final data = await s.users.readStaff(issued.accountId);
     expect(data.selected.isPending, isTrue);
@@ -57,8 +63,83 @@ void main() {
     await s.auth.signOut();
     final invited = await s.auth.checkInvite(issued.code);
     expect(invited.fullName, 'Nouveau Bob');
+    expect(invited.identifier, '+243000000000');
     final session = await s.auth.activate(issued.code, 'Nouveau123');
     expect(session.roleLabel, 'Infirmier');
+    expect((await s.auth.readAccessContext()).lastIdentifier, '+243000000000');
+    await s.auth.signOut();
+    final signedIn = await s.auth.signIn('00 243 (000) 000-000', 'Nouveau123');
+    expect(signedIn.fullName, 'Nouveau Bob');
+    await s.auth.signOut();
+    expect(
+      (await s.auth.signIn(issued.username, 'Nouveau123')).fullName,
+      'Nouveau Bob',
+    );
+  });
+
+  test(
+    'téléphone : mot de passe obligatoire et compte désactivé refusé',
+    () async {
+      final issued = await createNurse();
+      await s.t.manager.db.customStatement(
+        'UPDATE devices SET account_id=? WHERE id=?',
+        [issued.accountId, s.t.context.value.deviceId],
+      );
+      await s.auth.activate(issued.code, 'Nouveau123');
+      await s.auth.signOut();
+      for (final identifier in ['+243000000000', '+243 000 000 000']) {
+        await expectLater(
+          s.auth.signIn(identifier, 'Mauvais123'),
+          throwsA(isA<WrongCredentialsException>()),
+        );
+      }
+      await expectLater(
+        s.auth.signIn('+243000000001', 'Nouveau123'),
+        throwsA(isA<WrongCredentialsException>()),
+      );
+      await expectLater(
+        s.auth.signIn('abc+243000000000', 'Nouveau123'),
+        throwsA(isA<WrongCredentialsException>()),
+      );
+      await s.t.manager.db.customStatement(
+        "UPDATE accounts SET status='disabled' WHERE id=?",
+        [issued.accountId],
+      );
+      await expectLater(
+        s.auth.signIn('+243000000000', 'Nouveau123'),
+        throwsA(isA<AccountDisabledException>()),
+      );
+    },
+  );
+
+  test(
+    'téléphone partagé : refus sans sélectionner un compte arbitraire',
+    () async {
+      final first = await createNurse();
+      await createNurse();
+      await s.t.manager.db.customStatement(
+        'UPDATE devices SET account_id=? WHERE id=?',
+        [first.accountId, s.t.context.value.deviceId],
+      );
+      await s.auth.activate(first.code, 'Nouveau123');
+      await s.auth.signOut();
+      await expectLater(
+        s.auth.signIn('+243000000000', 'Nouveau123'),
+        throwsA(isA<WrongCredentialsException>()),
+      );
+      expect(
+        (await s.auth.signIn(first.username, 'Nouveau123')).fullName,
+        'Nouveau Bob',
+      );
+    },
+  );
+
+  test('téléphone : respecte le compte lié à l’appareil', () async {
+    await createNurse();
+    await expectLater(
+      s.auth.signIn('+243000000000', 'Nouveau123'),
+      throwsA(isA<DeviceOfOtherAccountException>()),
+    );
   });
 
   test('homonyme : identifiant suivant', () async {
@@ -80,6 +161,7 @@ void main() {
       throwsA(isA<InvalidInviteException>()),
     );
     expect((await s.auth.checkInvite(second.code)).fullName, 'Nouveau Bob');
+    expect(second.loginIdentifier, '+243000000000');
   });
 
   test('suspendre puis réactiver', () async {

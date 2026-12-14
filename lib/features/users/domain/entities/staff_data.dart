@@ -150,6 +150,7 @@ class IssuedCode extends Equatable {
     required this.expiresAt,
     required this.validity,
     required this.validityDetail,
+    this.phone,
     this.publicationError,
     this.published = false,
   });
@@ -159,6 +160,11 @@ class IssuedCode extends Equatable {
   final String firstName;
   final String username;
   final String code;
+  final String? phone;
+
+  /// Le téléphone est proposé en priorité pour les connexions suivantes.
+  String get loginIdentifier =>
+      phone?.trim().isNotEmpty == true ? phone!.trim() : username;
   final DateTime expiresAt;
 
   /// « Valable 7 jours », « jusqu'au 21/01 · usage unique ».
@@ -176,6 +182,7 @@ class IssuedCode extends Equatable {
         name: name,
         firstName: firstName,
         username: username,
+        phone: phone,
         code: code,
         expiresAt: expiresAt,
         validity: validity,
@@ -191,7 +198,7 @@ class IssuedCode extends Equatable {
     return 'Bonjour $firstName,\n\n'
         'Voici votre invitation Lopitalo.\n'
         "Code d'activation : $first $second ($validityDetail).\n"
-        'Identifiant : $username.\n\n'
+        'Identifiant de connexion : $loginIdentifier.\n\n'
         'Dans l’application Lopitalo, touchez « Rejoindre un établissement », '
         'puis « Code d\'invitation », et saisissez ce code.';
   }

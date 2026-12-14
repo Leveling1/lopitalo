@@ -94,7 +94,9 @@ class AuthLocalDataSource {
       establishment: EstablishmentRef(name: establishment.name, place: place),
       lastUser: usable ? await _accounts.buildSession(last.id) : null,
       lastIdentifier: usable
-          ? (last.isOwner ? last.email ?? last.username : last.username)
+          ? (last.isOwner
+                ? last.email ?? last.username
+                : _loginIdentifier(last))
           : '',
       passwordRules: rules,
     );
@@ -107,10 +109,15 @@ class AuthLocalDataSource {
     final accountId = row?.accountId;
     if (accountId == null) return StartPoint.signIn;
     final account = await _accounts.findById(accountId);
-    if (account == null || account.status != 'active') return StartPoint.signIn;
-    if (await _passwordRequired(accountId)) return StartPoint.signIn;
+    if (account == null ||
+        account.status != 'active' ||
+        account.deletedAt != null) {
+      return StartPoint.signIn;
+    }
+    await _checkDeviceRevoked();
     final until = row?.unlockedUntil;
-    if (until != null && until.isAfter(_now())) {
+    // Une valeur présente marque une session ouverte, sans expiration.
+    if (until != null) {
       await _open(accountId);
       return StartPoint.home;
     }
@@ -145,7 +152,7 @@ class AuthLocalDataSource {
                   a.deletedAt.isNull(),
             ))
             .getSingleOrNull();
-    final account = owner ?? await _accounts.findByUsername(identifier);
+    final account = owner ?? await _findLoginAccount(identifier);
     // Identifiant inconnu : même message qu'un mauvais mot de passe.
     if (account == null) throw const WrongCredentialsException();
     await _checkBoundAccount(account.id);
@@ -226,7 +233,7 @@ class AuthLocalDataSource {
       fullName: session.fullName,
       roleLabel: session.roleLabel,
       serviceName: session.serviceName,
-      identifier: account.username,
+      identifier: _loginIdentifier(account),
       inviteCode: code,
     );
   }
@@ -253,7 +260,7 @@ class AuthLocalDataSource {
     if (!await _ready()) throw const NotEnrolledException();
     await _checkDeviceRevoked();
     final accountId = await _sessions.lastAccountId();
-    if (accountId == null || await _passwordRequired(accountId)) {
+    if (accountId == null) {
       throw const PasswordRequiredException();
     }
     final account = await _accounts.findById(accountId);
@@ -280,26 +287,11 @@ class AuthLocalDataSource {
     _current.clear();
   }
 
-  /// L'application passe en arrière-plan : le délai de verrouillage part
-  /// de maintenant.
-  Future<void> touch() async {
-    if (!_manager.isOpen || _current.valueOrNull == null) return;
-    final lockMin = await _sessions.intSetting('security.lock_after_min', 5);
-    await (_db.update(_db.localSession)..where((s) => s.slot.equals(0))).write(
-      LocalSessionCompanion(
-        unlockedUntil: Value(_now().toUtc().add(Duration(minutes: lockMin))),
-      ),
-    );
-  }
+  /// La mise en arrière-plan conserve la session locale ouverte.
+  Future<void> touch() async {}
 
-  /// Retour au premier plan : verrouille si le délai est passé.
-  Future<bool> lockIfIdle() async {
-    if (!_manager.isOpen) return false;
-    final until = (await _sessions.read())?.unlockedUntil;
-    if (until != null && until.isAfter(_now())) return false;
-    await lock();
-    return true;
-  }
+  /// Le temps écoulé ne verrouille plus automatiquement la session.
+  Future<bool> lockIfIdle() async => false;
 
   /// Ferme la session : le mot de passe sera redemandé.
   Future<void> signOut() async {
@@ -338,27 +330,42 @@ class AuthLocalDataSource {
 
   Future<Session> _open(String accountId) async {
     await _checkBoundAccount(accountId);
-    final lockMin = await _sessions.intSetting('security.lock_after_min', 5);
-    await _sessions.setAccount(
-      accountId,
-      unlockedUntil: _now().toUtc().add(Duration(minutes: lockMin)),
-    );
+    await _sessions.setAccount(accountId, unlockedUntil: _now().toUtc());
     _current.value = await _accounts.loadAccount(accountId);
     return _accounts.buildSession(accountId);
   }
 
-  /// Trop longtemps sans synchronisation ni mot de passe : on le redemande.
-  Future<bool> _passwordRequired(String accountId) async {
-    final creds = await _sessions.credentials(accountId);
-    final last = [creds?.lastSyncAt, creds?.lastFullLoginAt]
-        .whereType<DateTime>()
-        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
-    if (last == null) return true;
-    final days = await _sessions.intSetting(
-      'security.max_days_without_sync',
-      30,
-    );
-    return _now().difference(last) > Duration(days: days);
+  static String _loginIdentifier(AccountRow account) =>
+      account.contactPhone?.trim().isNotEmpty == true
+      ? account.contactPhone!.trim()
+      : account.username;
+
+  /// Les séparateurs visuels et les préfixes internationaux + / 00 sont
+  /// équivalents. Aucun indicatif de pays n'est deviné.
+  static String? _normalizedPhone(String value) {
+    final compact = value.replaceAll(RegExp(r'[\s().-]'), '');
+    if (!RegExp(r'^\+?[0-9]+$').hasMatch(compact)) return null;
+    if (compact.startsWith('+')) return compact.substring(1);
+    if (compact.startsWith('00')) return compact.substring(2);
+    return compact;
+  }
+
+  Future<AccountRow?> _findLoginAccount(String identifier) async {
+    final username = await _accounts.findByUsername(identifier);
+    final phone = _normalizedPhone(identifier);
+    if (phone == null || phone.isEmpty) return username;
+    final candidates = await (_db.select(
+      _db.accounts,
+    )..where((a) => a.contactPhone.isNotNull() & a.deletedAt.isNull())).get();
+    final matches = <String, AccountRow>{};
+    if (username != null) matches[username.id] = username;
+    for (final account in candidates) {
+      if (_normalizedPhone(account.contactPhone!) == phone) {
+        matches[account.id] = account;
+      }
+    }
+    // Un numéro partagé ne doit jamais sélectionner arbitrairement un compte.
+    return matches.length == 1 ? matches.values.single : null;
   }
 
   /// Appareil retiré par l'établissement : on efface tout.

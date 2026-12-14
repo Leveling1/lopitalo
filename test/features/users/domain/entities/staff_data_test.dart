@@ -19,7 +19,7 @@ void main() {
       expect(message, startsWith('Bonjour Paul,'));
       expect(message, contains('K7M 4QX'));
       expect(message, contains("jusqu'au 21/01 · usage unique"));
-      expect(message, contains('Identifiant : paul.testeur.'));
+      expect(message, contains('Identifiant de connexion : paul.testeur.'));
       expect(message, contains('« Rejoindre un établissement »'));
     },
   );

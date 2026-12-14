@@ -55,7 +55,7 @@ class UserActivationScreen extends StatelessWidget {
                     Text(
                       '${issued.firstName} tape ces 6 caractères dans « Rejoindre '
                       'un établissement », puis « Code d\'invitation ». '
-                      'Identifiant : ${issued.username}.',
+                      'Identifiant : ${issued.loginIdentifier}.',
                       textAlign: TextAlign.center,
                       style: t.subtitle,
                     ),

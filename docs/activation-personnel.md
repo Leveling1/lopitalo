@@ -1,6 +1,6 @@
 # Première activation du personnel
 
-Un code de six caractères identifie un compte créé par l’établissement. Sur un téléphone neuf, aucune base locale ne permet de retrouver ce compte : la première activation par invitation nécessite donc Internet. Après activation, le compte, les rôles, le périmètre et l’organisation sont installés dans la base chiffrée. Les connexions suivantes utilisent le mot de passe local, sans réseau.
+Un code de six caractères identifie un compte créé par l’établissement. Sur un téléphone neuf, aucune base locale ne permet de retrouver ce compte : la première activation par invitation nécessite donc Internet. Après activation, le compte, les rôles, le périmètre et l’organisation sont installés dans la base chiffrée. Les connexions suivantes utilisent le téléphone enregistré à la création ou le nom d’utilisateur, avec le mot de passe local, sans réseau. Le téléphone est proposé comme identifiant dans l’invitation. La session reste ouverte sans expiration automatique, même après redémarrage ; une déconnexion volontaire exige une nouvelle connexion.
 
 ## Parcours
 
