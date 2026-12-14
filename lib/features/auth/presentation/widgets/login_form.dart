@@ -59,7 +59,8 @@ class _LoginFormState extends State<LoginForm> {
         onTap: widget.onChangeEstablishment,
       ),
       AppField(
-        label: 'E-mail ou identifiant',
+        label: 'Téléphone ou nom d’utilisateur',
+        hint: 'Propriétaire : votre adresse e-mail.',
         child: AppInput(
           initialValue: widget.initialIdentifier,
           mono: true,

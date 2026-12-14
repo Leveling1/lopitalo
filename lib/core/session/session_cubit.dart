@@ -1,5 +1,7 @@
 import 'dart:async';
 import '../clinical/clinical_context.dart';
+import '../errors/app_failures.dart';
+import '../errors/failure.dart';
 import '../usecases/usecase.dart';
 import '../usecases/watch_clinical_changes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -41,10 +43,20 @@ class SessionCubit extends Cubit<Session?> {
         final original = state;
         final result = await _refresh(NoParams());
         if (isClosed || !identical(state, original)) return;
-        await result.fold((_) => signOut(), (session) async {
-          emit(session);
-          await _gate.opened();
-        });
+        await result.fold(
+          (failure) async {
+            // Une erreur temporaire de lecture ne ferme pas la session locale.
+            if (failure is AccessRevokedFailure ||
+                failure is DeviceWipedFailure ||
+                failure is AuthorizationFailure) {
+              await signOut();
+            }
+          },
+          (session) async {
+            emit(session);
+            await _gate.opened();
+          },
+        );
       } while (_refreshAgain && state != null && !isClosed);
     } finally {
       _refreshing = false;

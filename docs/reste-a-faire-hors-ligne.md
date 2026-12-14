@@ -18,7 +18,7 @@ Ce qui demande Supabase (synchronisation avec le serveur, création du compte du
 |---|---|
 | Fondations (`lib/core/database`, `lib/core/sync`) | Base SQLite chiffrée (drift + sqlite3, SQLite3MultipleCiphers, chacha20), les 49 tables (42 hors tables locales, 7 locales), clé gardée dans la puce du téléphone. Chaque modification est écrite par `LocalWriter` dans le journal `ops` : horloge HLC, signature Ed25519 de l'appareil, `field_versions`, `establishment_id` ajouté à chaque ligne. |
 | Établissement (`features/establishment`) | Primitive de création locale de l’établissement et du propriétaire, à partir d'un modèle (`general_hospital_template.dart`) : services, rôles, priorités, constantes, examens, règles d'alerte, réglages. |
-| Connexion (`features/auth`) | Connexion par identifiant et mot de passe (Argon2id), activation d'un compte par code (SHA-256 salé, usage unique, valable 7 jours), déverrouillage par le verrou du téléphone (`local_auth`), verrouillage automatique. |
+| Connexion (`features/auth`) | Connexion par téléphone ou nom d’utilisateur et mot de passe (Argon2id), activation d'un compte par code (SHA-256 salé, usage unique, valable 7 jours), déverrouillage par le verrou du téléphone (`local_auth`), session persistante et verrouillage manuel. |
 | Personnel (`features/users`) | Création des comptes, codes d'activation, suspension. |
 | Réglages natifs | Android : `FLAG_SECURE`, sauvegardes coupées (`data_extraction_rules.xml`), `FlutterFragmentActivity`. iOS : `ScreenShield` dans `AppDelegate.swift`, phrase Face ID. |
 | Patients (`features/patients`) | Admission, liste, fiche, « vu », sortie, numéro de dossier provisoire `P-<appareil>-NNNN`, trace d'ouverture du dossier (`record_access_logs`). |

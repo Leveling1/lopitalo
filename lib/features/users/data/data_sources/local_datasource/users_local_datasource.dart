@@ -138,7 +138,10 @@ class UsersLocalDataSource {
       selectedFacts: [
         ('Rôle', selected.role.isEmpty ? '—' : selected.role),
         ('Services', selected.service),
-        ('Identifiant', selected.username),
+        (
+          'Identifiant de connexion',
+          selectedRow.contactPhone ?? selected.username,
+        ),
         ('Compte créé', await _createdLine(selectedRow)),
       ],
       activityTitle: "Activité aujourd'hui",
@@ -148,7 +151,11 @@ class UsersLocalDataSource {
       pendingFacts: [
         ('Rôle', selected.role.isEmpty ? '—' : selected.role, false),
         ('Services', selected.service, false),
-        ('Identifiant', selected.username, true),
+        (
+          'Identifiant de connexion',
+          selectedRow.contactPhone ?? selected.username,
+          true,
+        ),
         if (selectedRow.contactPhone != null)
           ('Téléphone', selectedRow.contactPhone!, true),
         ('Créé par', await _createdLine(selectedRow), false),
@@ -218,6 +225,7 @@ class UsersLocalDataSource {
       name: '${staff.lastName.trim()} ${staff.firstName.trim()}',
       firstName: staff.firstName.trim(),
       username: username,
+      phone: staff.phone,
       code: code,
       expiresAt: expiresAt,
       validity: _validity(expiresAt),
@@ -250,6 +258,7 @@ class UsersLocalDataSource {
       name: '${account.lastName} ${account.firstName}',
       firstName: account.firstName,
       username: account.username,
+      phone: account.contactPhone,
       code: code,
       expiresAt: expiresAt,
       validity: _validity(expiresAt),

@@ -37,6 +37,7 @@ Map<String, dynamic> _snapshot() {
   account.addAll({
     'id': _staffId,
     'username': 'FICTIF-invite',
+    'contact_phone': '+243000000001',
     'is_owner': false,
     'email': null,
     'auth_provider_id': null,
@@ -177,8 +178,9 @@ void main() {
       t.context.clear();
       current.clear();
       remote.offline = true;
-      final offline = await repo.signIn('FICTIF-invite', 'Fictif12345');
+      final offline = await repo.signIn('+243 000 000 001', 'Fictif12345');
       expect(offline.isRight(), isTrue);
+      expect((await local.readAccessContext()).lastIdentifier, '+243000000001');
       expect(remote.claims, 1);
       expect(remote.checks, 0);
     },

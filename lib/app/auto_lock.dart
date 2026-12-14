@@ -4,8 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/session/session_cubit.dart';
 
-/// Verrouille l'application quand elle reste trop longtemps en arrière-plan
-/// (délai réglé par l'établissement, 5 min par défaut).
+/// Observe le cycle de vie pour actualiser la session au retour dans l’appli.
+/// La session reste ouverte en arrière-plan, sans expiration automatique.
 class AutoLock extends StatefulWidget {
   const AutoLock({super.key, required this.router, required this.child});
 

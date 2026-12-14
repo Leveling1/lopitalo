@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/errors/failure.dart';
+import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
 import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:lopitalo/core/session/session_gate.dart';
 
 class _Gate implements SessionGate {
   int selections = 0;
+  int signOuts = 0;
   @override
   Future<void> opened() async {}
   @override
@@ -21,7 +23,10 @@ class _Gate implements SessionGate {
   @override
   Future<void> lock() async {}
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut() async {
+    signOuts++;
+  }
+
   @override
   Future<void> paused() async {}
   @override
@@ -36,6 +41,54 @@ class _Refresh extends UseCase<Session, NoParams> {
 }
 
 void main() {
+  const session = Session(
+    workspace: WorkspaceKind.care,
+    initials: 'TF',
+    fullName: 'Test Fictif',
+    roleLabel: 'Rôle fictif',
+    serviceName: 'Service fictif',
+    establishmentName: 'Établissement fictif',
+  );
+
+  for (final failure in <Failure>[
+    const StorageFailure(),
+    ConnectionFailure(message: 'Hors ligne'),
+    const UnknownFailure(),
+  ]) {
+    test(
+      'rafraîchissement : $failure conserve la session et permet de réessayer',
+      () async {
+        final gate = _Gate();
+        final refresh = _Refresh(Left(failure));
+        final cubit = SessionCubit(gate, refresh: refresh);
+        addTearDown(cubit.close);
+        cubit.open(session);
+        await cubit.resumed();
+        expect(cubit.state, session);
+        expect(gate.signOuts, 0);
+        refresh.result = Right(session.withService('Service actualisé'));
+        await cubit.refreshSession();
+        expect(cubit.state?.serviceName, 'Service actualisé');
+      },
+    );
+  }
+
+  for (final failure in <Failure>[
+    const AccessRevokedFailure('Compte suspendu'),
+    const DeviceWipedFailure(),
+    AuthorizationFailure(),
+  ]) {
+    test('rafraîchissement : $failure ferme toujours la session', () async {
+      final gate = _Gate();
+      final cubit = SessionCubit(gate, refresh: _Refresh(Left(failure)));
+      addTearDown(cubit.close);
+      cubit.open(session);
+      await cubit.refreshSession();
+      expect(cubit.state, isNull);
+      expect(gate.signOuts, 1);
+    });
+  }
+
   test(
     'les droits synchronisés actualisent la session, une suspension la ferme',
     () async {

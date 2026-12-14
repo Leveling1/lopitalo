@@ -31,6 +31,7 @@ class AppDataRefresh extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = AppRefreshScope.maybeOf(context);
     if (scope == null) return child;
+    final scrollBehavior = ScrollConfiguration.of(context);
     return Column(
       children: [
         Padding(
@@ -66,11 +67,17 @@ class AppDataRefresh extends StatelessWidget {
           child: RefreshIndicator(
             onRefresh: scope.refresh,
             color: context.palette.action,
-            notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+            // Seul un tirage en haut d'une liste principale actualise la page.
+            notificationPredicate: (n) =>
+                n.depth == 0 && n.metrics.axisDirection == AxisDirection.down,
             child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(
-                context,
-              ).copyWith(physics: const AlwaysScrollableScrollPhysics()),
+              behavior: scrollBehavior.copyWith(
+                // Les listes courtes restent tirables sans perdre les limites
+                // Android ni le rebond iOS fournis par la configuration courante.
+                physics: AlwaysScrollableScrollPhysics(
+                  parent: scrollBehavior.getScrollPhysics(context),
+                ),
+              ),
               child: child,
             ),
           ),

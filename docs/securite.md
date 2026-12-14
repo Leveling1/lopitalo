@@ -56,8 +56,8 @@ Un même serveur héberge plusieurs établissements. Leurs données ne doivent *
 
 ### 4.2 Le personnel
 - Les comptes sont **créés par l'établissement** : le propriétaire, ou un rôle qui a la permission `users.manage` (MD, MCS). Personne ne crée lui-même son compte dans un établissement.
-- Un compte n'est lié **ni à un e-mail ni à un numéro de téléphone**. Le numéro de contact est facultatif et ne sert jamais à se connecter.
-- **Identifiant** unique sur toute la plateforme, préfixé par le code de l'établissement (ex. `HGR-kmbala`).
+- **Connexion** : numéro de téléphone enregistré à la création ou nom d’utilisateur, toujours avec le mot de passe. Le numéro de contact reste facultatif pour les comptes utilisant leur nom d’utilisateur. Un numéro partagé par plusieurs comptes locaux ne permet pas de choisir un compte : utiliser le nom d’utilisateur unique.
+- **Nom d’utilisateur** unique sur toute la plateforme, préfixé par le code de l'établissement (ex. `HGR-kmbala`), conservé pour les comptes existants. Le téléphone est l’identifiant proposé en priorité ; les UUID restent internes.
 - **Activation** : à la création, l'application donne un **code d'activation** (valable 7 jours, à usage unique). L'écran retrouve le compte avec **le code seul**, sans identifiant à cette étape, puis la personne **choisit son propre mot de passe**. `ActivationCodes` génère six caractères, normalise en majuscules sans espaces et conserve une empreinte **SHA-256 salée** : sel aléatoire de 12 octets, format `sha256$sel$empreinte`, calcul sur `sel:code`, comparaison en temps constant. Après activation, l'empreinte et l'expiration sont effacées ; un nouveau code remplace le précédent. Après cinq codes incorrects, l'attente locale commence à 30 secondes puis double (compteurs en mémoire). Sur un appareil vierge, l'invitation distante nécessite Internet ; sur un appareil déjà rattaché, la vérification reste locale. Voir [activation-personnel.md](activation-personnel.md) pour le protocole distant, distinct du hachage local salé.
 - **Mot de passe oublié** : pas d'e-mail. Le MD ou le MCS génère un **nouveau code d'activation**.
 - **Règles du mot de passe** : au moins 8 caractères, au moins un chiffre, différent de l'identifiant.
@@ -70,13 +70,13 @@ Un même serveur héberge plusieurs établissements. Leurs données ne doivent *
 
 ### 4.4 Déverrouillage : le verrou du téléphone
 - **Première connexion sur un appareil** : identifiant et mot de passe.
-- **Ensuite** : l'application se déverrouille avec le **verrou du téléphone** (code, schéma, empreinte ou visage), avec `local_auth`. L'application **n'a pas de PIN à elle** : rien à retenir de plus, rien à stocker.
+- **Après un verrouillage manuel** : l'application se déverrouille avec le **verrou du téléphone** (code, schéma, empreinte ou visage), avec `local_auth`. L'application **n'a pas de PIN à elle** : rien à retenir de plus, rien à stocker.
 - **Téléphone sans verrou d'écran** : l'application refuse d'ouvrir les données et demande d'en régler un.
 - Les erreurs de code du téléphone sont gérées par le téléphone. L'application compte les **erreurs de mot de passe** : au-delà de la limite, la clé de la base est détruite (§7.2).
 
 ### 4.5 Session
-- L'application se **verrouille** après quelques minutes sans activité, et dès qu'elle passe en arrière-plan.
-- **Trop longtemps sans synchronisation** : le mot de passe complet est redemandé.
+- **Session persistante** (décision du 14 décembre 2026) : aucune expiration automatique après inactivité, passage en arrière-plan, redémarrage ou absence prolongée de synchronisation. Le verrouillage manuel reste disponible avec le verrou du téléphone.
+- Une erreur temporaire de lecture ou de réseau au rafraîchissement ne déconnecte pas l’utilisateur. Un compte désactivé, un appareil révoqué ou un effacement de sécurité ferme toujours l’accès.
 - **Déconnexion** : la session locale est fermée. Les données restent chiffrées sur l'appareil pour la prochaine connexion.
 
 ## 5. Rôles et permissions
@@ -218,9 +218,9 @@ Dans `establishment_settings`, avec une valeur de départ :
 
 | Clé | Rôle | Valeur de départ |
 |---|---|---|
-| `security.lock_after_min` | Verrouillage après inactivité | 5 min |
+| `security.lock_after_min` | Ancien délai de verrouillage, ignoré par la session persistante | 5 min (historique) |
 | `security.max_password_errors` | Erreurs de mot de passe avant destruction de la clé | 5 |
-| `security.max_days_without_sync` | Jours sans synchronisation avant de redemander le mot de passe | 30 |
+| `security.max_days_without_sync` | Ancien délai sans synchronisation, ignoré par la session persistante | 30 (historique) |
 | `security.local_retention_days` | Jours sans activité avant de retirer un dossier du téléphone | 180 |
 | `security.activation_code_days` | Durée de validité d'un code d'activation | 7 |
 | `security.access_log_merge_min` | Délai pendant lequel une même personne qui rouvre le même dossier ne crée pas de nouvelle trace | 30 min |

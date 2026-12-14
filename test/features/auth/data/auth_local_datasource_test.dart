@@ -169,20 +169,52 @@ void main() {
     expect((await auth.unlock()).fullName, 'Testeur Alice');
   });
 
-  test('verrouillage après le délai en arrière-plan', () async {
-    await auth.touch();
-    clock = clock.add(const Duration(minutes: 4));
-    expect(await auth.lockIfIdle(), isFalse);
-    clock = clock.add(const Duration(minutes: 2));
-    expect(await auth.lockIfIdle(), isTrue);
-    expect(await auth.readStartPoint(), StartPoint.unlock);
+  test(
+    'la session reste ouverte après un long passage en arrière-plan',
+    () async {
+      await auth.touch();
+      clock = clock.add(const Duration(days: 90));
+      expect(await auth.lockIfIdle(), isFalse);
+      expect(await auth.readStartPoint(), StartPoint.home);
+      expect((await auth.currentSession()).fullName, 'Testeur Alice');
+    },
+  );
+
+  test('redémarrage après 90 jours hors ligne : session restaurée', () async {
+    await t.manager.close();
+    t.context.clear();
+    clock = clock.add(const Duration(days: 90));
+    expect(await auth.readStartPoint(), StartPoint.home);
+    expect((await auth.currentSession()).fullName, 'Testeur Alice');
   });
 
-  test('30 jours sans synchronisation : mot de passe redemandé', () async {
-    await auth.lock();
-    clock = clock.add(const Duration(days: 31));
+  test(
+    'verrouillage manuel : déverrouillage possible après 90 jours',
+    () async {
+      await auth.lock();
+      clock = clock.add(const Duration(days: 90));
+      expect(await auth.readStartPoint(), StartPoint.unlock);
+      expect((await auth.unlock()).fullName, 'Testeur Alice');
+    },
+  );
+
+  test('déconnexion volontaire : reste déconnecté après redémarrage', () async {
+    await auth.signOut();
+    await t.manager.close();
+    t.context.clear();
+    clock = clock.add(const Duration(days: 90));
     expect(await auth.readStartPoint(), StartPoint.signIn);
     await expectLater(auth.unlock(), throwsA(isA<PasswordRequiredException>()));
+  });
+
+  test('démarrage : un appareil révoqué ne restaure pas la session', () async {
+    await t.writer.update('devices', t.context.value.deviceId, {
+      'revoked_at': clock,
+    });
+    await expectLater(
+      auth.readStartPoint(),
+      throwsA(isA<DeviceRevokedException>()),
+    );
   });
 
   test('activation avec le code seul, puis connexion', () async {

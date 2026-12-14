@@ -61,7 +61,8 @@ class _ActivateAccountScreenState extends State<ActivateAccountScreen> {
                   children: [
                     AppField(
                       label: 'Identifiant',
-                      hint: "Choisi par l'administrateur.",
+                      hint:
+                          "Téléphone ou nom d’utilisateur enregistré par l’administrateur.",
                       child: AppInput(
                         initialValue: data.invitedAccount?.identifier ?? '',
                         mono: true,

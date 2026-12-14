@@ -86,7 +86,7 @@ L'occupation d'un lit n'est pas stockée dans `beds` : elle se lit dans `bed_ass
 ### 3.4 Accès
 | Table | Contenu | Colonnes principales |
 |---|---|---|
-| `accounts` | Comptes : le propriétaire et le personnel créé par lui | `username` (unique sur toute la plateforme, ex. `HGR-kmbala`), `last_name`, `middle_name` (postnom), `first_name`, `job_title`, `contact_phone` (facultatif, ne sert pas à se connecter), `email` et `auth_provider_id` (**propriétaire seulement**), `is_owner`, `password_hash`, `activation_code_hash`, `activation_expires_at`, `activation_attempts`, `status` (`pending`, `active`, `disabled`), `activated_at`, `disabled_at` |
+| `accounts` | Comptes : le propriétaire et le personnel créé par lui | `username` (unique sur toute la plateforme, ex. `HGR-kmbala`), `last_name`, `middle_name` (postnom), `first_name`, `job_title`, `contact_phone` (facultatif, identifiant de connexion proposé en priorité avec le mot de passe ; `username` reste accepté), `email` et `auth_provider_id` (**propriétaire seulement**), `is_owner`, `password_hash`, `activation_code_hash`, `activation_expires_at`, `activation_attempts`, `status` (`pending`, `active`, `disabled`), `activated_at`, `disabled_at` |
 | `roles` | Rôles | `name`, `description`, `scope` (`own_units`, `selected_units`, `establishment`), `is_system`, `sort_order` |
 | `role_permissions` | Permissions d'un rôle | `role_id`, `permission_code` |
 | `account_roles` | Rôles d'un compte | `account_id`, `role_id` |
