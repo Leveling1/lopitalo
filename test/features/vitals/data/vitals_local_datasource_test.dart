@@ -78,6 +78,76 @@ void main() {
     expect(data.history.single.author, isNotEmpty);
   });
 
+  test(
+    'indications : dernière valeur de chaque paramètre, même ancienne',
+    () async {
+      await patientsSource(s).admit(fakeAdmission());
+      var now = DateTime.utc(2026, 1, 1);
+      source = VitalsLocalDataSource(
+        manager: s.t.manager,
+        writer: s.t.writer,
+        reader: s.reader,
+        context: s.clinical,
+        current: s.current,
+        now: () => now,
+      );
+      expect(
+        (await source.readData()).inputs.every((f) => f.placeholder == '—'),
+        isTrue,
+      );
+      await source.record({
+        'weight': (62.5, null),
+        'bp': (120, 80),
+        'temp': (37.2, null),
+      });
+      for (var i = 0; i < 41; i++) {
+        now = now.add(const Duration(hours: 1));
+        await source.record({'temp': (38.6, null)});
+      }
+      final data = await source.readData();
+      final fields = {for (final field in data.inputs) field.code: field};
+      expect(fields['weight']!.placeholder, '62,5');
+      expect(fields['temp']!.placeholder, '38,6');
+      expect(fields['bp']!.systolicPlaceholder, '120');
+      expect(fields['bp']!.diastolicPlaceholder, '80');
+      expect(fields['diuresis']!.placeholder, '—');
+      expect(fields.values.every((f) => f.value.isEmpty), isTrue);
+
+      await patientsSource(s).admit(fakeAdmission());
+      expect(
+        (await source.readData()).inputs.every((f) => f.placeholder == '—'),
+        isTrue,
+      );
+    },
+  );
+
+  test('indications : ignore les relevés et les valeurs supprimés', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    await source.record({'temp': (37.2, null)});
+    final db = s.t.manager.db;
+    final reading = await db.select(db.vitalReadings).getSingle();
+    final value = await db.select(db.vitalValues).getSingle();
+    // Simule une suppression reçue par synchronisation (tables en ajout seul).
+    await (db.update(db.vitalValues)..where((v) => v.id.equals(value.id)))
+        .write(VitalValuesCompanion(deletedAt: Value(DateTime.utc(2026))));
+    expect(
+      (await source.readData()).inputs
+          .firstWhere((f) => f.code == 'temp')
+          .placeholder,
+      '—',
+    );
+    await (db.update(db.vitalValues)..where((v) => v.id.equals(value.id)))
+        .write(const VitalValuesCompanion(deletedAt: Value(null)));
+    await (db.update(db.vitalReadings)..where((r) => r.id.equals(reading.id)))
+        .write(VitalReadingsCompanion(deletedAt: Value(DateTime.utc(2026))));
+    expect(
+      (await source.readData()).inputs
+          .firstWhere((f) => f.code == 'temp')
+          .placeholder,
+      '—',
+    );
+  });
+
   test('glycémie, poids et diurèse : saisie, historique et courbes', () async {
     await patientsSource(s).admit(fakeAdmission());
     final inputs = (await source.readData()).inputs;

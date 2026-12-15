@@ -37,10 +37,14 @@ class _RegisterVerifyScreenState extends State<RegisterVerifyScreen> {
       ),
       footer: FormFooter(
         children: [
-          AppButton(
-            label: 'Vérifier',
-            onPressed: () => context.read<EstablishmentBloc>().add(
-              RegistrationVerified(_code),
+          BlocSelector<EstablishmentBloc, EstablishmentState, bool>(
+            selector: (s) => s.busy,
+            builder: (context, busy) => AppButton(
+              isLoading: busy,
+              label: 'Vérifier',
+              onPressed: () => context.read<EstablishmentBloc>().add(
+                RegistrationVerified(_code),
+              ),
             ),
           ),
         ],
@@ -84,10 +88,14 @@ class _RegisterVerifyScreenState extends State<RegisterVerifyScreen> {
                 'Ouvrez le lien reçu, puis revenez ici. Si votre e-mail contient un code, vous pouvez aussi le saisir ci-dessous.',
                 style: t.bodyLarge,
               ),
-              AppButton(
-                label: 'J’ai confirmé mon e-mail',
-                onPressed: () => context.read<EstablishmentBloc>().add(
-                  const RegistrationSubmitted(),
+              BlocSelector<EstablishmentBloc, EstablishmentState, bool>(
+                selector: (s) => s.busy,
+                builder: (context, busy) => AppButton(
+                  isLoading: busy,
+                  label: 'J’ai confirmé mon e-mail',
+                  onPressed: () => context.read<EstablishmentBloc>().add(
+                    const RegistrationSubmitted(),
+                  ),
                 ),
               ),
               Center(

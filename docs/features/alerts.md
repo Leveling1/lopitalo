@@ -4,7 +4,7 @@
 
 **Rôle** : **prévenir la bonne personne au bon moment**, même sans internet.
 
-**Ce qu'elle fait** : les alertes sont calculées dans l'application à partir des données locales. Les sorties prévues disposent aussi de notifications locales Android/iOS, programmées hors ligne. Les résultats d’examens disposent d’une notification système au demandeur pendant que l’application fonctionne. Les patients non vus disposent de rappels système périodiques sur Android. Les alarmes système des examens urgents et rappels personnalisés restent à implémenter.
+**Ce qu'elle fait** : les alertes sont calculées dans l'application à partir des données locales. Les sorties prévues disposent aussi de notifications locales Android/iOS, programmées hors ligne. Les résultats d’examens disposent d’une notification système au demandeur pendant que l’application fonctionne. Les patients non vus disposent de rappels système périodiques sur Android et iPhone. Les alarmes système des examens urgents et rappels personnalisés restent à implémenter.
 
 | Alerte | Quand | Qui la reçoit |
 |---|---|---|
@@ -77,23 +77,33 @@ Toucher une alerte non vu ouvre le dossier via `ClinicalContext` ; l'ancien `Hea
 
 ## Notifications système des résultats d’examens
 
-Les résultats reçus localement ou par synchronisation déclenchent une notification
-système générique pour le compte demandeur disposant de `lab.request`, pendant
-que l’application fonctionne. Aucun contenu clinique ne figure dans le message.
-Le service vérifie l’autorisation système avant l’affichage et ne conserve son
-accusé local qu’après un affichage autorisé. Un refus laisse donc le résultat
-éligible à une nouvelle tentative, après activation des notifications dans les
-réglages Android/iOS, à la prochaine réconciliation (au plus tard au prochain
-passage du minuteur si l’application reste active).
+Une fois le résultat enregistré sur le serveur, le destinataire est le compte
+qui a demandé l’examen. Il doit toujours avoir le droit `lab.request` et
+accès au service demandeur. Les appareils révoqués, les comptes suspendus
+et les autres établissements sont exclus. Un même demandeur peut avoir
+plusieurs appareils autorisés.
 
-Il n’y a pas de transport push distant (FCM/APNs) dans l’application actuelle.
+Sur Android et iOS, Firebase Cloud Messaging peut réveiller Lopitalo pour
+synchroniser les données. Le signal contient uniquement `kind=sync_v1`.
+La notification visible est produite localement après lecture du résultat
+et vérification de la session, même si la mise à jour vient du Wi-Fi local.
+Le premier plan et le traitement en arrière-plan se réservent le résultat
+dans SQLite pour éviter un double affichage. Un refus de permission laisse
+le résultat disponible pour une nouvelle tentative. L’application ne demande
+jamais la permission depuis une tâche sans écran.
+
+**Les envois distants sont désactivés par défaut.** La synchronisation
+périodique et les notifications locales continuent de fonctionner.
+Voir [Autorisations et notifications](../autorisations-et-notifications.md)
+pour les modes iOS, le ciblage et les limites de livraison.
+
 Les autres alarmes système (examen urgent, rappel personnalisé)
 restent à implémenter. Sur Android, vérifier aussi l’autorisation de Lopitalo
 et les canaux « Résultats d’examens » et « Sorties prévues » dans les réglages
 système ; un canal désactivé par l’utilisateur peut empêcher l’affichage.
 
 
-## Notifications Android des patients non vus
+## Rappels de visite sur Android et iPhone
 
 `UnseenNotificationsCubit` est actif dès le démarrage, écoute les changements
 cliniques, de session et de droits, et réconcilie aussi chaque minute via
@@ -129,5 +139,23 @@ ancre, l'intervalle et le mode `inexactAllowWhileIdle`. Revoir cet adaptateur
 avant toute mise à jour du plugin. Ce mode n'exige pas d'alarme exacte ; Android
 peut retarder les rappels en veille. Une fermeture normale conserve les alarmes,
 mais un arrêt forcé dans les réglages Android suspend leur exécution jusqu'à
-la prochaine ouverture. La cadence système des patients non vus sur iOS
-reste à implémenter.
+la prochaine ouverture.
+
+Sur iPhone, iOS répète une notification locale par séjour avec
+`UNTimeIntervalNotificationTrigger`. Si le suivi est enregistré à 10 h et
+le délai vaut 10 minutes, les rappels sont prévus à 10 h 10, 10 h 20, etc.
+Ils fonctionnent hors ligne, même quand l’application est fermée. Le mode
+Concentration et les réglages de notifications peuvent différer l’affichage.
+
+Si une synchronisation apporte ce suivi à 10 h 04, une alarme ponctuelle
+conserve la première échéance à 10 h 10. iOS compte la répétition à partir
+de la programmation, donc à 10 h 14, 10 h 24, etc. Le premier écart peut
+ainsi être plus court. Si l’échéance est déjà passée, un seul rappel
+immédiat précède la répétition.
+
+Les identifiants de 30 000 000 à 39 999 999 servent aux répétitions et ceux
+de 40 000 000 à 49 999 999 aux premières échéances ponctuelles. Lopitalo
+vérifie les alarmes en attente avant chaque programmation. Le budget de 64
+demandes iOS inclut les sorties. Si la place manque, les nouveaux rappels
+restent à programmer lors d’une prochaine vérification. Une alarme répétitive
+absente est restaurée dès que possible.

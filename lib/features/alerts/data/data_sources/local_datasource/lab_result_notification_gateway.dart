@@ -8,6 +8,8 @@ abstract class LabResultNotificationGateway {
 /// Notification générique : aucun nom ni résultat clinique sur l'écran verrouillé.
 class SystemLabResultNotificationGateway
     implements LabResultNotificationGateway {
+  SystemLabResultNotificationGateway({this.requestPermission = true});
+  final bool requestPermission;
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
   bool _asked = false;
@@ -40,7 +42,7 @@ class SystemLabResultNotificationGateway
         .resolvePlatformSpecificImplementation<
           IOSFlutterLocalNotificationsPlugin
         >();
-    if (!_asked) {
+    if (requestPermission && !_asked) {
       await android?.requestNotificationsPermission();
       await ios?.requestPermissions(alert: true, sound: true, badge: false);
       _asked = true;
@@ -63,6 +65,7 @@ class SystemLabResultNotificationGateway
           channelDescription: 'Réponses à vos demandes d’examens',
           importance: Importance.high,
           priority: Priority.high,
+          onlyAlertOnce: true,
           visibility: NotificationVisibility.private,
         ),
         iOS: DarwinNotificationDetails(threadIdentifier: 'lab_results'),

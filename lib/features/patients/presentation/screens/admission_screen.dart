@@ -99,24 +99,28 @@ class _AdmissionScreenState extends State<AdmissionScreen> {
                     : () => _wizard.add(const AdmissionBack()),
               ),
               footer: IntrinsicHeight(
-                child: WizardFooter(
-                  label: last ? 'Admettre en ${draft.bed}' : 'Suivant',
-                  wide: wide,
-                  onBack: _step == 0
-                      ? null
-                      : () => _wizard.add(const AdmissionBack()),
-                  onNext: last
-                      ? () => _submit(draft)
-                      : () => _wizard.add(
-                          AdmissionNext(
-                            _fields.toAdmission(
-                              draft,
-                              plannedDischargeAt:
-                                  _wizard.state.plannedDischargeAt,
+                child: BlocSelector<PatientsBloc, PatientsState, bool>(
+                  selector: (s) => s.actionStatus == LoadStatus.loading,
+                  builder: (context, busy) => WizardFooter(
+                    isLoading: busy,
+                    label: last ? 'Admettre en ${draft.bed}' : 'Suivant',
+                    wide: wide,
+                    onBack: _step == 0
+                        ? null
+                        : () => _wizard.add(const AdmissionBack()),
+                    onNext: last
+                        ? () => _submit(draft)
+                        : () => _wizard.add(
+                            AdmissionNext(
+                              _fields.toAdmission(
+                                draft,
+                                plannedDischargeAt:
+                                    _wizard.state.plannedDischargeAt,
+                              ),
+                              step: state.step,
                             ),
-                            step: state.step,
                           ),
-                        ),
+                  ),
                 ),
               ),
               body: Column(

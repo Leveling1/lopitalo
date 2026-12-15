@@ -83,7 +83,8 @@ class _LoginFormState extends State<LoginForm> {
       BlocSelector<AuthBloc, AuthState, bool>(
         selector: (state) => state.signInStatus == LoadStatus.loading,
         builder: (context, busy) => AppButton(
-          label: busy ? 'Connexion en cours…' : 'Se connecter',
+          label: 'Se connecter',
+          isLoading: busy,
           expand: true,
           onPressed: busy ? null : _submit,
         ),

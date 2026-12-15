@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -73,19 +74,32 @@ class LabEntryFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bloc = context.read<LabBloc>();
-    return FormFooter(
-      children: [
-        if (!entry.received)
-          AppButton(
-            label: 'Marquer reçu',
-            style: AppButtonStyle.secondary,
-            onPressed: () => bloc.add(const LabSampleReceived()),
-          ),
-        AppButton(
-          label: 'Valider le résultat',
-          onPressed: () => bloc.add(const LabResultSubmitted()),
-        ),
-      ],
+    return BlocBuilder<LabBloc, LabState>(
+      buildWhen: (a, b) =>
+          a.actionStatus != b.actionStatus || a.action != b.action,
+      builder: (context, state) {
+        final busy = state.actionStatus == LoadStatus.loading;
+        return FormFooter(
+          children: [
+            if (!entry.received)
+              AppButton(
+                label: 'Marquer reçu',
+                isLoading: busy && state.action == LabAction.receive,
+                style: AppButtonStyle.secondary,
+                onPressed: busy
+                    ? null
+                    : () => bloc.add(const LabSampleReceived()),
+              ),
+            AppButton(
+              label: 'Valider le résultat',
+              isLoading: busy && state.action == LabAction.result,
+              onPressed: busy
+                  ? null
+                  : () => bloc.add(const LabResultSubmitted()),
+            ),
+          ],
+        );
+      },
     );
   }
 }

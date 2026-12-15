@@ -57,6 +57,13 @@ void main() {
     final saved = await next((x) => x.submitStatus == LoadStatus.success);
     expect(saved.data!.readingCount, 1);
     expect(saved.entries, isEmpty);
+    final temperature = saved.data!.inputs.firstWhere((f) => f.code == 'temp');
+    expect(temperature.placeholder, '39,0');
+    expect(temperature.value, isEmpty);
+    bloc.add(const VitalsSubmitted());
+    final empty = await next((x) => x.submitStatus == LoadStatus.failure);
+    expect(empty.submitFailure!.message, contains('au moins une'));
+    expect(empty.data!.readingCount, 1);
   });
 
   test('relevé vide : message', () async {

@@ -100,7 +100,8 @@ class _ClinicalFollowupSheetState extends State<ClinicalFollowupSheet> {
                   onPressed: saving ? null : () => Navigator.of(context).pop(),
                 ),
                 AppButton(
-                  label: saving ? 'Enregistrement…' : 'Enregistrer',
+                  label: 'Enregistrer',
+                  isLoading: saving,
                   onPressed: saving
                       ? null
                       : () => context.read<PatientsBloc>().add(

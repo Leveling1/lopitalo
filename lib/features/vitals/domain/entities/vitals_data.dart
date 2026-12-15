@@ -67,6 +67,7 @@ class VitalInputField extends Equatable {
     this.decimals = 0,
     this.range = const VitalRange(),
     this.hint,
+    this.placeholder = '—',
     this.alert = false,
   });
 
@@ -75,11 +76,14 @@ class VitalInputField extends Equatable {
   /// Vide : pas encore saisie.
   final String value;
   final String unit;
+
+  /// Dernière valeur connue, affichée sans être saisie.
+  final String placeholder;
   final String? hint;
   final bool alert;
 
   @override
-  List<Object?> get props => [code, label, value, hint, alert];
+  List<Object?> get props => [code, label, value, hint, alert, placeholder];
 
   /// Code du paramètre.
   final String code;
@@ -92,6 +96,12 @@ class VitalInputField extends Equatable {
   String get diastolic {
     final parts = value.split('/');
     return parts.length > 1 ? parts[1].trim() : '';
+  }
+
+  String get systolicPlaceholder => placeholder.split('/').first.trim();
+  String get diastolicPlaceholder {
+    final parts = placeholder.split('/');
+    return parts.length > 1 ? parts[1].trim() : '—';
   }
 
   final int decimals;
@@ -110,6 +120,7 @@ class VitalInputField extends Equatable {
         decimals: decimals,
         range: range,
         hint: hint,
+        placeholder: placeholder,
         alert: alert,
       );
 }

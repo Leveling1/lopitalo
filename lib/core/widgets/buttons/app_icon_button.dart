@@ -32,27 +32,37 @@ class AppIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Pressable(
-      onTap: onPressed ?? () {},
-      semanticLabel: label,
-      builder: (context, pressed) => Container(
-        width: AppDimens.minTouchTarget,
-        height: AppDimens.minTouchTarget,
-        decoration: AppShapes.box(
-          color: pressed ? p.surfaceTint : p.transparent,
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            child ?? AppIcon(icon, color: color ?? p.ink),
-            if (badge != null)
-              Positioned(
-                top: AppDimens.space4,
-                right: AppDimens.space2,
-                child: AppBadge(badge!),
-              ),
-          ],
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: Opacity(
+        opacity: onPressed != null ? 1 : 0.5,
+        child: Pressable(
+          onTap: onPressed,
+          semanticLabel: label,
+          builder: (context, pressed) => Container(
+            width: AppDimens.minTouchTarget,
+            height: AppDimens.minTouchTarget,
+            decoration: AppShapes.box(
+              color: pressed ? p.surfaceTint : p.transparent,
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                child ?? AppIcon(icon, color: color ?? p.ink),
+                if (badge != null)
+                  Positioned(
+                    top: AppDimens.space4,
+                    right: AppDimens.space2,
+                    child: AppBadge(badge!),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );

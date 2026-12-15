@@ -68,6 +68,62 @@ void main() {
   });
 
   test(
+    'un envoi refusé conserve la file et récupère les pages autorisées',
+    () async {
+      final id = await patient();
+      final before = (await store().pending()).map((op) => op.id).toList();
+      backend.respond = (r) async {
+        if (r.operations.isNotEmpty) {
+          throw const BackendSyncException(
+            'Envoi refusé',
+            retryable: false,
+            canPull: true,
+          );
+        }
+        if (r.cursor == null) return backend.page(r, more: true);
+        return backend.page(
+          r,
+          cursor: '2',
+          snapshots: [
+            {
+              'table': 'patients',
+              'row': {
+                'id': id,
+                'establishment_id': r.establishmentId,
+                'file_number': '42',
+                'updated_at': '000000000000001-0000-server',
+              },
+            },
+          ],
+        );
+      };
+      expect((await repository().synchronize()).isLeft(), true);
+      expect(backend.requests.map((r) => r.cursor), [null, null, '1']);
+      expect((await store().pending()).map((op) => op.id), before);
+      expect(
+        (await store().checkpoint())?.lastError,
+        contains('Lecture autorisée'),
+      );
+      expect((await store().checkpoint())?.cursor, '2');
+      final db = c.t.manager.db;
+      expect((await db.select(db.patients).getSingle()).fileNumber, '42');
+    },
+  );
+
+  test('un refus de lecture ne valide aucune écriture', () async {
+    await patient();
+    backend.respond = (_) async => throw const BackendSyncException(
+      'Accès refusé',
+      retryable: false,
+      canPull: true,
+    );
+    expect((await repository().synchronize()).isLeft(), true);
+    expect(backend.requests, hasLength(2));
+    expect((await store().checkpoint())?.cursor, isNull);
+    expect(await store().pending(), isNotEmpty);
+  });
+
+  test(
     'écriture locale immédiate et journal conservé pendant une coupure',
     () async {
       final id = await patient();

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -14,6 +15,7 @@ import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 import 'package:lopitalo/core/widgets/surfaces/qr_card.dart';
 import 'package:lopitalo/features/users/domain/entities/staff_data.dart';
 import 'package:lopitalo/features/users/presentation/bloc/users_bloc.dart';
+import '../widgets/invitation_publication_status.dart';
 
 /// Code d'activation à montrer en personne ou à envoyer. Il n'est affiché
 /// qu'ici, une seule fois : la base n'en garde que l'empreinte.
@@ -23,16 +25,43 @@ class UserActivationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
+    void goBack() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(AppRoutes.users);
+      }
+    }
+
     return BlocSelector<UsersBloc, UsersState, IssuedCode?>(
       selector: (s) => s.issued,
       builder: (context, issued) {
-        if (issued == null) return const AppPage(body: SizedBox.shrink());
+        if (issued == null) {
+          return AppPage(
+            refreshable: false,
+            topBar: AppTopBar(
+              title: "Code d'activation",
+              leading: TopBarLeading.back,
+              onLeading: goBack,
+            ),
+            body: CenteredContent(
+              child: Padding(
+                padding: const EdgeInsets.all(AppDimens.space16),
+                child: Text(
+                  'Ce code n’est plus disponible. Revenez à la fiche du personnel pour en créer un nouveau.',
+                  style: t.bodyLarge,
+                ),
+              ),
+            ),
+          );
+        }
         final (first, second) = issued.halves;
         return AppPage(
           topBar: AppTopBar(
             title: "Code d'activation",
             subtitle: issued.name,
-            leading: TopBarLeading.close,
+            leading: TopBarLeading.back,
+            onLeading: goBack,
           ),
           footer: FormFooter(
             children: [_ShareButton(message: issued.shareMessage)],
@@ -62,28 +91,6 @@ class UserActivationScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: AppDimens.space16),
-                Text(
-                  issued.published
-                      ? 'Invitation disponible en ligne. Le nouveau téléphone doit être connecté à Internet pour la première activation.'
-                      : issued.publicationError ??
-                            'Invitation locale : rattachez d’abord le téléphone avec le QR d’enrôlement dans Synchronisation.',
-                  style: t.subtitle,
-                ),
-                if (!issued.published) ...[
-                  const SizedBox(height: AppDimens.space12),
-                  BlocBuilder<UsersBloc, UsersState>(
-                    buildWhen: (a, b) => a.actionStatus != b.actionStatus,
-                    builder: (context, state) => AppButton(
-                      label: 'Publier l’invitation en ligne',
-                      onPressed: state.actionStatus == LoadStatus.loading
-                          ? null
-                          : () => context.read<UsersBloc>().add(
-                              const UsersInvitationPublished(),
-                            ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppDimens.space16),
                 AppCard(
                   child: Row(
                     children: [
@@ -101,6 +108,8 @@ class UserActivationScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: AppDimens.space16),
+                const InvitationPublicationStatus(),
               ],
             ),
           ),

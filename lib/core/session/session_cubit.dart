@@ -53,8 +53,9 @@ class SessionCubit extends Cubit<Session?> {
             }
           },
           (session) async {
+            // Actualiser les droits ne constitue pas une nouvelle connexion :
+            // les écrans conservent leur état en cours (notamment le code QR).
             emit(session);
-            await _gate.opened();
           },
         );
       } while (_refreshAgain && state != null && !isClosed);

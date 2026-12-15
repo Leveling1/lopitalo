@@ -80,17 +80,38 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
         );
       var sent = 0;
       var received = 0;
+      BackendSyncException? rejected;
       for (var round = 0; round < maxRounds; round++) {
-        final pending = await store.pending();
-        final request = BackendSyncRequest(
+        final pending = rejected == null ? await store.pending() : null;
+        var request = BackendSyncRequest(
           establishmentId: device.establishmentId,
           deviceId: device.deviceId,
           accountId: origin.accountId!,
-          operations: pending,
+          operations: pending ?? const [],
           enrollment: await store.enrollment(),
           cursor: (await store.checkpoint())?.cursor,
         );
-        final page = await backend.exchange(request);
+        BackendSyncPage page;
+        try {
+          page = await backend.exchange(request);
+        } on BackendSyncException catch (failure) {
+          if (!failure.canPull || request.operations.isEmpty) rethrow;
+          // Le serveur vérifie à nouveau l'identité et les droits de lecture.
+          // Conserver le lot refusé sans bloquer les pages entrantes.
+          rejected = const BackendSyncException(
+            'Lecture autorisée. Le serveur a refusé l’envoi de certaines modifications. Elles restent sur cet appareil.',
+            retryable: false,
+          );
+          request = BackendSyncRequest(
+            establishmentId: request.establishmentId,
+            deviceId: request.deviceId,
+            accountId: request.accountId,
+            cursor: request.cursor,
+            enrollment: request.enrollment,
+            operations: const [],
+          );
+          page = await backend.exchange(request);
+        }
         if (!manager.isOpen ||
             !identical(manager.db, db) ||
             !context.hasValue ||
@@ -115,11 +136,15 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
         if (page.operations.isNotEmpty || page.snapshots.isNotEmpty) {
           clinical.notify(ClinicalChange.data);
         }
+        if (rejected != null) {
+          if (!page.hasMore) throw rejected;
+          continue;
+        }
         final remaining = (await store.pending(limit: 1)).isNotEmpty;
         if (!page.hasMore && !remaining) {
           return Right(BackendSyncResult(sent: sent, received: received));
         }
-        if (pending.isNotEmpty &&
+        if (request.operations.isNotEmpty &&
             page.acknowledgedIds.isEmpty &&
             !page.hasMore) {
           throw const BackendSyncException(
@@ -127,6 +152,7 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
           );
         }
       }
+      if (rejected != null) throw rejected;
       return Right(
         BackendSyncResult(sent: sent, received: received, hasMore: true),
       );

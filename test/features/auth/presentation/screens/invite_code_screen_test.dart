@@ -2,7 +2,9 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/errors/failure.dart';
+import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
@@ -47,6 +49,54 @@ class _Repository extends FakeAuthRepository {
 }
 
 void main() {
+  testWidgets('le code refusé propose la connexion avec le mot de passe', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository();
+    final bloc = AuthBloc(
+      getAccessContext: GetAccessContext(repo),
+      getStartPoint: GetStartPoint(repo),
+      getCurrentSession: GetCurrentSession(repo),
+      signIn: SignIn(repo),
+      checkInvite: CheckInviteCode(repo),
+      activate: ActivateAccount(repo),
+      unlock: UnlockSession(repo),
+    );
+    addTearDown(bloc.close);
+    final router = GoRouter(
+      initialLocation: AppRoutes.invite,
+      routes: [
+        GoRoute(
+          path: AppRoutes.invite,
+          builder: (_, _) => const InviteCodeScreen(initialCode: 'FICT12'),
+        ),
+        GoRoute(
+          path: AppRoutes.auth,
+          builder: (_, _) =>
+              const Scaffold(body: Text('Connexion par mot de passe')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: bloc,
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Code incorrect.'), findsOneWidget);
+    expect(find.textContaining('Ce code sert une seule fois'), findsOneWidget);
+    expect(
+      find.textContaining('mot de passe choisi à l’activation'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Se connecter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connexion par mot de passe'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [
     const Size(390, 844),
     const Size(834, 1194),

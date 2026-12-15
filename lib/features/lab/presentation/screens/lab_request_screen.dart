@@ -54,6 +54,7 @@ class _LabRequestScreenState extends State<LabRequestScreen> {
                 children: [
                   AppButton(
                     label: n > 1 ? 'Envoyer $n demandes' : 'Envoyer la demande',
+                    isLoading: state.actionStatus == LoadStatus.loading,
                     onPressed:
                         n == 0 || state.actionStatus == LoadStatus.loading
                         ? null

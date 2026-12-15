@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
@@ -43,12 +44,19 @@ class StaffAccountActions extends StatelessWidget {
 
     return DividedColumn(
       children: [
-        _Action(
-          icon: AppIcons.qrCode,
-          label: member.isPending
-              ? "Créer un nouveau code d'activation"
-              : 'Réinitialiser le mot de passe',
-          onTap: () => run(() => bloc.add(const UsersCodeIssued())),
+        BlocSelector<UsersBloc, UsersState, bool>(
+          selector: (s) => s.actionStatus == LoadStatus.loading,
+          builder: (context, busy) => _Action(
+            icon: AppIcons.qrCode,
+            label: busy
+                ? 'Préparation du code…'
+                : member.isPending
+                ? "Créer un nouveau code d'activation"
+                : 'Réinitialiser le mot de passe',
+            onTap: busy
+                ? null
+                : () => run(() => bloc.add(const UsersCodeIssued())),
+          ),
         ),
         _Action(
           icon: AppIcons.edit,
@@ -164,7 +172,7 @@ class _Action extends StatelessWidget {
 
   /// Valeur actuelle, sous le libellé (« Infirmier · Chirurgie »).
   final String? detail;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool danger;
 
   @override

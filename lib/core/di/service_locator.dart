@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/sync/data/background/push_notifications.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/unseen_notification_gateway.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/unseen_notifications_local_datasource.dart';
 import 'package:lopitalo/features/alerts/data/repositories/unseen_notifications_repository_impl.dart';
@@ -172,8 +173,16 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => DatabaseManager(sl()));
   sl.registerLazySingleton(() => DeviceKeys(sl()));
   sl.registerLazySingleton(() => BackendCredentials(sl(), sl()));
+  sl.registerLazySingleton(
+    () => PushNotifications(sl(), sl()),
+    dispose: (push) => push.dispose(),
+  );
   sl.registerLazySingleton<SyncBackend>(
-    () => createSyncBackend(keys: sl(), credentials: sl()),
+    () => createSyncBackend(
+      keys: sl(),
+      credentials: sl(),
+      registration: sl<PushNotifications>().registration,
+    ),
   );
   sl.registerLazySingleton<BackendSyncRepository>(
     () => BackendSyncRepositoryImpl(

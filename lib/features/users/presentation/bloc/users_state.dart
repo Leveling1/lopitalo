@@ -19,6 +19,8 @@ class UsersState extends Equatable {
     this.actionStatus = LoadStatus.initial,
     this.actionFailure,
     this.action,
+    this.publicationStatus = LoadStatus.initial,
+    this.publicationFailure,
   });
 
   final String query;
@@ -38,6 +40,8 @@ class UsersState extends Equatable {
   final LoadStatus actionStatus;
   final Failure? actionFailure;
   final UsersAction? action;
+  final LoadStatus publicationStatus;
+  final Failure? publicationFailure;
 
   UsersState copyWith({
     String? query,
@@ -53,6 +57,8 @@ class UsersState extends Equatable {
     LoadStatus? actionStatus,
     Failure? Function()? actionFailure,
     UsersAction? action,
+    LoadStatus? publicationStatus,
+    Failure? Function()? publicationFailure,
   }) => UsersState(
     query: query ?? this.query,
     staffStatus: staffStatus ?? this.staffStatus,
@@ -67,6 +73,10 @@ class UsersState extends Equatable {
     actionStatus: actionStatus ?? this.actionStatus,
     actionFailure: actionFailure != null ? actionFailure() : this.actionFailure,
     action: action ?? this.action,
+    publicationStatus: publicationStatus ?? this.publicationStatus,
+    publicationFailure: publicationFailure != null
+        ? publicationFailure()
+        : this.publicationFailure,
   );
 
   @override
@@ -84,5 +94,7 @@ class UsersState extends Equatable {
     actionStatus,
     actionFailure,
     action,
+    publicationStatus,
+    publicationFailure,
   ];
 }

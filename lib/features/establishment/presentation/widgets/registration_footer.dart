@@ -55,7 +55,8 @@ class RegistrationFooter extends StatelessWidget {
                       : const SizedBox.shrink(),
                 ),
                 WizardFooter(
-                  label: busy ? 'Enregistrement…' : label,
+                  label: label,
+                  isLoading: busy,
                   onNext: onNext,
                   onBack: onBack,
                   wide: wide,

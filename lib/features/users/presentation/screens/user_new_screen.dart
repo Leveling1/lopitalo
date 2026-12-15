@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/routes/app_routes.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
@@ -70,9 +71,15 @@ class _UserNewScreenState extends State<UserNewScreen> {
             ),
             footer: FormFooter(
               children: [
-                AppButton(
-                  label: 'Créer et inviter',
-                  onPressed: () => _create(data, role, services),
+                BlocSelector<UsersBloc, UsersState, bool>(
+                  selector: (s) => s.actionStatus == LoadStatus.loading,
+                  builder: (context, busy) => AppButton(
+                    label: 'Créer et inviter',
+                    isLoading: busy,
+                    onPressed: busy
+                        ? null
+                        : () => _create(data, role, services),
+                  ),
                 ),
               ],
             ),

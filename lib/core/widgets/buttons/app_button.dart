@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../../animations/app_motion.dart';
 import '../../animations/press/pressable.dart';
@@ -50,7 +50,11 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.expand = false,
     this.compact = false,
+    this.isLoading = false,
   });
+
+  /// Affiche la progression et bloque les appuis pendant le traitement.
+  final bool isLoading;
 
   final String label;
   final VoidCallback? onPressed;
@@ -93,40 +97,72 @@ class AppButton extends StatelessWidget {
         t.button,
       ),
     };
-    final enabled = onPressed != null;
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: Pressable(
-        onTap: onPressed,
-        semanticLabel: label,
-        builder: (context, pressed) => AnimatedContainer(
-          duration: AppMotion.press,
-          height: height,
-          width: expand ? double.infinity : null,
-          padding: EdgeInsets.symmetric(horizontal: padH),
-          decoration: AppShapes.box(
-            color: bg,
-            borderColor: border,
-            borderWidth: AppDimens.borderStrong,
-          ),
-          child: Row(
-            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                AppIcon(icon!, color: fg),
-                const SizedBox(width: AppDimens.space8),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  style: textStyle.copyWith(color: fg),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
+    final enabled = onPressed != null && !isLoading;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      value: isLoading ? 'Chargement en cours' : null,
+      liveRegion: isLoading,
+      excludeSemantics: true,
+      onTap: enabled ? onPressed : null,
+      child: Opacity(
+        opacity: enabled || isLoading ? 1 : 0.5,
+        child: Pressable(
+          onTap: enabled ? onPressed : null,
+          semanticLabel: label,
+          builder: (context, pressed) => AnimatedContainer(
+            duration: AppMotion.press,
+            height: height,
+            width: expand ? double.infinity : null,
+            padding: EdgeInsets.symmetric(horizontal: padH),
+            decoration: AppShapes.box(
+              color: bg,
+              borderColor: border,
+              borderWidth: AppDimens.borderStrong,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Visibility(
+                  visible: !isLoading,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Row(
+                    mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (icon != null) ...[
+                        AppIcon(icon!, color: fg),
+                        const SizedBox(width: AppDimens.space8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: textStyle.copyWith(color: fg),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                if (isLoading)
+                  Positioned.fill(
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: AppDimens.iconLg,
+                        child: CircularProgressIndicator(
+                          strokeWidth: AppDimens.borderStrong,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

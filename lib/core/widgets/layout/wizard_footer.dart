@@ -14,6 +14,7 @@ class WizardFooter extends StatelessWidget {
     required this.onNext,
     this.onBack,
     this.wide = false,
+    this.isLoading = false,
     this.horizontalPadding = AppDimens.space24,
   });
 
@@ -21,11 +22,16 @@ class WizardFooter extends StatelessWidget {
   final VoidCallback onNext;
   final VoidCallback? onBack;
   final bool wide;
+  final bool isLoading;
   final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
-    final button = AppButton(label: label, onPressed: onNext);
+    final button = AppButton(
+      label: label,
+      onPressed: onNext,
+      isLoading: isLoading,
+    );
     return FormFooter(
       expand: false,
       padding: wide
@@ -40,7 +46,8 @@ class WizardFooter extends StatelessWidget {
               AppDimens.space16,
             ),
       children: [
-        if (onBack != null) AppLinkButton(label: 'Retour', onPressed: onBack),
+        if (onBack != null)
+          AppLinkButton(label: 'Retour', onPressed: isLoading ? null : onBack),
         if (wide) ...[
           const Spacer(),
           SizedBox(width: AppDimens.buttonWidthWizard, child: button),

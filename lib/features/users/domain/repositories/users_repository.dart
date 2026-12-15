@@ -7,12 +7,13 @@ abstract class UsersRepository {
   /// Personnel de l'établissement ; [selectedId] : membre affiché.
   Future<Either<Failure, StaffData>> getStaffData(String? selectedId);
 
-  /// Crée le compte et son code d'activation.
+  /// Crée localement le compte et son code, sans attendre la publication.
   Future<Either<Failure, IssuedCode>> createAccount(NewStaff staff);
 
-  /// Nouveau code : compte pas encore activé, ou mot de passe oublié.
+  /// Nouveau code local : compte pas encore activé, ou mot de passe oublié.
   Future<Either<Failure, IssuedCode>> issueCode(String accountId);
 
+  /// Publication séparée, après l'affichage du code local.
   Future<Either<Failure, IssuedCode>> publishInvitation(IssuedCode issued);
 
   Future<Either<Failure, Unit>> setSuspended(String accountId, bool suspended);

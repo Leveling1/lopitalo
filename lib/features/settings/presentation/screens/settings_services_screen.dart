@@ -31,6 +31,7 @@ class SettingsServicesScreen extends StatelessWidget {
               buildWhen: (a, b) => a.actionStatus != b.actionStatus,
               builder: (context, state) => AppButton(
                 label: 'Ajouter un service',
+                isLoading: state.actionStatus == LoadStatus.loading,
                 icon: AppIcons.add,
                 onPressed: state.actionStatus == LoadStatus.loading
                     ? null

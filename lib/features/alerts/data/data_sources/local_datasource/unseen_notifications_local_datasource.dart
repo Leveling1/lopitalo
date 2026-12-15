@@ -94,8 +94,21 @@ class UnseenNotificationsLocalDataSource {
       for (final row in await db.select(db.scheduledNotifications).get())
         row.osId,
     };
-    for (final entry in desired.entries) {
-      if (saved.any((row) => row.refId == entry.key)) continue;
+    final system = gateway;
+    final byRef = {for (final row in saved) row.refId: row};
+    final entries = desired.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    for (final entry in entries) {
+      final existing = byRef[entry.key];
+      if (existing != null) {
+        if (system is! SystemUnseenNotificationGateway ||
+            system.hasSchedule(existing.osId)) {
+          continue;
+        }
+        // Une alarme retirée par iOS doit pouvoir être restaurée.
+        await _cancel(db, existing.osId);
+        used.remove(existing.osId);
+      }
       var id = SystemUnseenNotificationGateway.firstId;
       while (used.contains(id)) {
         id++;

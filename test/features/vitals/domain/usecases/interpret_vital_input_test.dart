@@ -24,6 +24,21 @@ const _bp = VitalInputField(
 void main() {
   const interpret = InterpretVitalInput();
 
+  test('la dernière valeur reste une indication pendant la saisie', () {
+    const previous = VitalInputField(
+      'Température',
+      '',
+      '°C',
+      placeholder: '37,2',
+    );
+    final typed = interpret(previous, '38,6');
+    expect(typed.placeholder, '37,2');
+    final cleared = interpret(typed, '');
+    expect(cleared.placeholder, '37,2');
+    expect(cleared.value, isEmpty);
+    expect(cleared.hint, isNull);
+  });
+
   test('valeur normale', () {
     final f = interpret(_temp, '37,0');
     expect(f.alert, isFalse);

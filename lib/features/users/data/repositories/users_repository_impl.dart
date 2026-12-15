@@ -28,14 +28,14 @@ class UsersRepositoryImpl implements UsersRepository {
 
   @override
   Future<Either<Failure, IssuedCode>> createAccount(NewStaff staff) =>
-      _guard(() async => _publish(await _local.createAccount(staff)));
+      _guard(() => _local.createAccount(staff));
 
   @override
   Future<Either<Failure, IssuedCode>> issueCode(String accountId) =>
       _guard(() async {
         final issued = await _local.issueCode(accountId);
         await revocations?.add(accountId);
-        return _publish(issued);
+        return issued;
       });
 
   @override

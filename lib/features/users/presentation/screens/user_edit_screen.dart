@@ -60,6 +60,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
                   selector: (s) => s.actionStatus == LoadStatus.loading,
                   builder: (context, busy) => AppButton(
                     label: 'Enregistrer les changements',
+                    isLoading: busy,
                     onPressed: busy || role < 0
                         ? null
                         : () => context.read<UsersBloc>().add(

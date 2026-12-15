@@ -152,8 +152,23 @@ class JournalStore {
                     v.field.equals(field),
               ))
               .getSingleOrNull();
+      // Une réinvitation peut apparaître sur une page antérieure à la
+      // confirmation serveur. Ne pas rejouer son effacement du mot de passe
+      // sur la copie déjà activée par le titulaire.
+      final accountAccess =
+          op.table == 'accounts' &&
+          {
+            'status',
+            'password_hash',
+            'activation_code_hash',
+            'activation_expires_at',
+            'activated_at',
+            'activation_attempts',
+          }.contains(field);
       final baseline =
-          allowSnapshotInsert && row != null && op.action == 'insert'
+          allowSnapshotInsert &&
+              row != null &&
+              (op.action == 'insert' || accountAccess)
           ? row.data['updated_at'] as String?
           : null;
       final previous =
@@ -161,7 +176,19 @@ class JournalStore {
           (baseline != null && !baseline.startsWith('bootstrap:')
               ? baseline
               : null);
+      // Les anciennes invitations omettaient le téléphone, même à version
+      // égale. Une suppression explicite possède sa propre version et prime.
+      final missingPhone =
+          allowSnapshotInsert &&
+          op.table == 'accounts' &&
+          field == 'contact_phone' &&
+          op.action == 'insert' &&
+          row != null &&
+          row.data[field] == null &&
+          version == null &&
+          op.changes[field] != null;
       if (previous == null ||
+          missingPhone ||
           Hlc.parse(op.hlc).compareTo(Hlc.parse(previous)) > 0) {
         changes[field] = op.changes[field];
         await db

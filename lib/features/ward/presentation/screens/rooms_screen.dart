@@ -65,6 +65,7 @@ class RoomsScreen extends StatelessWidget {
               }
               return AppButton(
                 label: 'Ajouter une salle',
+                isLoading: busy,
                 icon: AppIcons.add,
                 style: AppButtonStyle.secondary,
                 expand: true,

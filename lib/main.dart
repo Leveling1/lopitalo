@@ -1,3 +1,5 @@
+import 'package:lopitalo/features/sync/data/background/push_notifications.dart';
+import 'package:lopitalo/features/sync/domain/usecases/run_backend_sync.dart';
 import 'dart:async';
 import 'package:lopitalo/features/sync/data/background/backend_sync_scheduler.dart';
 import 'package:flutter/foundation.dart';
@@ -17,6 +19,7 @@ Future<void> main() async {
   await initDi();
   Bloc.observer = MyBlocObserver();
   runApp(const MyApp());
+  unawaited(sl<PushNotifications>().start(sl<RunBackendSync>()));
   unawaited(sl<BackendSyncScheduler>().start());
 }
 

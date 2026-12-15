@@ -17,8 +17,19 @@ import 'package:lopitalo/features/auth/presentation/widgets/login_form.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/sign_in_listener.dart';
 
 /// Connexion : l'établissement est affiché et peut être changé.
-class AuthScreen extends StatelessWidget {
+class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<AuthBloc>().add(const AuthRequested());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +83,7 @@ class _PhoneLogin extends StatelessWidget {
                 AppDimens.space16,
               ),
               child: LoginForm(
+                key: ValueKey(identifier),
                 title: Text('Connexion', style: t.headlineSmall),
                 establishmentName: establishmentName,
                 initialIdentifier: identifier,

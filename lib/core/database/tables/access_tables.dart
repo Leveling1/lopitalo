@@ -16,7 +16,7 @@ class Accounts extends Table with SyncedColumns {
   TextColumn get firstName => text()();
   TextColumn get jobTitle => text().nullable()();
 
-  /// Facultatif, ne sert jamais à se connecter.
+  /// Identifiant facultatif pour la connexion locale avec mot de passe.
   TextColumn get contactPhone => text().nullable()();
 
   /// Propriétaire seulement.

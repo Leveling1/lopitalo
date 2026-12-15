@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/permissions.dart';
@@ -14,6 +15,7 @@ import 'package:lopitalo/features/users/domain/usecases/staff_usecases.dart';
 import '../staff_test_stack.dart';
 
 class _Remote implements UsersRemoteDataSource {
+  Completer<void>? publication;
   bool offline = false;
   Map<String, Object?>? snapshot;
   String? code;
@@ -24,6 +26,7 @@ class _Remote implements UsersRemoteDataSource {
     DateTime expiresAt,
     Map<String, Object?> data,
   ) async {
+    await publication?.future;
     if (offline) {
       throw ConnectionExeption(message: 'Connectez ce téléphone à Internet.');
     }
@@ -64,10 +67,22 @@ void main() {
     return result.getOrElse(() => throw StateError(result.toString()));
   }
 
+  test('la création locale rend le code sans attendre le réseau', () async {
+    remote.publication = Completer<void>();
+    addTearDown(() => remote.publication!.complete());
+    final issued = await create().timeout(const Duration(seconds: 2));
+    expect(issued.code, hasLength(6));
+    expect(issued.published, isFalse);
+    expect(remote.code, isNull);
+  });
+
   test(
     'publie l’organisation et le seul compte invité, sans données cliniques ni secrets',
     () async {
-      final issued = await create();
+      final created = await create();
+      final issued = (await repo.publishInvitation(
+        created,
+      )).getOrElse(() => throw StateError('échec de publication'));
       expect(issued.published, isTrue);
       expect(remote.code, issued.code);
       final tables = remote.snapshot!['tables'] as Map;
@@ -95,7 +110,10 @@ void main() {
     'hors ligne : compte créé localement, publication du même code après reconnexion',
     () async {
       remote.offline = true;
-      final issued = await create();
+      final created = await create();
+      final issued = (await repo.publishInvitation(
+        created,
+      )).getOrElse(() => throw StateError('échec de publication'));
       expect(issued.published, isFalse);
       expect(issued.publicationError, contains('Internet'));
       remote.offline = false;

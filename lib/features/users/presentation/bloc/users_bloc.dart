@@ -28,17 +28,9 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
        _createAccount = createAccount,
        _issueCode = issueCode,
        _setSuspended = setSuspended,
+       _publishInvitation = publishInvitation,
        super(const UsersState()) {
-    on<UsersInvitationPublished>((e, emit) async {
-      final issued = state.issued;
-      if (issued != null && publishInvitation != null) {
-        await _issue(
-          emit,
-          () => publishInvitation(issued),
-          action: UsersAction.publish,
-        );
-      }
-    });
+    on<UsersInvitationPublished>(_onPublishInvitation);
     on<UsersAssignmentUpdated>((e, emit) async {
       final member = state.data?.selected;
       if (member == null || updateAssignment == null) return;
@@ -98,6 +90,45 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
   final CreateStaffAccount _createAccount;
   final IssueActivationCode _issueCode;
   final SetAccountSuspended _setSuspended;
+  final PublishStaffInvitation? _publishInvitation;
+
+  Future<void> _onPublishInvitation(
+    UsersInvitationPublished event,
+    Emitter<UsersState> emit,
+  ) async {
+    final issued = state.issued;
+    final publish = _publishInvitation;
+    if (issued == null ||
+        publish == null ||
+        state.publicationStatus == LoadStatus.loading) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        publicationStatus: LoadStatus.loading,
+        publicationFailure: () => null,
+      ),
+    );
+    final result = await publish(issued);
+    // Une réponse tardive ne remplace pas un nouveau code ou une autre session.
+    if (state.issued != issued) return;
+    result.fold(
+      (failure) => emit(
+        state.copyWith(
+          publicationStatus: LoadStatus.failure,
+          publicationFailure: () => failure,
+        ),
+      ),
+      (published) => emit(
+        state.copyWith(
+          issued: published,
+          publicationStatus: published.published
+              ? LoadStatus.success
+              : LoadStatus.failure,
+        ),
+      ),
+    );
+  }
 
   Future<void> _load(Emitter<UsersState> emit, {String? selectedId}) async {
     final id = selectedId ?? state.selectedId;
@@ -169,8 +200,13 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
             actionStatus: LoadStatus.success,
             issued: issued,
             selectedId: issued.accountId,
+            publicationStatus: LoadStatus.initial,
+            publicationFailure: () => null,
           ),
         );
+        if (_publishInvitation != null) {
+          add(const UsersInvitationPublished());
+        }
         await _load(emit);
       },
     );

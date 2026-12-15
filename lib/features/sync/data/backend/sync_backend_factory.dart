@@ -8,4 +8,9 @@ import '../data_sources/remote_datasource/sync_remote_datasource.dart';
 SyncBackend createSyncBackend({
   required DeviceKeys keys,
   required BackendCredentials credentials,
-}) => SyncRemoteDataSourceImpl(keys: keys, credentials: credentials);
+  PushRegistration? registration,
+}) => SyncRemoteDataSourceImpl(
+  keys: keys,
+  credentials: credentials,
+  registration: registration,
+);

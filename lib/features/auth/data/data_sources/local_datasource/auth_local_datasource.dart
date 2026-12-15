@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:phone_input/phone_input_package.dart' show PhoneNumber;
 import 'package:lopitalo/core/security/secure_random.dart';
 import '../../models/owner_bootstrap.dart';
 import 'owner_bootstrap_installer.dart';
@@ -89,9 +90,17 @@ class AuthLocalDataSource {
       establishment.city,
       establishment.country,
     ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
-    final lastId = await _sessions.lastAccountId();
+    // La déconnexion ferme la session, mais conserve le compte lié au téléphone.
+    final device = await (_db.select(
+      _db.devices,
+    )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
+    final lastId = await _sessions.lastAccountId() ?? device?.accountId;
     final last = lastId == null ? null : await _accounts.findById(lastId);
-    final usable = last != null && last.status == 'active';
+    final usable =
+        last != null &&
+        last.status == 'active' &&
+        last.deletedAt == null &&
+        device?.revokedAt == null;
     return AccessContext(
       establishment: EstablishmentRef(name: establishment.name, place: place),
       lastUser: usable ? await _accounts.buildSession(last.id) : null,
@@ -352,6 +361,29 @@ class AuthLocalDataSource {
     return compact;
   }
 
+  // Le pays provient du numéro international enregistré par l'administrateur.
+  // Ne jamais accepter un simple suffixe ou réinterpréter un indicatif explicite.
+  static bool _matchesPhone(String stored, String input, String digits) {
+    if (_normalizedPhone(stored) == digits) return true;
+    final compact = input.replaceAll(RegExp(r'[\s().-]'), '');
+    if (!stored.trim().startsWith('+') ||
+        compact.startsWith('+') ||
+        compact.startsWith('00')) {
+      return false;
+    }
+    try {
+      final number = PhoneNumber.parse(stored);
+      final local = PhoneNumber.parse(
+        digits,
+        destinationCountry: number.isoCode,
+      );
+      return number.international == local.international &&
+          number.international == '+${_normalizedPhone(stored)}';
+    } on Object {
+      return false;
+    }
+  }
+
   Future<AccountRow?> _findLoginAccount(String identifier) async {
     final username = await _accounts.findByUsername(identifier);
     final phone = _normalizedPhone(identifier);
@@ -362,7 +394,7 @@ class AuthLocalDataSource {
     final matches = <String, AccountRow>{};
     if (username != null) matches[username.id] = username;
     for (final account in candidates) {
-      if (_normalizedPhone(account.contactPhone!) == phone) {
+      if (_matchesPhone(account.contactPhone!, identifier, phone)) {
         matches[account.id] = account;
       }
     }

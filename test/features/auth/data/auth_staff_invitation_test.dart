@@ -1,3 +1,4 @@
+import 'package:lopitalo/features/sync/data/local_engine/journal_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/permissions.dart';
@@ -159,12 +160,20 @@ void main() {
       NewStaff(
         lastName: 'Fictif',
         firstName: 'Invitation',
-        phone: '+243000000001',
+        phone: '+243810000001',
         roleId: data.roleIds[1],
         unitIds: {data.serviceIds.first},
       ),
     );
+    final renewed = await admin.users.issueCode(issued.accountId);
     final snapshot = await admin.users.invitationSnapshot(issued.accountId);
+    final db = admin.t.manager.db;
+    final device = await db.select(db.devices).getSingle();
+    final history = (await db.select(db.ops).get())
+        .where((op) => op.rowId == issued.accountId)
+        .map(JournalStore.operation)
+        .toList();
+    expect(history, hasLength(2));
     await admin.t.manager.close();
     // Seule la consommation serveur est simulée ; l’export et l’import
     // utilisent les vrais datasources des deux appareils.
@@ -173,15 +182,41 @@ void main() {
         ((remote.json['tables'] as Map)['accounts'] as List).single as Map;
     account['status'] = 'active';
     account['activated_at'] = DateTime.now().toUtc().toIso8601String();
-    final activated = await repo.activate(issued.code, 'Fictif12345');
+    final activated = await repo.activate(renewed.code, 'Fictif12345');
     expect(activated.isRight(), isTrue, reason: activated.toString());
+    // La première page rejoue la création et la réémission du code.
+    // La confirmation d'activation peut arriver sur une autre page.
+    final staffDb = t.manager.db;
+    await staffDb.into(staffDb.devices).insert(device);
+    // Simuler aussi une ancienne invitation qui omettait le téléphone.
+    expect((await local.readAccessContext()).lastIdentifier, issued.phone);
+    await staffDb.customStatement(
+      'UPDATE accounts SET contact_phone=NULL WHERE id=?',
+      [issued.accountId],
+    );
+    await JournalStore(
+      staffDb,
+      device.establishmentId,
+    ).receive(history, trustedServer: true);
+    expect((await local.currentSession()).fullName, contains('Fictif'));
     await local.signOut();
     await t.manager.close();
     t.context.clear();
     current.clear();
     remote.offline = true;
-    final signedIn = await repo.signIn('+243 000 000 001', 'Fictif12345');
+    expect((await local.readAccessContext()).lastIdentifier, issued.phone);
+    final signedIn = await repo.signIn('+243 810 000 001', 'Fictif12345');
     expect(signedIn.isRight(), isTrue, reason: signedIn.toString());
+    await local.signOut();
+    expect(
+      (await repo.signIn('081 000 00 01', 'Fictif12345')).isRight(),
+      isTrue,
+    );
+    await local.signOut();
+    expect(
+      (await repo.signIn('+33 810 000 001', 'Fictif12345')).isLeft(),
+      isTrue,
+    );
     expect((await local.readAccessContext()).lastIdentifier, issued.phone);
   });
 

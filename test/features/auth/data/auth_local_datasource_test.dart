@@ -107,6 +107,20 @@ void main() {
   });
 
   test(
+    'déconnexion : conserve le préremplissage sans rouvrir la session',
+    () async {
+      await auth.signOut();
+      await t.manager.close();
+      t.context.clear();
+      final access = await auth.readAccessContext();
+      expect(access.lastIdentifier, ownerUsername);
+      expect(access.establishment?.name, 'Hôpital de Test');
+      expect(await auth.readStartPoint(), StartPoint.signIn);
+      expect(current.valueOrNull, isNull);
+    },
+  );
+
+  test(
     'ancien administrateur : connexion et préremplissage par e-mail',
     () async {
       final db = t.manager.db;

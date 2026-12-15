@@ -8,6 +8,9 @@ import '../../../domain/repositories/sync_backend.dart';
 import '../../backend/backend_page_codec.dart';
 import '../../backend/backend_sync_exception.dart';
 
+typedef PushRegistration =
+    Future<String?> Function(String deviceId, String accountId);
+
 /// Seul cet adaptateur connaît Supabase. Le moteur n'en dépend pas.
 abstract class SyncRemoteDataSource implements SyncBackend {}
 
@@ -16,7 +19,9 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
     required this.keys,
     required this.credentials,
     this._client,
+    this.registration,
   });
+  final PushRegistration? registration;
   final DeviceKeys keys;
   final BackendCredentials credentials;
   final SupabaseClient? _client;
@@ -44,7 +49,14 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
   Future<BackendSyncPage> exchange(BackendSyncRequest request) async {
     try {
       final client = await _resolve();
-      final payload = jsonEncode(request.toJson());
+      final token = await registration?.call(
+        request.deviceId,
+        request.accountId,
+      );
+      final payload = jsonEncode({
+        ...request.toJson(),
+        if (token != null) 'push_token': token,
+      });
       final timestamp = DateTime.now().toUtc().toIso8601String();
       final nonce = const Uuid().v4();
       final response = await client.functions
@@ -67,14 +79,16 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
       rethrow;
     } on FunctionException catch (error) {
       if (error.status == 401 || error.status == 403) {
-        throw const BackendSyncException(
+        throw BackendSyncException(
           'Accès au serveur refusé. Vérifiez l’enrôlement de cet appareil.',
+          canPull: error.status == 403,
           retryable: false,
         );
       }
       if (error.status == 409 || error.status == 422 || error.status == 400) {
         throw const BackendSyncException(
           'Le serveur a refusé un lot. Les modifications restent en attente.',
+          canPull: true,
           retryable: false,
         );
       }

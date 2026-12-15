@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/features/sync/data/backend/backend_sync_exception.dart';
@@ -79,7 +80,11 @@ void main() {
         if (!resumed.isCompleted) resumed.complete();
         return backend.page(r);
       };
+      final refresh = c.clinical.changes.firstWhere(
+        (e) => e == ClinicalChange.data,
+      );
       scheduler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await refresh.timeout(const Duration(seconds: 5));
       await resumed.future.timeout(const Duration(seconds: 5));
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(backend.requests.length, greaterThan(1));

@@ -44,9 +44,13 @@ class VitalsNewScreen extends StatelessWidget {
           ),
           footer: FormFooter(
             children: [
-              AppButton(
-                label: 'Enregistrer',
-                onPressed: () => bloc.add(const VitalsSubmitted()),
+              BlocSelector<VitalsBloc, VitalsState, bool>(
+                selector: (s) => s.submitStatus == LoadStatus.loading,
+                builder: (context, busy) => AppButton(
+                  isLoading: busy,
+                  label: 'Enregistrer',
+                  onPressed: () => bloc.add(const VitalsSubmitted()),
+                ),
               ),
             ],
           ),

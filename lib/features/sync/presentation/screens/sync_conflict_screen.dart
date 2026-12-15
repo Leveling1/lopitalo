@@ -32,6 +32,7 @@ class SyncConflictScreen extends StatelessWidget {
           footer: FormFooter(
             children: [
               AppButton(
+                isLoading: state.busy,
                 label: data.versions.isEmpty
                     ? 'Aucune version à revoir'
                     : 'Garder ${data.versions[state.selectedVersion].value}',

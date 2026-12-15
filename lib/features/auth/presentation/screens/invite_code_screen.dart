@@ -6,6 +6,7 @@ import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
+import 'package:lopitalo/core/widgets/buttons/link_prompt.dart';
 import 'package:lopitalo/core/widgets/data/app_avatar.dart';
 import 'package:lopitalo/core/widgets/data/establishment_banner.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
@@ -72,6 +73,17 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
                     AppDimens.space16,
                   ),
                   children: [
+                    Text(
+                      'Ce code sert une seule fois, pour activer votre compte. '
+                      'Après déconnexion, utilisez votre téléphone ou votre nom '
+                      'd’utilisateur et le mot de passe choisi à l’activation.',
+                      style: t.subtitle,
+                    ),
+                    LinkPrompt(
+                      question: 'Compte déjà activé ?',
+                      label: 'Se connecter',
+                      onPressed: () => context.go(AppRoutes.auth),
+                    ),
                     BlocSelector<AuthBloc, AuthState, String?>(
                       selector: (s) => s.inviteStatus == LoadStatus.failure
                           ? s.errorText

@@ -260,10 +260,14 @@ void main() {
     await enter(tester, 0, 'Fictif');
     await tester.tap(find.byType(AppDropdown));
     await tester.pumpAndSettle();
-    await tap(tester, 'Service fictif secondaire');
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    final selected = patients.stream.firstWhere(
+      (s) =>
+          s.action == PatientAction.service &&
+          s.actionStatus == LoadStatus.success,
     );
+    await tester.tap(find.text('Service fictif secondaire'));
+    await tester.pump();
+    await tester.runAsync(() => selected);
     await tester.pumpAndSettle();
     expect(patients.state.data!.admission.serviceId, unitId);
     expect(find.text('Fictif'), findsOneWidget);

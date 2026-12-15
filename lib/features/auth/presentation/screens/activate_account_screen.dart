@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -42,7 +43,14 @@ class _ActivateAccountScreenState extends State<ActivateAccountScreen> {
       ),
       footer: FormFooter(
         children: [
-          AppButton(label: 'Activer mon compte', onPressed: _activate),
+          BlocSelector<AuthBloc, AuthState, bool>(
+            selector: (s) => s.signInStatus == LoadStatus.loading,
+            builder: (context, busy) => AppButton(
+              isLoading: busy,
+              label: 'Activer mon compte',
+              onPressed: _activate,
+            ),
+          ),
         ],
       ),
       body: SignInListener(

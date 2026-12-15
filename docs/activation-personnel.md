@@ -5,6 +5,19 @@ Un code de six caractères identifie un compte créé par l’établissement. Su
 ## Parcours
 
 1. Le propriétaire crée le compte localement. L’application tente de publier son invitation avec sa session serveur confirmée. Si la publication échoue, le compte et le code restent disponibles localement ; l’écran explique le problème et propose de republier le même code sans créer un deuxième compte.
+
+   La création et la réémission rendent le code local immédiatement. Le bloc
+   lance ensuite la publication séparément : la page QR affiche son avancement
+   et permet de réessayer après un échec. Une réponse réseau ne redéclenche
+   pas l’ouverture de la page et ne remplace pas un code plus récent. Pendant
+   la préparation locale, l’action est désactivée et indique son avancement.
+   Le statut de publication vient après le QR et sa validité : ses messages
+   peuvent changer de hauteur sans déplacer les informations du code.
+   Le rafraîchissement des droits après synchronisation conserve la session
+   ouverte et l’état des écrans : il n’annonce pas une nouvelle connexion.
+   L’annonce de connexion reste réservée à l’ouverture effective d’une session.
+   Si aucun code n’est disponible, la page garde une explication et un retour
+   vers le personnel, y compris lors d’une ouverture sans historique.
 2. Le nouveau téléphone scanne le vrai QR d’invitation ou saisit les six caractères. Le QR contient seulement le type `lopitalo.invite.v1` et le code, aucune donnée personnelle ni clé. Le code scanné est transmis à l’écran par les données de navigation, sans apparaître dans l’URL.
 3. Si l’appareil n’est pas rattaché, le repository demande au datasource distant une prévisualisation : établissement, personne, rôle et services. Le bloc invalide cette prévisualisation dès que la saisie change et ignore les réponses devenues anciennes.
 4. Après « C’est bien moi », la personne choisit son mot de passe. Le serveur consomme atomiquement l’invitation et renvoie l’organisation et ce seul compte. L’appareil crée sa clé de signature et son empreinte Argon2id, puis installe la copie, l’appareil et la session dans une transaction locale. Aucun rôle administrateur n’est ajouté au personnel.
@@ -60,3 +73,33 @@ vérifient la conservation du téléphone à la publication et à la consommatio
 l’identifiant de prévisualisation et le repli sur le nom d’utilisateur.
 
 `supabase/tests/staff_invitation_checks.sql` crée uniquement des données fictives dans une transaction annulée. Il vérifie les droits SQL, l’isolation des établissements, l’expiration, le remplacement, la révocation, la consommation unique, la reprise et le compteur d’essais.
+
+## Réactivation et première synchronisation
+
+La migration `20261215140000_resume_staff_invitation.sql` permet à un appareil
+qui a conservé sa clé de consommer une nouvelle invitation pour le même
+compte. Le serveur vérifie le reçu de moins de 24 heures, la clé de signature,
+l’établissement et la version du statut en attente. Une clé révoquée ou une
+ancienne invitation ne peut pas réactiver le compte. La migration ne modifie
+aucun compte à elle seule. Le téléphone doit envoyer une requête signée.
+
+Si le statut reste en attente, synchroniser d’abord la création ou la réémission
+sur l’appareil administrateur. Laisser ensuite le téléphone invité effectuer
+un échange connecté, puis actualiser la liste du personnel. Un reçu expiré
+avant le premier enrôlement nécessite une nouvelle invitation.
+
+Lors du premier échange, le journal peut contenir la réémission du code avant
+la confirmation serveur. Une réémission déjà comprise dans la copie activée
+ne doit ni fermer la session ni effacer le mot de passe choisi. Une suspension
+plus récente continue de s’appliquer. Si le serveur refuse un lot, le client
+redemande les pages sans écritures avec la même identité signée. Les envois
+non acquittés restent dans la file locale.
+
+Pour un numéro enregistré au format international, le personnel peut saisir
+le format national du même pays. La connexion exige toujours le mot de passe
+et le téléphone lié au compte. Les numéros ambigus sont refusés.
+
+Le test `supabase/tests/resume_staff_invitation_checks.sql` crée des données
+fictives, vérifie la réception côté personnel et administrateur, puis annule
+la transaction. Il couvre aussi la réinstallation, les reçus périmés par une
+nouvelle émission et le refus d’une clé révoquée.

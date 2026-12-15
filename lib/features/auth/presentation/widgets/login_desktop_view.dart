@@ -85,6 +85,7 @@ class LoginDesktopView extends StatelessWidget {
               child: SizedBox(
                 width: AppDimens.loginFormWidth,
                 child: LoginForm(
+                  key: ValueKey(identifier),
                   title: Text('Connexion', style: t.headlineMedium),
                   gap: AppDimens.space18,
                   centerNote: false,

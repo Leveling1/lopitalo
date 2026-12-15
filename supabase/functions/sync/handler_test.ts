@@ -75,7 +75,9 @@ async function fixture() {
     });
   };
   const calls: string[] = [];
+  const registrations: unknown[] = [];
   const handler = createHandler({
+    afterExchange: (_device, _nonce, token) => registrations.push(token),
     owner: async () => null,
     rpc: async (name, params) => {
       calls.push(name);
@@ -98,7 +100,7 @@ async function fixture() {
       };
     },
   });
-  return { key, pub, sign, op, request, handler, calls };
+  return { key, pub, sign, op, request, handler, calls, registrations };
 }
 Deno.test("signature compatible avec le JSON Dart des nombres décimaux", async () => {
   const f = await fixture();
@@ -277,4 +279,17 @@ Deno.test("un appareil déjà enregistré ne dépend plus de son ancien reçu", 
   );
   assert(response.status === 200);
   assert(!f.calls.includes("sync_enrollment_key"));
+});
+
+Deno.test("le jeton doit être dans la charge signée et ne revient pas dans la réponse", async () => {
+  const f = await fixture();
+  const response = await f.handler(
+    await f.request({ push_token: "jeton-fictif" }, { push_token: "intrus" }),
+  );
+  assert(response.status === 200 && f.registrations.join() === "jeton-fictif");
+  assert(!(await response.text()).includes("jeton-fictif"));
+  const invalid = await f.handler(
+    await f.request({ push_token: "modifié" }, { signature: "invalide" }),
+  );
+  assert(invalid.status !== 200 && f.registrations.length === 1);
 });

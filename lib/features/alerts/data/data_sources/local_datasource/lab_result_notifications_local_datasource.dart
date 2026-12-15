@@ -31,6 +31,12 @@ class LabResultNotificationsLocalDataSource {
             ])..where(
               db.examResults.deletedAt.isNull() &
                   db.examRequests.deletedAt.isNull() &
+                  db.examRequests.establishmentId.equals(
+                    account.establishmentId,
+                  ) &
+                  db.examRequests.patientId.equalsExp(
+                    db.examResults.patientId,
+                  ) &
                   db.examRequests.requestedBy.equals(account.accountId) &
                   db.examResults.establishmentId.equals(
                     account.establishmentId,
@@ -39,6 +45,9 @@ class LabResultNotificationsLocalDataSource {
             .get();
     for (final row in rows) {
       final result = row.readTable(db.examResults);
+      if (!account.covers(row.readTable(db.examRequests).requestingUnitId)) {
+        continue;
+      }
       final id = '$kind:${account.accountId}:${result.id}';
       final sent = await (db.select(
         db.notifications,
@@ -51,22 +60,59 @@ class LabResultNotificationsLocalDataSource {
       for (final c in id.codeUnits) {
         osId = (osId * 31 + c) % 10000000;
       }
-      if (!await gateway.show(osId)) return;
-      await db
-          .into(db.notifications)
-          .insertOnConflictUpdate(
-            NotificationsCompanion.insert(
-              id: id,
-              accountId: account.accountId,
-              type: kind,
-              patientId: Value(result.patientId),
-              refTable: const Value('exam_results'),
-              refId: Value(result.id),
-              title: 'Résultat d’examen disponible',
-              body: 'Une réponse à votre demande est disponible.',
-              createdAt: result.enteredAt,
-            ),
-          );
+      // Le worker et le premier plan peuvent lire le même résultat.
+      // Réservation atomique, récupérable si le processus s'arrête.
+      final now = DateTime.now().toUtc();
+      final claim = -osId - 1;
+      final until = now.add(const Duration(minutes: 2));
+      final acquired = await db.customUpdate(
+        'INSERT INTO scheduled_notifications(os_id,kind,ref_id,fire_at) '
+        "SELECT ?, 'lab_delivery', ?, ? WHERE NOT EXISTS "
+        '(SELECT 1 FROM notifications WHERE id=?) '
+        'ON CONFLICT(os_id) DO UPDATE SET ref_id=excluded.ref_id,fire_at=excluded.fire_at '
+        "WHERE kind='lab_delivery' AND fire_at<?",
+        variables: [
+          Variable(claim),
+          Variable(id),
+          Variable(until),
+          Variable(id),
+          Variable(now),
+        ],
+      );
+      if (acquired == 0) continue;
+      try {
+        final session = await db.select(db.localSession).getSingleOrNull();
+        if (session?.accountId != account.accountId ||
+            session?.unlockedUntil == null ||
+            current.valueOrNull?.accountId != account.accountId) {
+          return;
+        }
+        if (!await gateway.show(osId)) return;
+        await db
+            .into(db.notifications)
+            .insertOnConflictUpdate(
+              NotificationsCompanion.insert(
+                id: id,
+                accountId: account.accountId,
+                type: kind,
+                patientId: Value(result.patientId),
+                refTable: const Value('exam_results'),
+                refId: Value(result.id),
+                title: 'Résultat d’examen disponible',
+                body: 'Une réponse à votre demande est disponible.',
+                createdAt: result.enteredAt,
+              ),
+            );
+      } finally {
+        await (db.delete(db.scheduledNotifications)..where(
+              (n) =>
+                  n.osId.equals(claim) &
+                  n.kind.equals('lab_delivery') &
+                  n.refId.equals(id) &
+                  n.fireAt.equals(until),
+            ))
+            .go();
+      }
     }
   }
 }

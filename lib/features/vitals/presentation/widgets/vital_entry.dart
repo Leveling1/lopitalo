@@ -22,7 +22,7 @@ class VitalEntryField extends StatelessWidget {
     child: AppInput(
       initialValue: field.value.isEmpty ? null : field.value,
       onChanged: onChanged,
-      placeholder: '—',
+      placeholder: field.placeholder,
       size: AppInputSize.vital,
       unit: field.unit,
       look: field.alert ? AppInputLook.error : AppInputLook.normal,
@@ -56,11 +56,17 @@ class VitalPressureFields extends StatelessWidget {
             field.systolic,
             field.unit,
             alert: field.alert,
+            placeholder: field.systolicPlaceholder,
           ),
           onChanged: onSystolicChanged,
         ),
         right: VitalEntryField(
-          field: VitalInputField('TA diastolique', field.diastolic, field.unit),
+          field: VitalInputField(
+            'TA diastolique',
+            field.diastolic,
+            field.unit,
+            placeholder: field.diastolicPlaceholder,
+          ),
           onChanged: onDiastolicChanged,
         ),
       ),

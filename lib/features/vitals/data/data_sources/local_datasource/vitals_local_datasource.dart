@@ -109,6 +109,7 @@ class VitalsLocalDataSource {
             for (final code in codes)
               ...parameters.where((p) => p.code == code),
           ];
+    final previousValues = await _previousValues(patient.id, inputs);
     final ranges = {
       for (final p in parameters) p.id: await _reader.rangeFor(p, patient, now),
     };
@@ -170,6 +171,7 @@ class VitalsLocalDataSource {
               pair: p.valueType == 'pair',
               decimals: p.decimals,
               range: ranges[p.id]!,
+              placeholder: previousValues[p.id] ?? '—',
             ),
       ],
       pain: lastPain?.value.valueNum?.round() ?? 0,
@@ -211,6 +213,48 @@ class VitalsLocalDataSource {
           ),
       ],
     );
+  }
+
+  /// Cherche chaque paramètre indépendamment, sans limite d'ancienneté.
+  Future<Map<String, String>> _previousValues(
+    String patientId,
+    List<VitalParameterRow> parameters,
+  ) async {
+    final result = <String, String>{};
+    final readings = _db.vitalReadings;
+    final values = _db.vitalValues;
+    for (final parameter in parameters) {
+      if (parameter.valueType != 'number' && parameter.valueType != 'pair') {
+        continue;
+      }
+      final query =
+          _db.select(values).join([
+              innerJoin(readings, readings.id.equalsExp(values.readingId)),
+            ])
+            ..where(
+              readings.patientId.equals(patientId) &
+                  readings.deletedAt.isNull() &
+                  values.deletedAt.isNull() &
+                  values.parameterId.equals(parameter.id) &
+                  values.valueNum.isNotNull(),
+            )
+            ..orderBy([
+              OrderingTerm.desc(readings.takenAt),
+              OrderingTerm.desc(readings.createdAt),
+            ])
+            ..limit(1);
+      if (parameter.valueType == 'pair') {
+        query.where(values.valueNum2.isNotNull());
+      }
+      final row = await query.getSingleOrNull();
+      if (row == null) continue;
+      final value = row.readTable(values);
+      final first = ClinicalFormat.number(value.valueNum!, parameter.decimals);
+      result[parameter.id] = parameter.valueType == 'pair'
+          ? '$first/${ClinicalFormat.number(value.valueNum2!, parameter.decimals)}'
+          : first;
+    }
+    return result;
   }
 
   VitalSeries _series(

@@ -37,33 +37,43 @@ class AppLinkButton extends StatelessWidget {
     final style = (small ? context.text.linkSmall : context.text.link).copyWith(
       color: c,
     );
-    return Pressable(
-      onTap: onPressed ?? () {},
-      semanticLabel: label,
-      builder: (context, _) => Container(
-        constraints: dense
-            ? null
-            : const BoxConstraints(
-                minHeight: AppDimens.minTouchTarget,
-                minWidth: AppDimens.minTouchTarget,
-              ),
-        padding: dense
-            ? EdgeInsets.zero
-            : const EdgeInsets.symmetric(horizontal: AppDimens.space8),
-        alignment: dense ? null : Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              AppIcon(icon!, size: AppDimens.iconLg, color: c),
-              const SizedBox(width: AppDimens.space4),
-            ],
-            Flexible(child: Text(label, style: style)),
-            if (trailingIcon != null) ...[
-              const SizedBox(width: AppDimens.space8),
-              AppIcon(trailingIcon!, size: AppDimens.iconLg, color: c),
-            ],
-          ],
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: Opacity(
+        opacity: onPressed != null ? 1 : 0.5,
+        child: Pressable(
+          onTap: onPressed,
+          semanticLabel: label,
+          builder: (context, _) => Container(
+            constraints: dense
+                ? null
+                : const BoxConstraints(
+                    minHeight: AppDimens.minTouchTarget,
+                    minWidth: AppDimens.minTouchTarget,
+                  ),
+            padding: dense
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: AppDimens.space8),
+            alignment: dense ? null : Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  AppIcon(icon!, size: AppDimens.iconLg, color: c),
+                  const SizedBox(width: AppDimens.space4),
+                ],
+                Flexible(child: Text(label, style: style)),
+                if (trailingIcon != null) ...[
+                  const SizedBox(width: AppDimens.space8),
+                  AppIcon(trailingIcon!, size: AppDimens.iconLg, color: c),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

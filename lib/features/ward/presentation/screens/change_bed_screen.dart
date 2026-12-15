@@ -56,6 +56,7 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
           buildWhen: (a, b) =>
               a.transferBedId != b.transferBedId ||
               a.transferReason != b.transferReason ||
+              a.actionStatus != b.actionStatus ||
               a.data != b.data,
           builder: (context, selection) {
             final selectedBed = selection.selectedTransferBed;
@@ -72,6 +73,7 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
               footer: FormFooter(
                 children: [
                   AppButton(
+                    isLoading: selection.actionStatus == LoadStatus.loading,
                     label: bed.isEmpty
                         ? 'Aucun lit libre'
                         : forAdmission

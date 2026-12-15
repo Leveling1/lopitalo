@@ -56,9 +56,13 @@ class _AlertNewScreenState extends State<AlertNewScreen> {
           ),
           footer: FormFooter(
             children: [
-              AppButton(
-                label: 'Créer le rappel',
-                onPressed: () => bloc.add(const AlertReminderSubmitted()),
+              BlocSelector<AlertsBloc, AlertsState, bool>(
+                selector: (s) => s.actionStatus == LoadStatus.loading,
+                builder: (context, busy) => AppButton(
+                  isLoading: busy,
+                  label: 'Créer le rappel',
+                  onPressed: () => bloc.add(const AlertReminderSubmitted()),
+                ),
               ),
             ],
           ),

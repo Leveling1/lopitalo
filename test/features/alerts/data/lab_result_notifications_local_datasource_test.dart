@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/notifications/background_lab_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
@@ -51,6 +52,46 @@ void main() {
     await lab.recordResult(request.requestId, {}, 'Réponse fictive');
   });
   tearDown(() => s.dispose());
+
+  test('réveil push et application simultanés : un seul affichage', () async {
+    await Future.wait([
+      source.reconcile(),
+      reconcileBackgroundLabNotifications(s.t.manager, gateway: gateway),
+    ]);
+    expect(gateway.shown, hasLength(1));
+    final db = s.t.manager.db;
+    expect(await db.select(db.scheduledNotifications).get(), isEmpty);
+  });
+
+  test(
+    'réveil push : affiche le résultat sans écran, puis ignore le doublon',
+    () async {
+      expect(
+        await reconcileBackgroundLabNotifications(
+          s.t.manager,
+          gateway: gateway,
+        ),
+        isTrue,
+      );
+      expect(gateway.shown, hasLength(1));
+      await source.reconcile();
+      expect(gateway.shown, hasLength(1));
+    },
+  );
+
+  test('réveil push : session verrouillée ou appareil révoqué', () async {
+    await s.sessions.setAccount(requester.accountId);
+    await reconcileBackgroundLabNotifications(s.t.manager, gateway: gateway);
+    await s.sessions.setAccount(
+      requester.accountId,
+      unlockedUntil: DateTime.now(),
+    );
+    await s.t.manager.db.customStatement(
+      "UPDATE devices SET revoked_at='2026-01-01T00:00:00Z'",
+    );
+    await reconcileBackgroundLabNotifications(s.t.manager, gateway: gateway);
+    expect(gateway.shown, isEmpty);
+  });
 
   test(
     'notification au demandeur, persistée et sans doublon après reprise',

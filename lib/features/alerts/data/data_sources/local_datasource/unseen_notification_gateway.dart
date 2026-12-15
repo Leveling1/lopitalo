@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 // Adaptateur lié à la version 23.0.4, verrouillée dans pubspec.yaml.
 // ignore: implementation_imports
@@ -12,9 +13,28 @@ abstract class UnseenNotificationGateway {
   Future<void> cancelPending();
 }
 
-/// Alarmes Android persistantes, sans information clinique dans leur contenu.
+/// Alarmes locales persistantes, sans information clinique dans leur contenu.
 class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
-  SystemUnseenNotificationGateway({this.requestPermission = true});
+  SystemUnseenNotificationGateway({
+    this.requestPermission = true,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
+  static const _title = 'Suivi patient à effectuer';
+  static const _body =
+      'Un suivi patient est attendu. Ouvrez Lopitalo pour vérifier.';
+  static const _details = NotificationDetails(
+    iOS: DarwinNotificationDetails(
+      threadIdentifier: 'unseen_patients',
+      presentAlert: true,
+      presentSound: true,
+    ),
+  );
+  static const _initialOffset = 10000000;
+  Set<int>? _pending;
+  bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool hasSchedule(int id) => !_ios || _pending?.contains(id) == true;
 
   final bool requestPermission;
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -26,7 +46,7 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
   static const firstId = 30000000;
   static const lastId = 39999999;
   bool get _supported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      _ios || (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
 
   @override
   Future<bool> prepare() async {
@@ -35,9 +55,32 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
       await _plugin.initialize(
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('ic_stat_lopitalo'),
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
         ),
       );
       _ready = true;
+    }
+    if (_ios) {
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >()!;
+      if (requestPermission && !_asked) {
+        _asked = true;
+        await ios.requestPermissions(alert: true, sound: true, badge: false);
+      }
+      final allowed = (await ios.checkPermissions())?.isAlertEnabled ?? false;
+      if (allowed) {
+        _pending = {
+          for (final item in await _plugin.pendingNotificationRequests())
+            item.id,
+        };
+      }
+      return allowed;
     }
     final android = _plugin
         .resolvePlatformSpecificImplementation<
@@ -56,13 +99,17 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
     if (interval < const Duration(minutes: 1)) {
       throw ArgumentError.value(interval, 'interval');
     }
+    if (_ios) {
+      await _scheduleIos(id, first, interval);
+      return;
+    }
     // L'API publique fixe calledAt à maintenant. Le protocole Android permet
     // de l'ancrer sur l'échéance clinique, sans repousser l'alarme à chaque
     // ouverture. Le receiver du plugin répète et restaure après redémarrage.
     await channel.invokeMethod<void>('periodicallyShowWithDuration', {
       'id': id,
-      'title': 'Suivi patient à effectuer',
-      'body': 'Un suivi patient est attendu. Ouvrez Lopitalo pour vérifier.',
+      'title': _title,
+      'body': _body,
       'calledAt': first.millisecondsSinceEpoch,
       'repeatIntervalMilliseconds': interval.inMilliseconds,
       'payload': '',
@@ -80,16 +127,75 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
     });
   }
 
+  Future<void> _scheduleIos(int id, DateTime first, Duration interval) async {
+    // iOS compte aussi les notifications de sortie dans la limite de 64.
+    final pending = _pending!;
+    final remaining = first.difference(_now());
+    final initial = id + _initialOffset;
+    final early = remaining + const Duration(seconds: 5) < interval;
+    final immediate = remaining <= const Duration(seconds: 2);
+    final slots =
+        (pending.contains(id) ? 0 : 1) +
+        (early && !immediate && !pending.contains(initial) ? 1 : 0);
+    if (pending.length + slots > 64) {
+      throw StateError('Limite de notifications iOS atteinte.');
+    }
+    // Le déclencheur répétitif iOS démarre à la programmation. Si le
+    // suivi a été reçu en retard, conserver aussi la première échéance.
+    await _plugin.periodicallyShowWithDuration(
+      id: id,
+      title: _title,
+      body: _body,
+      repeatDurationInterval: interval,
+      notificationDetails: _details,
+    );
+    pending.add(id);
+    try {
+      if (early && immediate) {
+        await _plugin.show(
+          id: initial,
+          title: _title,
+          body: _body,
+          notificationDetails: _details,
+        );
+      } else if (early) {
+        await _plugin.zonedSchedule(
+          id: initial,
+          title: _title,
+          body: _body,
+          scheduledDate: tz.TZDateTime.from(first, tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: _details,
+        );
+        pending.add(initial);
+      }
+    } catch (_) {
+      await cancel(id);
+      rethrow;
+    }
+  }
+
   @override
   Future<void> cancel(int id) async {
-    if (_supported) await _plugin.cancel(id: id);
+    if (!_supported) return;
+    await _plugin.cancel(id: id);
+    if (_ios) {
+      await _plugin.cancel(id: id + _initialOffset);
+      _pending
+        ?..remove(id)
+        ..remove(id + _initialOffset);
+    }
   }
 
   @override
   Future<void> cancelPending() async {
     if (!_supported) return;
     for (final row in await _plugin.pendingNotificationRequests()) {
-      if (row.id >= firstId && row.id <= lastId) await cancel(row.id);
+      final upper = _ios ? lastId + _initialOffset : lastId;
+      if (row.id >= firstId && row.id <= upper) {
+        await _plugin.cancel(id: row.id);
+        _pending?.remove(row.id);
+      }
     }
   }
 }

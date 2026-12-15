@@ -11,6 +11,7 @@ export interface SyncServices {
   rpc(name: string, params: Json): Promise<Json>;
   owner(authorization: string | null): Promise<string | null>;
   now?: () => number;
+  afterExchange?: (device: string, nonce: string, token: unknown) => void;
 }
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -148,15 +149,20 @@ export function createHandler(services: SyncServices) {
           });
         }
       }
-      return reply(
-        await services.rpc("sync_exchange", {
-          p_device_id: device,
-          p_nonce: nonce,
-          p_cursor: payload.cursor,
-          p_operations: payload.operations,
-          p_limit: payload.limit,
-        }),
-      );
+      const page = await services.rpc("sync_exchange", {
+        p_device_id: device,
+        p_nonce: nonce,
+        p_cursor: payload.cursor,
+        p_operations: payload.operations,
+        p_limit: payload.limit,
+      });
+      // L'identité et le nonce ont été vérifiés. Ne jamais renvoyer les jetons.
+      try {
+        services.afterExchange?.(device, nonce, payload.push_token);
+      } catch {
+        // Une panne de notification ne doit pas invalider la synchronisation.
+      }
+      return reply(page);
     } catch (error) {
       if (error instanceof SyncError) {
         return reply({ error: error.message }, error.status);

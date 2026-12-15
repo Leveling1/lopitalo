@@ -67,7 +67,15 @@ class BackendSyncScheduler with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_stopped) return;
     if (state == AppLifecycleState.resumed) {
+      // Le worker utilise un autre isolate. Ses écritures SQLite ne réveillent
+      // pas les écrans, même si le curseur serveur est déjà à jour.
+      if (manager.isOpen &&
+          context.hasValue &&
+          context.value.accountId != null) {
+        clinical.notify(ClinicalChange.data);
+      }
       _next = DateTime.fromMillisecondsSinceEpoch(0);
       unawaited(_tick());
     } else if (state == AppLifecycleState.paused) {

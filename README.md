@@ -115,6 +115,7 @@ Ensuite :
 | [docs/analyse-technique.md](docs/analyse-technique.md) | Décisions, rôles, synchronisation hors ligne, architecture |
 | [docs/architecture-modulaire.md](docs/architecture-modulaire.md) | Pistes pour rendre l'application paramétrable par établissement |
 | [docs/modele-de-donnees.md](docs/modele-de-donnees.md) | Toutes les tables, la séparation des établissements, les comptes et le n° de dossier provisoire |
+| [Autorisations et notifications](docs/autorisations-et-notifications.md) | Accès du téléphone, synchronisation en arrière-plan, vérification des notifications ciblées |
 | [docs/securite.md](docs/securite.md) | Toute la sécurité : comptes, rôles, appareils, chiffrement, captures d'écran, échanges, serveur, traçabilité |
 
 ## Licence

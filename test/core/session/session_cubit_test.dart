@@ -11,10 +11,14 @@ import 'package:lopitalo/core/session/session_cubit.dart';
 import 'package:lopitalo/core/session/session_gate.dart';
 
 class _Gate implements SessionGate {
+  int openings = 0;
   int selections = 0;
   int signOuts = 0;
   @override
-  Future<void> opened() async {}
+  Future<void> opened() async {
+    openings++;
+  }
+
   @override
   Future<void> selectService(String service) async {
     selections++;
@@ -49,6 +53,19 @@ void main() {
     serviceName: 'Service fictif',
     establishmentName: 'Établissement fictif',
   );
+
+  test('rafraîchir les droits et reprendre l’application ne rouvrent pas '
+      'la session ni ne réinitialisent les écrans', () async {
+    final gate = _Gate();
+    final cubit = SessionCubit(gate, refresh: _Refresh(const Right(session)));
+    addTearDown(cubit.close);
+    cubit.open(session);
+    expect(gate.openings, 1);
+    await cubit.refreshSession();
+    expect(gate.openings, 1);
+    await cubit.resumed();
+    expect(gate.openings, 1);
+  });
 
   for (final failure in <Failure>[
     const StorageFailure(),
