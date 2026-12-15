@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
@@ -44,6 +45,7 @@ class SettingsRoleScreen extends StatelessWidget {
               ),
               AppButton(
                 label: 'Enregistrer',
+                isLoading: state.actionStatus == LoadStatus.loading,
                 onPressed: data.canManageUsers && role != null && !role.isSystem
                     ? () => context.read<SettingsBloc>().add(
                         const SettingsRoleSaved(),

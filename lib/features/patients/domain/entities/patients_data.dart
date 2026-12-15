@@ -67,6 +67,7 @@ class PatientFile extends Equatable {
     this.canAddClinical = false,
     this.clinicalHistory = const [],
     this.clinicalSummary = const [],
+    this.clinicalSheets = const [],
     required this.patientId,
     required this.admissionId,
     required this.unseen,
@@ -98,6 +99,7 @@ class PatientFile extends Equatable {
   final bool canAddClinical;
   final List<ClinicalEntry> clinicalHistory;
   final List<ClinicalEntry> clinicalSummary;
+  final List<ClinicalFollowupSheetData> clinicalSheets;
   final bool archived;
   final String patientId;
   final String admissionId;
@@ -138,6 +140,7 @@ class PatientFile extends Equatable {
     canAddClinical,
     clinicalHistory,
     clinicalSummary,
+    clinicalSheets,
     patientId,
     admissionId,
     unseen,

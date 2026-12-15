@@ -30,6 +30,7 @@ enum AppIcons {
   edit('edit', hasOutline: false),
   export('export', hasOutline: false),
   eye('eye', hasOutline: false),
+  eyeOff('eye_off', hasOutline: false),
   filter('filter', hasOutline: false),
   fingerprint('fingerprint', hasOutline: false),
   flag('flag', hasOutline: false),

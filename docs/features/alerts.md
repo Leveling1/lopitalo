@@ -135,9 +135,16 @@ les données déjà présentes sur l'appareil peuvent être prises en compte.
 L'adaptateur est lié au protocole Android de `flutter_local_notifications`
 23.0.4, version verrouillée du projet : `calledAt` porte la première échéance
 clinique car l'API publique impose l'heure de l'appel. Son test vérifie cette
-ancre, l'intervalle et le mode `inexactAllowWhileIdle`. Revoir cet adaptateur
-avant toute mise à jour du plugin. Ce mode n'exige pas d'alarme exacte ; Android
-peut retarder les rappels en veille. Une fermeture normale conserve les alarmes,
+ancre, l'intervalle et le mode `exactAllowWhileIdle` lorsque l'autorisation
+« Alarmes et rappels » est accordée. Lopitalo demande cette autorisation au
+premier rappel depuis l'application ; une tâche en arrière-plan ne la demande
+jamais. Un refus conserve le mode `inexactAllowWhileIdle`, dont les rappels
+peuvent être retardés par Android. La réconciliation remplace les anciennes
+alarmes et celles dont le mode change après une autorisation ou une révocation.
+Elle restaure aussi une programmation absente du système. Revoir cet adaptateur
+avant toute mise à jour du plugin. Même avec les alarmes exactes, la veille
+profonde Android peut espacer les rappels répétés : une cadence d'une minute
+n'est pas garantie dans cet état. Une fermeture normale conserve les alarmes,
 mais un arrêt forcé dans les réglages Android suspend leur exécution jusqu'à
 la prochaine ouverture.
 

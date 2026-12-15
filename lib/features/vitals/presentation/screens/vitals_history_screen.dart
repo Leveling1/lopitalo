@@ -4,6 +4,8 @@ import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/data/app_tag.dart';
 import 'package:lopitalo/core/widgets/data/section_header.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
+import 'package:lopitalo/core/widgets/data/list_row.dart';
+import '../widgets/reading_detail_sheet.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
@@ -23,14 +25,11 @@ class VitalsHistoryScreen extends StatelessWidget {
           leading: TopBarLeading.back,
         ),
         body: CenteredContent(
-          child: ListView(
-            children: [
-              const SectionHeader(
-                title: "Aujourd'hui",
-                meta: 'température · tension · pouls · SpO₂',
-              ),
-              for (final e in data.history) _EntryRow(entry: e),
-            ],
+          child: ListView.builder(
+            itemCount: data.history.length + 1,
+            itemBuilder: (context, index) => index == 0
+                ? const SectionHeader(title: 'Relevés')
+                : _EntryRow(entry: data.history[index - 1]),
           ),
         ),
       ),
@@ -46,20 +45,10 @@ class _EntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: context.palette.line,
-            width: AppDimens.borderThin,
-          ),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimens.space16,
-        vertical: AppDimens.space14,
-      ),
-      child: Column(
+    return ListRow(
+      onTap: () => ReadingDetailSheet.show(context, entry),
+      chevron: true,
+      titleWidget: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(

@@ -127,14 +127,37 @@ class VitalInputField extends Equatable {
 
 /// Ligne de l'historique : heure, auteur, valeurs (hors norme ou non).
 class ReadingEntry extends Equatable {
-  const ReadingEntry(this.time, this.author, this.values);
+  const ReadingEntry(
+    this.time,
+    this.author,
+    this.values, {
+    this.id = '',
+    this.details = const [],
+    this.inputs = const [],
+    this.pain,
+    this.canEdit = false,
+  });
 
   final String time;
   final String author;
   final List<(String, bool)> values;
+  final String id;
+  final List<(String, String, String, bool)> details;
+  final List<VitalInputField> inputs;
+  final int? pain;
+  final bool canEdit;
 
   @override
-  List<Object?> get props => [time, author];
+  List<Object?> get props => [
+    id,
+    time,
+    author,
+    values,
+    details,
+    inputs,
+    pain,
+    canEdit,
+  ];
 }
 
 /// Tout ce qu'affichent les écrans des signes vitaux.
@@ -224,12 +247,14 @@ class VitalsData extends Equatable {
 
 /// Relevé saisi : texte tapé pour chaque paramètre, douleur choisie.
 class VitalsEntry extends Equatable {
-  const VitalsEntry({required this.values, this.pain});
+  const VitalsEntry({required this.values, this.pain, this.readingId});
+
+  final String? readingId;
 
   /// Code du paramètre → texte tapé (`38,6`, `135 / 85`).
   final Map<String, String> values;
   final int? pain;
 
   @override
-  List<Object?> get props => [values, pain];
+  List<Object?> get props => [values, pain, readingId];
 }

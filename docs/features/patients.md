@@ -72,11 +72,13 @@ requis ; les séjours terminés restent consultables sans nouvel ajout.
 ### Modification du dossier et du statut
 
 L’onglet « Suivi clinique » se trouve immédiatement après « Constantes ».
-Son formulaire permet de choisir un statut parmi les priorités configurées de
-l’établissement, y compris sans saisir d’observation. Le changement met à jour
-la priorité du séjour et ajoute une trace datée avec auteur dans le suivi
-(`clinical_priority`). Une priorité inchangée ne crée pas de trace supplémentaire.
-Les observations et la priorité sont enregistrées dans la même transaction locale.
+Le menu à trois points propose « Modifier le statut ». Cette action ouvre une
+feuille dédiée, préremplie avec le statut actuel, pour choisir parmi les priorités
+configurées de l’établissement puis valider la modification. Annuler ne change
+rien ; le formulaire de suivi clinique contient seulement les observations.
+Le changement met à jour la priorité du séjour et ajoute une trace datée avec
+auteur dans le suivi (`clinical_priority`), dans une transaction locale.
+Une priorité inchangée ne crée pas de trace supplémentaire.
 
 Le menu de la fiche propose « Modifier le patient » aux comptes disposant de
 `patient.admit`. Le formulaire préremplit nom, prénom, sexe, âge, téléphone du
@@ -85,7 +87,7 @@ avant de corriger le patient et son séjour dans une transaction `LocalWriter`.
 Une date de naissance existante est conservée si l’âge n’est pas modifié.
 Les dossiers et séjours gardent leurs identifiants, leurs liens et leur historique.
 
-Le changement de priorité dans le suivi demande `notes.write` et
+Le changement de priorité depuis le menu demande `notes.write` et
 `patient.admit`. Les séjours terminés ou hors périmètre ne sont pas modifiables.
 Aucune migration ni dépendance supplémentaire.
 
@@ -105,3 +107,32 @@ clés `pediatric.*`, association au service) et `custom_field_values`. Toute
 l’admission est enregistrée dans la transaction locale existante et le journal de
 synchronisation. Le résumé du dossier affiche les informations renseignées, y
 compris après transfert ou sortie. Aucun changement du schéma n’est nécessaire.
+
+
+### Fiches de suivi clinique et corrections
+
+Chaque saisie crée une fiche datée regroupant ses rubriques dans un seul bloc.
+L’onglet présente les fiches de la plus récente à la plus ancienne ; toucher la
+date ouvre les rubriques. Une rubrique déjà renseignée affiche « Avant » puis
+« Après » dans les fiches suivantes. La première valeur reste affichée seule.
+Le résumé regroupe uniquement la dernière valeur de chaque rubrique renseignée.
+
+Le bouton crayon corrige une rubrique textuelle de la fiche, avec les mêmes droits
+`notes.write`, restrictions de périmètre et de séjour ouvert que l’ajout. La fiche
+et sa date initiale sont conservées ; la date et l’auteur de la correction sont
+indiqués. Corriger une ancienne fiche ne remplace pas la valeur d’une fiche plus
+récente. Le statut continue à se changer depuis le formulaire d’ajout.
+
+Les lignes `clinical_notes` restent immuables : une enveloppe JSON versionnée
+(`clinical_followup: 1`, `sheet`, `text`, `target` facultatif) dans `content`
+identifie la fiche et, pour une correction, la ligne d’origine. Les `kind`
+existants sont conservés. Toutes les écritures passent par `LocalWriter` et son
+journal signé ; les corrections sont partagées par la synchronisation existante.
+En cas de corrections concurrentes du même champ, la plus grande horloge HLC
+l’emporte (identifiant comme départage), quel que soit l’ordre de réception.
+Les corrections de rubriques différentes restent indépendantes.
+
+Les anciennes notes en texte brut sont regroupées par date de saisie et auteur,
+sans migration, et peuvent être corrigées. Tous les téléphones doivent utiliser
+une version comprenant cette enveloppe pour afficher les nouvelles fiches et
+leurs corrections correctement. Aucune modification du schéma ni dépendance.

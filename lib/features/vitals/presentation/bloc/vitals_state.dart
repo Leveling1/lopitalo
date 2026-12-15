@@ -2,6 +2,8 @@ part of 'vitals_bloc.dart';
 
 class VitalsState extends Equatable {
   const VitalsState({
+    this.editing,
+    this.editInputs = const [],
     this.status = LoadStatus.initial,
     this.data,
     this.failure,
@@ -11,6 +13,8 @@ class VitalsState extends Equatable {
     this.submitFailure,
   });
 
+  final ReadingEntry? editing;
+  final List<VitalInputField> editInputs;
   final LoadStatus status;
 
   /// Données lues, avec la saisie du relevé interprétée.
@@ -24,6 +28,8 @@ class VitalsState extends Equatable {
   final Failure? submitFailure;
 
   VitalsState copyWith({
+    ReadingEntry? Function()? editing,
+    List<VitalInputField>? editInputs,
     LoadStatus? status,
     VitalsData? data,
     Failure? failure,
@@ -32,6 +38,8 @@ class VitalsState extends Equatable {
     LoadStatus? submitStatus,
     Failure? Function()? submitFailure,
   }) => VitalsState(
+    editing: editing == null ? this.editing : editing(),
+    editInputs: editInputs ?? this.editInputs,
     status: status ?? this.status,
     data: data ?? this.data,
     failure: failure ?? this.failure,
@@ -43,6 +51,8 @@ class VitalsState extends Equatable {
 
   @override
   List<Object?> get props => [
+    editing,
+    editInputs,
     status,
     data,
     failure,

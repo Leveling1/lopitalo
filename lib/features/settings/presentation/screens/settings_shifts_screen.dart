@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
@@ -27,6 +28,7 @@ class SettingsShiftsScreen extends StatelessWidget {
           children: [
             AppButton(
               label: 'Enregistrer',
+              isLoading: state.actionStatus == LoadStatus.loading,
               onPressed: data.canManageSettings
                   ? () => context.read<SettingsBloc>().add(
                       const SettingsShiftsSaved(),

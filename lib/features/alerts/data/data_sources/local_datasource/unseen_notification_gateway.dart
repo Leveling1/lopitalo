@@ -34,12 +34,18 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
   static const _initialOffset = 10000000;
   Set<int>? _pending;
   bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-  bool hasSchedule(int id) => !_ios || _pending?.contains(id) == true;
+  bool hasSchedule(int id) => _pending?.contains(id) == true;
+
+  // La réconciliation remplace aussi les anciennes alarmes inexactes et
+  // celles annulées par Android après un changement d'autorisation.
+  String get scheduleRevision => _ios ? 'ios_v1' : _androidMode.name;
+  AndroidScheduleMode _androidMode = AndroidScheduleMode.inexactAllowWhileIdle;
 
   final bool requestPermission;
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
   bool _asked = false;
+  bool _askedExact = false;
   static const channel = MethodChannel(
     'dexterous.com/flutter/local_notifications',
   );
@@ -90,7 +96,19 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
       _asked = true;
       await android.requestNotificationsPermission();
     }
-    return await android.areNotificationsEnabled() ?? false;
+    if (!(await android.areNotificationsEnabled() ?? false)) return false;
+    var exact = await android.canScheduleExactNotifications() ?? false;
+    if (!exact && requestPermission && !_askedExact) {
+      _askedExact = true;
+      exact = await android.requestExactAlarmsPermission() ?? false;
+    }
+    _androidMode = exact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+    _pending = {
+      for (final item in await _plugin.pendingNotificationRequests()) item.id,
+    };
+    return true;
   }
 
   @override
@@ -122,9 +140,10 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
           priority: Priority.high,
           visibility: NotificationVisibility.private,
         ).toMap(),
-        'scheduleMode': AndroidScheduleMode.inexactAllowWhileIdle.name,
+        'scheduleMode': _androidMode.name,
       },
     });
+    _pending?.add(id);
   }
 
   Future<void> _scheduleIos(int id, DateTime first, Duration interval) async {
@@ -179,6 +198,7 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
   Future<void> cancel(int id) async {
     if (!_supported) return;
     await _plugin.cancel(id: id);
+    _pending?.remove(id);
     if (_ios) {
       await _plugin.cancel(id: id + _initialOffset);
       _pending

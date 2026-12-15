@@ -28,11 +28,30 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
       if (e.reset) emit(const VitalsState());
       return _load(emit);
     });
+    on<VitalsEditStarted>((e, emit) {
+      if (state.submitStatus == LoadStatus.loading) return;
+      emit(
+        state.copyWith(
+          editing: () => e.entry,
+          editInputs: e.entry == null
+              ? []
+              : [for (final f in e.entry!.inputs) _interpret(f, f.value)],
+          entries: {
+            for (final f in e.entry?.inputs ?? <VitalInputField>[])
+              f.code: f.value,
+          },
+          pain: () => e.entry?.pain,
+          submitStatus: LoadStatus.initial,
+          submitFailure: () => null,
+        ),
+      );
+    });
     on<VitalInputChanged>(_onInput);
     on<VitalPressureChanged>((event, emit) {
-      final field = state.data?.inputs
-          .where((f) => f.code == event.code && f.pair)
-          .firstOrNull;
+      final field =
+          (state.editing == null ? state.data?.inputs : state.editInputs)
+              ?.where((f) => f.code == event.code && f.pair)
+              .firstOrNull;
       if (field == null) return;
       final changed = _interpret.pressure(
         field,
@@ -74,8 +93,8 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
         state.copyWith(
           status: LoadStatus.success,
           data: data,
-          entries: const {},
-          pain: () => null,
+          entries: state.editing == null ? const {} : state.entries,
+          pain: () => state.editing == null ? null : state.pain,
         ),
       ),
     );
@@ -85,12 +104,13 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
     final data = state.data;
     if (data == null) return;
     final inputs = [
-      for (final f in data.inputs)
+      for (final f in state.editing == null ? data.inputs : state.editInputs)
         f.code == event.code ? _interpret(f, event.text) : f,
     ];
     emit(
       state.copyWith(
-        data: data.withInputs(inputs, data.pain),
+        data: state.editing == null ? data.withInputs(inputs, data.pain) : data,
+        editInputs: state.editing == null ? state.editInputs : inputs,
         entries: {...state.entries, event.code: event.text},
       ),
     );
@@ -112,8 +132,12 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
       ),
     );
     final result = await _record((
-      VitalsEntry(values: state.entries, pain: state.pain),
-      data.inputs,
+      VitalsEntry(
+        values: state.entries,
+        pain: state.pain,
+        readingId: state.editing?.id,
+      ),
+      state.editing == null ? data.inputs : state.editInputs,
     ));
     final failure = result.fold((f) => f, (_) => null);
     if (failure != null) {
@@ -125,6 +149,7 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
       );
       return;
     }
+    emit(state.copyWith(editing: () => null, editInputs: const []));
     await _load(emit);
     emit(state.copyWith(submitStatus: LoadStatus.success));
   }

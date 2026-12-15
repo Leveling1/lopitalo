@@ -37,6 +37,85 @@ void main() {
   });
   tearDown(() async => s.dispose());
 
+  test(
+    'correction : original conservé, lectures et courbes corrigées',
+    () async {
+      await patientsSource(s).admit(fakeAdmission());
+      await source.record({
+        'temp': (39, null),
+        'bp': (120, 80),
+        'pain': (3, null),
+      });
+      final db = s.t.manager.db;
+      final original = await db.select(db.vitalReadings).getSingle();
+      final originalValues = await db.select(db.vitalValues).get();
+      final beforeSeen = await s.reader.lastSeen(original.patientId);
+      await source.record({'temp': (37, null)}, readingId: original.id);
+      var data = await source.readData();
+      expect(data.readingCount, 1);
+      expect(data.history.single.id, original.id);
+      expect(
+        data.history.single.details.map((v) => v.$1),
+        contains('Température'),
+      );
+      expect(data.series.firstWhere((v) => v.code == 'temp').values, [37]);
+      expect(data.lastPressure, '120/80 mmHg');
+      expect(data.pain, 3);
+      expect(
+        data.inputs.firstWhere((v) => v.code == 'temp').placeholder,
+        '37,0',
+      );
+      final latest = (await s.reader.latestReading(original.patientId))!;
+      expect(latest.$1.id, original.id);
+      expect(
+        latest.$2.firstWhere((v) => v.parameter.code == 'temp').text,
+        '37,0 °C',
+      );
+      expect(await s.reader.lastSeen(original.patientId), beforeSeen);
+      expect(
+        await (db.select(
+          db.vitalReadings,
+        )..where((r) => r.id.equals(original.id))).getSingle(),
+        original,
+      );
+      expect(
+        await (db.select(
+          db.vitalValues,
+        )..where((v) => v.readingId.equals(original.id))).get(),
+        originalValues,
+      );
+      await source.record({'temp': (38, null)}, readingId: original.id);
+      data = await source.readData();
+      expect(data.readingCount, 1);
+      expect(data.series.firstWhere((v) => v.code == 'temp').values, [38]);
+      expect(
+        data.inputs.firstWhere((v) => v.code == 'temp').placeholder,
+        '38,0',
+      );
+      expect(await db.select(db.vitalReadings).get(), hasLength(3));
+    },
+  );
+
+  test(
+    'correction refusée pour un autre patient ou un séjour terminé',
+    () async {
+      final patients = patientsSource(s);
+      final admission = await patients.admit(fakeAdmission());
+      await source.record({'temp': (39, null)});
+      final original = (await source.readData()).history.single;
+      await patients.discharge(admission, 'Sortie');
+      await expectLater(
+        source.record({'temp': (37, null)}, readingId: original.id),
+        throwsA(isA<NoOpenPatientException>()),
+      );
+      await patients.admit(fakeAdmission());
+      await expectLater(
+        source.record({'temp': (37, null)}, readingId: original.id),
+        throwsA(isA<NoOpenPatientException>()),
+      );
+    },
+  );
+
   test('aucun dossier ouvert : refus', () async {
     await expectLater(
       source.readData(),

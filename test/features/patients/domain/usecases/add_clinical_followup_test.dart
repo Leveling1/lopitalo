@@ -19,6 +19,51 @@ void main() {
   });
   tearDown(() => s.dispose());
 
+  test(
+    'refuse une correction vide, étrangère ou visant une autre rubrique',
+    () async {
+      final source = patientsSource(s);
+      final id = await source.admit(fakeAdmission());
+      await add(
+        ClinicalFollowupInput(id, {
+          ClinicalSection.diagnosis: 'Diagnostic fictif',
+        }),
+      );
+      final entry = (await source.readData(
+        id,
+      )).selected!.clinicalHistory.single;
+      for (final input in [
+        ClinicalFollowupInput(id, {
+          ClinicalSection.diagnosis: ' ',
+        }, editEntryId: entry.id),
+        ClinicalFollowupInput(id, {
+          ClinicalSection.treatment: 'Texte fictif',
+        }, editEntryId: entry.id),
+        ClinicalFollowupInput(id, {
+          ClinicalSection.diagnosis: 'Texte fictif',
+        }, editEntryId: 'inconnu'),
+      ]) {
+        expect(
+          (await add(input)).fold((f) => f, (_) => null),
+          isA<ValidationFailure>(),
+        );
+      }
+      final other = await source.admit(fakeAdmission());
+      expect(
+        (await add(
+          ClinicalFollowupInput(other, {
+            ClinicalSection.diagnosis: 'Texte fictif',
+          }, editEntryId: entry.id),
+        )).isLeft(),
+        isTrue,
+      );
+      expect(
+        (await source.readData(id)).selected!.clinicalHistory.single.content,
+        'Diagnostic fictif',
+      );
+    },
+  );
+
   test('refuse une saisie vide sans écrire', () async {
     final id = await patientsSource(s).admit(fakeAdmission());
     final result = await add(

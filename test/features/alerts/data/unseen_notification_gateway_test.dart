@@ -12,6 +12,7 @@ void main() {
   const channel = SystemUnseenNotificationGateway.channel;
   late List<MethodCall> calls;
   late bool allowed;
+  late bool exactAllowed;
   late List<int> pending;
   setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -19,6 +20,7 @@ void main() {
     calls = [];
     pending = [30000000, 40000000, 20261213, 42];
     allowed = true;
+    exactAllowed = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           calls.add(call);
@@ -27,6 +29,8 @@ void main() {
             'requestNotificationsPermission' ||
             'areNotificationsEnabled' => allowed,
             'requestPermissions' => allowed,
+            'canScheduleExactNotifications' ||
+            'requestExactAlarmsPermission' => exactAllowed,
             'checkPermissions' => {
               'isEnabled': allowed,
               'isAlertEnabled': allowed,
@@ -57,9 +61,87 @@ void main() {
       expect(args['calledAt'], first.millisecondsSinceEpoch);
       expect(args['repeatIntervalMilliseconds'], 900000);
       final details = args['platformSpecifics'] as Map;
-      expect(details['scheduleMode'], 'inexactAllowWhileIdle');
+      expect(details['scheduleMode'], 'exactAllowWhileIdle');
       expect(details['channelId'], 'unseen_patients_v1');
       expect(args['payload'], isEmpty);
+    },
+  );
+
+  test('refus des alarmes exactes puis autorisation rétablie', () async {
+    exactAllowed = false;
+    final gateway = SystemUnseenNotificationGateway();
+    await gateway.prepare();
+    await gateway.schedule(
+      30000001,
+      DateTime.utc(2099),
+      const Duration(minutes: 1),
+    );
+    expect(
+      calls.last.arguments['platformSpecifics']['scheduleMode'],
+      'inexactAllowWhileIdle',
+    );
+    exactAllowed = true;
+    await gateway.prepare();
+    await gateway.schedule(
+      30000001,
+      DateTime.utc(2099),
+      const Duration(minutes: 1),
+    );
+    expect(
+      calls.last.arguments['platformSpecifics']['scheduleMode'],
+      'exactAllowWhileIdle',
+    );
+    expect(
+      calls.where((c) => c.method == 'requestExactAlarmsPermission'),
+      hasLength(1),
+    );
+  });
+
+  test(
+    'Android : migration, délai de 1 minute et restauration système',
+    () async {
+      final now = DateTime.utc(2099, 12, 15, 10);
+      final clinic = await ClinicStack.create();
+      addTearDown(clinic.dispose);
+      await patientsSource(clinic, now: now).admit(fakeAdmission());
+      final stay = await clinic.reader.stay(clinic.clinical.admissionId!);
+      await clinic.t.writer.update('priority_levels', stay.priority!.id, {
+        'default_unseen_delay_min': 1,
+      });
+      final gateway = SystemUnseenNotificationGateway(now: () => now);
+      final source = UnseenNotificationsLocalDataSource(
+        manager: clinic.t.manager,
+        current: clinic.current,
+        reader: clinic.reader,
+        gateway: gateway,
+        now: () => now,
+      );
+      final repeats = calls.where(
+        (c) => c.method == 'periodicallyShowWithDuration',
+      );
+      exactAllowed = false;
+      pending = [];
+      await source.reconcile();
+      expect(
+        repeats.single.arguments['calledAt'],
+        now.add(const Duration(minutes: 1)).millisecondsSinceEpoch,
+      );
+      expect(repeats.single.arguments['repeatIntervalMilliseconds'], 60000);
+      pending.add(repeats.single.arguments['id'] as int);
+      exactAllowed = true;
+      await source.reconcile();
+      expect(repeats, hasLength(2));
+      expect(calls.where((c) => c.method == 'cancel'), hasLength(1));
+      expect(
+        repeats.last.arguments['platformSpecifics']['scheduleMode'],
+        'exactAllowWhileIdle',
+      );
+      pending = [repeats.last.arguments['id'] as int];
+      await source.reconcile();
+      expect(repeats, hasLength(2));
+      pending.clear();
+      await source.reconcile();
+      expect(repeats, hasLength(3));
     },
   );
 
@@ -88,7 +170,11 @@ void main() {
       final gateway = SystemUnseenNotificationGateway(requestPermission: false);
       expect(await gateway.prepare(), isTrue);
       expect(
-        calls.where((c) => c.method == 'requestNotificationsPermission'),
+        calls.where(
+          (c) =>
+              c.method == 'requestNotificationsPermission' ||
+              c.method == 'requestExactAlarmsPermission',
+        ),
         isEmpty,
       );
     },
@@ -103,6 +189,23 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       IOSFlutterLocalNotificationsPlugin.registerWith();
       gateway = SystemUnseenNotificationGateway(now: () => now);
+    });
+
+    test('1 minute : cadence iOS et présentation au premier plan', () async {
+      await gateway.prepare();
+      await gateway.schedule(
+        id,
+        now.add(const Duration(minutes: 1)),
+        const Duration(minutes: 1),
+      );
+      final args = calls.last.arguments as Map;
+      expect(calls.last.method, 'periodicallyShowWithDuration');
+      expect(args['repeatIntervalMilliseconds'], 60000);
+      expect(args['platformSpecifics']['presentAlert'], isTrue);
+      expect(args['platformSpecifics']['presentSound'], isTrue);
+      expect(gateway.hasSchedule(id), isTrue);
+      await gateway.cancel(id);
+      expect(gateway.hasSchedule(id), isFalse);
     });
 
     test('10 minutes hors ligne, sans demande en arrière-plan', () async {

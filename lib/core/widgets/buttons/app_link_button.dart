@@ -48,7 +48,12 @@ class AppLinkButton extends StatelessWidget {
         child: Pressable(
           onTap: onPressed,
           semanticLabel: label,
-          builder: (context, _) => Container(
+          builder: (context, pressed) => Container(
+            decoration: AppShapes.box(
+              color: pressed
+                  ? context.palette.surfaceTint
+                  : context.palette.transparent,
+            ),
             constraints: dense
                 ? null
                 : const BoxConstraints(

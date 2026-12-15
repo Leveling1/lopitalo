@@ -1,3 +1,4 @@
+import 'clinical_followup_store.dart';
 import 'package:lopitalo/features/ward/domain/entities/location_order.dart';
 import 'patient_transmissions_reader.dart';
 import 'pediatric_admission_store.dart';
@@ -185,6 +186,10 @@ class PatientsLocalDataSource {
     final delay = s.unseenDelayMin;
     final note = await _lastNote(p.id);
     final history = await _clinicalHistory(a.id);
+    final sheets = <String, List<ClinicalEntry>>{};
+    for (final entry in history) {
+      sheets.putIfAbsent(entry.sheetId, () => []).add(entry);
+    }
     final statuses =
         await (_db.select(_db.admissionStatuses)
               ..where((x) => x.deletedAt.isNull() & x.baseState.equals('ended'))
@@ -216,6 +221,14 @@ class PatientsLocalDataSource {
           a.dischargedAt == null &&
           (_current.valueOrNull?.can(Permissions.notesWrite) ?? false),
       clinicalHistory: history,
+      clinicalSheets: [
+        for (final sheet in sheets.entries)
+          ClinicalFollowupSheetData(
+            sheet.key,
+            sheet.value.first.date,
+            sheet.value,
+          ),
+      ],
       clinicalSummary: [
         for (final section in ClinicalSection.values)
           if (history.where((e) => e.section == section).firstOrNull
@@ -608,43 +621,8 @@ class PatientsLocalDataSource {
     return admissionId;
   }
 
-  Future<List<ClinicalEntry>> _clinicalHistory(String admissionId) async {
-    final notes =
-        await (_db.select(_db.clinicalNotes)
-              ..where(
-                (n) =>
-                    n.deletedAt.isNull() &
-                    n.admissionId.equals(admissionId) &
-                    n.kind.isIn(ClinicalSection.values.map((s) => s.code)),
-              )
-              ..orderBy([
-                (n) => OrderingTerm.desc(n.writtenAt),
-                (n) => OrderingTerm.desc(n.createdAt),
-                (n) => OrderingTerm.desc(n.id),
-              ]))
-            .get();
-    final authors = <String?, String>{};
-    final entries = <ClinicalEntry>[];
-    for (final note in notes) {
-      if (note.content.trim().isEmpty) continue;
-      final author = authors[note.createdBy] ??= await _reader.fullName(
-        note.createdBy,
-      );
-      entries.add(
-        ClinicalEntry(
-          section: ClinicalSection.values.firstWhere(
-            (s) => s.code == note.kind,
-          ),
-          content: note.content,
-          meta: [
-            ClinicalFormat.dateTime(note.writtenAt),
-            author,
-          ].where((s) => s.isNotEmpty).join(' · '),
-        ),
-      );
-    }
-    return entries;
-  }
+  Future<List<ClinicalEntry>> _clinicalHistory(String admissionId) =>
+      ClinicalFollowupStore(_db, _reader).read(admissionId);
 
   Future<void> addClinicalFollowup(ClinicalFollowupInput input) async {
     final stay = await _reader.stay(input.admissionId);
@@ -672,6 +650,23 @@ class PatientsLocalDataSource {
     if (input.priorityId != null && level == null) {
       throw const PatientActionException('Ce statut n’est plus disponible.');
     }
+    final store = ClinicalFollowupStore(_db, _reader);
+    final target = input.editEntryId == null
+        ? null
+        : (await store.read(
+            input.admissionId,
+          )).where((e) => e.id == input.editEntryId).firstOrNull;
+    if (input.editEntryId != null &&
+        (target == null ||
+            target.section == ClinicalSection.priority ||
+            input.priorityId != null ||
+            input.values.length != 1 ||
+            !input.values.containsKey(target.section))) {
+      throw const PatientActionException(
+        'Cette information n’est plus modifiable.',
+      );
+    }
+    final sheetId = target?.sheetId ?? LocalWriter.newId();
     final now = _now().toUtc();
     await _writer.transaction(() async {
       if (level != null && level.$1.id != stay.admission.priorityLevelId) {
@@ -683,7 +678,7 @@ class PatientsLocalDataSource {
           'admission_id': input.admissionId,
           'unit_id': stay.admission.unitId,
           'kind': ClinicalSection.priority.code,
-          'content': '${stay.priority?.name ?? '—'} → ${level.$1.name}',
+          'content': ClinicalFollowupStore.encode(sheetId, level.$1.name),
           'written_at': now,
         });
       }
@@ -693,7 +688,11 @@ class PatientsLocalDataSource {
           'admission_id': input.admissionId,
           'unit_id': stay.admission.unitId,
           'kind': entry.key.code,
-          'content': entry.value.trim(),
+          'content': ClinicalFollowupStore.encode(
+            sheetId,
+            entry.value.trim(),
+            target: target?.id,
+          ),
           'written_at': now,
         });
       }

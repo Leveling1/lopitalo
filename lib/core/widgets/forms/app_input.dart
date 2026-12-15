@@ -224,7 +224,10 @@ class _AppInputState extends State<AppInput> {
                 onTap: () => setState(() => _hidden = !_hidden),
                 builder: (context, _) => Padding(
                   padding: const EdgeInsets.all(AppDimens.space12),
-                  child: AppIcon(AppIcons.eye, color: p.ink),
+                  child: AppIcon(
+                    _hidden ? AppIcons.eye : AppIcons.eyeOff,
+                    color: p.ink,
+                  ),
                 ),
               ),
             if (widget.trailingIcon != null) ...[

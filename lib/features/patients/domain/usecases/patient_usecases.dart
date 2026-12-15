@@ -129,6 +129,15 @@ class AddClinicalFollowup extends UseCase<Unit, ClinicalFollowupInput> {
         ),
       );
     }
+    if (input.editEntryId != null &&
+        (input.editEntryId!.isEmpty ||
+            input.priorityId != null ||
+            input.values.length != 1 ||
+            input.values.values.single.trim().isEmpty)) {
+      return const Left(
+        ValidationFailure('Renseignez l’information à corriger.'),
+      );
+    }
     if (input.priorityId != null) {
       final denied = _current.deniedUnless({Permissions.patientAdmit});
       if (denied != null) return Left(denied);

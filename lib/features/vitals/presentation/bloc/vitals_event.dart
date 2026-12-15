@@ -55,3 +55,11 @@ final class VitalPainChanged extends VitalsEvent {
 final class VitalsSubmitted extends VitalsEvent {
   const VitalsSubmitted();
 }
+
+/// Ouvre ou annule le brouillon de correction, sans écrire en base.
+final class VitalsEditStarted extends VitalsEvent {
+  const VitalsEditStarted(this.entry);
+  final ReadingEntry? entry;
+  @override
+  List<Object?> get props => [entry];
+}

@@ -14,6 +14,7 @@ import 'package:lopitalo/features/patients/presentation/widgets/clinical_followu
 import 'package:lopitalo/core/widgets/navigation/app_tabs.dart';
 import 'package:lopitalo/core/widgets/forms/priority_option.dart';
 import 'package:lopitalo/features/patients/presentation/widgets/patient_edit_sheet.dart';
+import 'package:lopitalo/features/patients/presentation/widgets/patient_status_sheet.dart';
 import '../../../../support/clinic_stack.dart';
 import '../../patients_test_stack.dart';
 import '../../../../support/session_fixture.dart';
@@ -91,11 +92,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PatientEditSheet), findsNothing);
       expect(find.text('Fictif Paul'), findsOneWidget);
-      await tester.ensureVisible(find.text('Suivi clinique').first);
-      await tester.tap(find.text('Suivi clinique').first);
+      await tester.tap(find.bySemanticsLabel('Plus'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ajouter un suivi clinique'));
+      await tester.tap(find.text('Modifier le statut'));
       await tester.pumpAndSettle();
+      expect(find.byType(PatientStatusSheet), findsOneWidget);
+      final originalPriority = bloc.state.data!.selected!.priorityId;
       final level = bloc.state.data!.selected!.priorityLevels.firstWhere(
         (l) => l.id != bloc.state.data!.selected!.priorityId,
       );
@@ -104,17 +106,38 @@ void main() {
       );
       await tester.ensureVisible(option);
       await tester.tap(option);
-      await tester.ensureVisible(find.text('Enregistrer'));
+      expect(bloc.state.data!.selected!.priorityId, originalPriority);
+      await tester.ensureVisible(find.text('Annuler'));
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+      expect(bloc.state.data!.selected!.priorityId, originalPriority);
+      await tester.tap(find.bySemanticsLabel('Plus'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Modifier le statut'));
+      await tester.pumpAndSettle();
+      final selected = tester
+          .widgetList<PriorityOption>(find.byType(PriorityOption))
+          .singleWhere((option) => option.selected);
+      expect(selected.label, bloc.state.data!.selected!.priority);
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await tester.ensureVisible(find.text('Valider la modification'));
       saved = bloc.stream.firstWhere(
         (s) =>
             s.action == PatientAction.clinical &&
             s.actionStatus == LoadStatus.success,
       );
-      await tester.tap(find.text('Enregistrer'));
+      await tester.tap(find.text('Valider la modification'));
       await tester.pump();
       await tester.runAsync(() => saved.timeout(const Duration(seconds: 15)));
       await tester.pumpAndSettle();
       expect(bloc.state.data!.selected!.priority, level.label);
+      expect(find.byType(PatientStatusSheet), findsNothing);
+      await tester.ensureVisible(find.text('Suivi clinique').first);
+      await tester.tap(find.text('Suivi clinique').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Ouvrir la fiche'));
+      await tester.pumpAndSettle();
       expect(find.text('Statut du patient'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -146,6 +169,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ClinicalFollowupSheet), findsOneWidget);
       expect(find.byType(AppInput), findsNWidgets(4));
+      expect(find.byType(PriorityOption), findsNothing);
+      expect(find.text('Statut du patient'), findsNothing);
       await tester.enterText(
         find.byType(TextField).first,
         'Observation fictive',
@@ -161,12 +186,42 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(find.byType(ClinicalFollowupSheet), findsNothing);
+      expect(find.text('Observation fictive'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Ouvrir la fiche'));
+      await tester.pumpAndSettle();
       expect(find.text('Observation fictive'), findsOneWidget);
+      await tester.tap(
+        find.bySemanticsLabel('Modifier ${ClinicalSection.subjective.label}'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AppInput), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Observation fictive',
+      );
+      await tester.enterText(
+        find.byType(TextField),
+        'Observation corrigée fictive',
+      );
+      await tester.ensureVisible(find.text('Enregistrer'));
+      final corrected = bloc.stream.firstWhere(
+        (s) => s.actionStatus == LoadStatus.success,
+      );
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pump();
+      await tester.runAsync(
+        () => corrected.timeout(const Duration(seconds: 15)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Observation corrigée fictive'), findsOneWidget);
+      expect(find.text('Observation fictive'), findsNothing);
       await tester.ensureVisible(find.text('Résumé'));
       await tester.tap(find.text('Résumé'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(ClinicalFollowupSummary));
       await tester.pumpAndSettle();
+      expect(find.text('Observation corrigée fictive'), findsOneWidget);
+      expect(find.text('Observation fictive'), findsNothing);
       expect(find.text(ClinicalSection.subjective.label), findsOneWidget);
       expect(find.text(ClinicalSection.diagnosis.label), findsNothing);
       expect(find.text(ClinicalSection.treatment.label), findsNothing);

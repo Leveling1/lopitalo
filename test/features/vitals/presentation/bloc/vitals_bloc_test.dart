@@ -66,6 +66,47 @@ void main() {
     expect(empty.data!.readingCount, 1);
   });
 
+  test(
+    'correction préremplie, annulation et validation sans nouveau relevé',
+    () async {
+      await patientsSource(s).admit(fakeAdmission());
+      await next((s) => s.status == LoadStatus.success && s.data != null);
+      bloc.add(const VitalInputChanged('temp', '39'));
+      await next((s) => s.entries['temp'] == '39');
+      bloc.add(const VitalsSubmitted());
+      final recorded = await next((s) => s.submitStatus == LoadStatus.success);
+      final entry = recorded.data!.history.single;
+      bloc.add(VitalsEditStarted(entry));
+      final editing = await next((s) => s.editing != null);
+      expect(editing.entries['temp'], '39,0');
+      bloc.add(const VitalInputChanged('temp', '37'));
+      await next((s) => s.entries['temp'] == '37');
+      bloc.add(const VitalsEditStarted(null));
+      final canceled = await next((s) => s.editing == null);
+      expect(canceled.data!.series.firstWhere((s) => s.code == 'temp').values, [
+        39,
+      ]);
+      bloc.add(VitalsEditStarted(entry));
+      await next((s) => s.editing != null);
+      bloc.add(const VitalInputChanged('temp', 'invalide'));
+      await next((s) => s.entries['temp'] == 'invalide');
+      bloc.add(const VitalsSubmitted());
+      final failed = await next((s) => s.submitStatus == LoadStatus.failure);
+      expect(failed.editing?.id, entry.id);
+      bloc.add(const VitalInputChanged('temp', '37'));
+      await next((s) => s.entries['temp'] == '37');
+      bloc.add(const VitalsSubmitted());
+      final corrected = await next((s) => s.submitStatus == LoadStatus.success);
+      expect(corrected.data!.readingCount, 1);
+      expect(corrected.data!.history.single.id, entry.id);
+      expect(
+        corrected.data!.series.firstWhere((s) => s.code == 'temp').values,
+        [37],
+      );
+      expect(corrected.editing, isNull);
+    },
+  );
+
   test('relevé vide : message', () async {
     await patientsSource(s).admit(fakeAdmission());
     await next((x) => x.status == LoadStatus.success && x.data != null);

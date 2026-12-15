@@ -79,22 +79,39 @@ class UnseenNotificationsLocalDataSource {
         }
       }
     }
-    for (final row in saved) {
-      if (!desired.containsKey(row.refId)) await _cancel(db, row.osId);
+    if (desired.isEmpty) {
+      for (final row in saved) {
+        await _cancel(db, row.osId);
+      }
+      return;
     }
-    if (desired.isEmpty) return;
     if (!await gateway.prepare()) {
       for (final row in saved) {
         await _cancel(db, row.osId);
       }
       return;
     }
+    final system = gateway;
+    if (system is SystemUnseenNotificationGateway) {
+      final revision = system.scheduleRevision;
+      final dates = {...desired};
+      final durations = {...intervals};
+      desired.clear();
+      intervals.clear();
+      for (final entry in dates.entries) {
+        final key = jsonEncode([entry.key, revision]);
+        desired[key] = entry.value;
+        intervals[key] = durations[entry.key]!;
+      }
+    }
+    for (final row in saved) {
+      if (!desired.containsKey(row.refId)) await _cancel(db, row.osId);
+    }
     // Allocation persistée sans hachage : aucune collision entre deux séjours.
     final used = {
       for (final row in await db.select(db.scheduledNotifications).get())
         row.osId,
     };
-    final system = gateway;
     final byRef = {for (final row in saved) row.refId: row};
     final entries = desired.entries.toList()
       ..sort((a, b) => a.value.compareTo(b.value));
@@ -105,7 +122,7 @@ class UnseenNotificationsLocalDataSource {
             system.hasSchedule(existing.osId)) {
           continue;
         }
-        // Une alarme retirée par iOS doit pouvoir être restaurée.
+        // Une alarme retirée par le système doit pouvoir être restaurée.
         await _cancel(db, existing.osId);
         used.remove(existing.osId);
       }

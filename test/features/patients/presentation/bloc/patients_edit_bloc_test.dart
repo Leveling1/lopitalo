@@ -82,6 +82,33 @@ void main() {
     },
   );
 
+  test('la correction recharge la fiche existante et le résumé', () async {
+    final source = patientsSource(s);
+    final id = await source.admit(fakeAdmission());
+    await source.addClinicalFollowup(
+      ClinicalFollowupInput(id, {
+        ClinicalSection.diagnosis: 'Diagnostic fictif initial',
+      }),
+    );
+    bloc.add(const PatientsRequested());
+    final loaded = await next((x) => x.status == LoadStatus.success);
+    final entry = loaded.data!.selected!.clinicalSummary.single;
+    bloc.add(
+      ClinicalFollowupAdded(
+        ClinicalFollowupInput(id, {
+          entry.section: 'Diagnostic fictif corrigé',
+        }, editEntryId: entry.id),
+      ),
+    );
+    final saved = await next((x) => x.actionStatus == LoadStatus.success);
+    expect(saved.data!.selected!.clinicalSheets, hasLength(1));
+    expect(
+      saved.data!.selected!.clinicalSummary.single.content,
+      'Diagnostic fictif corrigé',
+    );
+    expect(saved.data!.selected!.clinicalHistory.single.id, entry.id);
+  });
+
   test('le changement de statut recharge la priorité dans la liste', () async {
     final id = await patientsSource(s).admit(fakeAdmission());
     bloc.add(const PatientsRequested());

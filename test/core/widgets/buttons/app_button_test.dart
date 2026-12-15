@@ -53,6 +53,44 @@ void main() {
     }
   }
 
+  for (final style in AppButtonStyle.values) {
+    testWidgets('$style : retour visuel pendant l’appui sans animation', (
+      tester,
+    ) async {
+      var calls = 0;
+      await pumpButton(
+        tester,
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: AppButton(
+            label: 'Action',
+            style: style,
+            onPressed: () => calls++,
+          ),
+        ),
+      );
+      final surface = find.descendant(
+        of: find.byType(AppButton),
+        matching: find.byType(AnimatedContainer),
+      );
+      Color? background() =>
+          (tester.widget<AnimatedContainer>(surface).decoration
+                  as ShapeDecoration)
+              .color;
+      final idle = background();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(AppButton)),
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(background(), isNot(idle));
+      expect(calls, 0);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(background(), idle);
+      expect(calls, 1);
+    });
+  }
+
   testWidgets('chargement annoncé comme bouton indisponible', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpButton(

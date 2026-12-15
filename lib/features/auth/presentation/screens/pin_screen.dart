@@ -89,11 +89,16 @@ class _PinScreenState extends State<PinScreen> {
                           ),
                         ),
                         const SizedBox(height: AppDimens.space20),
-                        AppButton(
-                          label: 'Déverrouiller',
-                          icon: AppIcons.lock,
-                          expand: true,
-                          onPressed: _unlock,
+                        BlocSelector<AuthBloc, AuthState, bool>(
+                          selector: (state) =>
+                              state.signInStatus == LoadStatus.loading,
+                          builder: (context, busy) => AppButton(
+                            label: 'Déverrouiller',
+                            isLoading: busy,
+                            icon: AppIcons.lock,
+                            expand: true,
+                            onPressed: _unlock,
+                          ),
                         ),
                         const Spacer(),
                         Padding(

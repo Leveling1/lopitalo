@@ -56,6 +56,47 @@ Le journal partagé conserve les valeurs signées, y compris les empreintes util
 
 L'ancienne variante d'activation sans clé publique reste disponible pour compatibilité avec les anciens clients, mais ne fournit pas de reçu d'enrôlement serveur. Ces appareils peuvent être enrôlés par Wi-Fi avec un appareil habilité.
 
+## Un seul séjour actif par lit
+
+La migration `20261215190353_enforce_single_bed_occupancy.sql` prépare une
+projection privée `current_bed_occupancies`. Elle retient, pour chaque séjour
+non supprimé et sans date de sortie, la dernière affectation ouverte et non
+supprimée (`started_at DESC`, puis UUID décroissant en cas d'égalité). Les
+affectations historiques restent en ajout seul ; aucun `ended_at` n'est réécrit.
+
+Une contrainte unique par établissement et lit est vérifiée à la fin de la
+transaction. Deux admissions concurrentes ne peuvent donc pas réserver le même
+lit, même par une écriture serveur hors RPC. Les déclencheurs actualisent la
+projection à chaque admission et affectation ; ils verrouillent le séjour
+pendant son recalcul. Les transferts libèrent l'ancien lit, les sorties et
+suppressions logiques libèrent le lit courant. Une réouverture ou restauration
+qui recréerait une double occupation est refusée. Un échange de lits dans le
+même lot reste possible si l'état final est valide.
+
+Un conflit provoque PostgreSQL `23505`, contrainte
+`one_active_admission_per_bed`. Toute la transaction de synchronisation est
+annulée, y compris le journal et le flux ; aucun acquittement n'est validé.
+Cela ne résout pas automatiquement deux admissions effectuées hors ligne :
+le lot refusé reste à traiter sur l'appareil. L'affichage d'un conflit métier
+et sa résolution guidée ne sont pas introduits par cette migration.
+
+Avant déploiement, exécuter `supabase/tests/bed_occupancy_preflight.sql` :
+ce contrôle en lecture seule liste les lits en conflit sans identité de patient.
+Les affectations existantes doivent être corrigées par un transfert ou une
+sortie conforme à la situation réelle, puis synchronisées. La migration
+verrouille les écritures pendant sa reprise et échoue entièrement si des
+doublons restent présents ; elle ne choisit aucun séjour à conserver.
+
+Le 15 décembre 2026, le contrôle distant a détecté **deux lits en conflit**.
+Cette migration n'a donc pas été déployée. Les tests
+`supabase/tests/bed_occupancy_checks.sql` et les autres suites SQL passent sur
+une base PostgreSQL 17 locale avec des identités Auth fictives. Deux connexions
+locales concurrentes ont aussi vérifié le refus d'une double occupation et la
+cohérence de deux transferts du même séjour. Un essai de reprise avec des
+doublons fictifs confirme le refus de la migration et l'annulation intégrale de
+sa transaction. Les 675 tests Flutter passent ; aucun fichier Dart suivi n'est
+modifié.
+
 ## Vérifications
 
 - `flutter test` couvre la persistance, les coupures, réponses perdues, acquittements invalides, verrous et reprise, changement de backend, pagination, signatures historiques, copies initiales et numéros définitifs.

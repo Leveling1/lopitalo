@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'vital_reading_versions.dart';
 import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 
 import '../../access/current_account.dart';
@@ -253,22 +254,39 @@ class ClinicalReader {
   Future<(VitalReadingRow, List<ShownVital>)?> latestReading(
     String patientId,
   ) async {
-    final reading =
-        await (_db.select(_db.vitalReadings)
-              ..where(
-                (r) => r.deletedAt.isNull() & r.patientId.equals(patientId),
-              )
-              ..orderBy([(r) => OrderingTerm.desc(r.takenAt)])
-              ..limit(1))
-            .getSingleOrNull();
+    final reading = await VitalReadingVersions(_db).latest(patientId);
     if (reading == null) return null;
     return (reading, await readingValues(reading.id));
   }
 
   Future<List<ShownVital>> readingValues(String readingId) async {
-    final values = await (_db.select(
-      _db.vitalValues,
-    )..where((v) => v.readingId.equals(readingId))).get();
+    var original =
+        await (_db.select(_db.vitalReadings)
+              ..where((r) => r.id.equals(readingId) & r.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (original == null) return [];
+    final target = VitalReadingVersions.target(original);
+    if (target != null) {
+      final correction = original;
+      original =
+          await (_db.select(_db.vitalReadings)
+                ..where((r) => r.id.equals(target) & r.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (original == null ||
+          original.patientId != correction.patientId ||
+          original.admissionId != correction.admissionId ||
+          original.visitId != correction.visitId ||
+          original.takenAt != correction.takenAt ||
+          VitalReadingVersions.target(original) != null) {
+        return [];
+      }
+    }
+    final effective = await VitalReadingVersions(_db).resolve(original);
+    final values =
+        await (_db.select(_db.vitalValues)..where(
+              (v) => v.readingId.equals(effective.id) & v.deletedAt.isNull(),
+            ))
+            .get();
     final parameters = {
       for (final p in await _db.select(_db.vitalParameters).get()) p.id: p,
     };

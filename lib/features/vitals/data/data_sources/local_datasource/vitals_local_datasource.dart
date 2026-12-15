@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:lopitalo/core/database/services/vital_reading_versions.dart';
 import 'package:lopitalo/core/database/services/surveillance_profile_store.dart';
 
 import 'package:drift/drift.dart';
@@ -113,13 +114,8 @@ class VitalsLocalDataSource {
     final ranges = {
       for (final p in parameters) p.id: await _reader.rangeFor(p, patient, now),
     };
-    final readings =
-        await (_db.select(_db.vitalReadings)
-              ..where(
-                (r) => r.deletedAt.isNull() & r.patientId.equals(patient.id),
-              )
-              ..orderBy([(r) => OrderingTerm.desc(r.takenAt)]))
-            .get();
+    final readings = await VitalReadingVersions(_db).readings(patient.id);
+    final accessibleUnits = await _reader.careUnits();
     final values = {
       for (final r in readings.take(40))
         r.id: await _reader.readingValues(r.id),
@@ -190,9 +186,42 @@ class VitalsLocalDataSource {
             await _reader.shortName(r.takenBy),
             [
               for (final v in values[r.id] ?? const <ShownVital>[])
-                if (charted.any((p) => p.id == v.parameter.id))
-                  (v.text, v.flag?.isAlert ?? false),
+                (v.text, v.flag?.isAlert ?? false),
             ],
+            id: r.id,
+            canEdit:
+                stay != null &&
+                r.admissionId == stay.admission.id &&
+                accessibleUnits.any((u) => u.id == stay.admission.unitId),
+            details: [
+              for (final v in values[r.id] ?? const <ShownVital>[])
+                (
+                  v.parameter.name,
+                  v.parameter.valueType == 'pair'
+                      ? '${v.text} ${v.parameter.unit ?? ''}'.trim()
+                      : v.text,
+                  v.flag?.label() ?? '',
+                  v.flag?.isAlert ?? false,
+                ),
+            ],
+            inputs: [
+              for (final v in values[r.id] ?? const <ShownVital>[])
+                if (v.parameter.valueType == 'number' ||
+                    v.parameter.valueType == 'pair')
+                  VitalInputField(
+                    v.parameter.name,
+                    _inputText(v),
+                    v.parameter.unit ?? '',
+                    code: v.parameter.code,
+                    pair: v.parameter.valueType == 'pair',
+                    decimals: v.parameter.decimals,
+                    range: ranges[v.parameter.id] ?? const VitalRange(),
+                  ),
+            ],
+            pain: ClinicalReader.valueOf(
+              values[r.id] ?? [],
+              'pain',
+            )?.value.valueNum?.round(),
           ),
       ],
       tableHeaders: [for (final p in charted) p.shortName ?? p.name],
@@ -213,6 +242,16 @@ class VitalsLocalDataSource {
           ),
       ],
     );
+  }
+
+  static String _inputText(ShownVital shown) {
+    String number(double? value) => value == null
+        ? ''
+        : ClinicalFormat.number(value, shown.parameter.decimals);
+    final first = number(shown.value.valueNum);
+    return shown.parameter.valueType == 'pair'
+        ? '$first / ${number(shown.value.valueNum2)}'
+        : first;
   }
 
   /// Cherche chaque paramètre indépendamment, sans limite d'ancienneté.
@@ -248,8 +287,10 @@ class VitalsLocalDataSource {
       }
       final row = await query.getSingleOrNull();
       if (row == null) continue;
-      final value = row.readTable(values);
-      final first = ClinicalFormat.number(value.valueNum!, parameter.decimals);
+      final effective = await _reader.readingValues(row.readTable(readings).id);
+      final value = ClinicalReader.valueOf(effective, parameter.code)?.value;
+      if (value?.valueNum == null) continue;
+      final first = ClinicalFormat.number(value!.valueNum!, parameter.decimals);
       result[parameter.id] = parameter.valueType == 'pair'
           ? '$first/${ClinicalFormat.number(value.valueNum2!, parameter.decimals)}'
           : first;
@@ -369,31 +410,74 @@ class VitalsLocalDataSource {
 
   /// Enregistre un relevé ; chaque valeur est lue selon les normes du
   /// patient (normale, basse, élevée, critique).
-  Future<void> record(Map<String, (double, double?)> entered) async {
+  Future<void> record(
+    Map<String, (double, double?)> entered, {
+    String? readingId,
+  }) async {
     final now = _now();
     final patient = await _patient();
     final stay = await _reader.openStayOf(patient.id);
-    final parameters = {for (final p in await _parameters()) p.code: p};
-    final rows = <Map<String, Object?>>[];
+    VitalReadingRow? original;
+    if (readingId != null) {
+      original =
+          await (_db.select(_db.vitalReadings)..where(
+                (r) =>
+                    r.id.equals(readingId) &
+                    r.patientId.equals(patient.id) &
+                    r.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      final units = await _reader.careUnits();
+      if (original == null ||
+          VitalReadingVersions.target(original) != null ||
+          stay == null ||
+          original.admissionId != stay.admission.id ||
+          !units.any((u) => u.id == stay.admission.unitId)) {
+        throw const NoOpenPatientException();
+      }
+    }
+    final parameters = {
+      for (final p in await _db.select(_db.vitalParameters).get()) p.code: p,
+    };
+    final rows = <String, Map<String, Object?>>{};
+    if (original != null) {
+      for (final v in await _reader.readingValues(original.id)) {
+        rows[v.parameter.id] = {
+          'parameter_id': v.parameter.id,
+          'value_num': v.value.valueNum,
+          'value_num2': v.value.valueNum2,
+          'value_text': v.value.valueText,
+          'flag': v.value.flag,
+        };
+      }
+    }
     for (final MapEntry(key: code, value: (first, second)) in entered.entries) {
       final p = parameters[code];
       if (p == null) continue;
-      final range = await _reader.rangeFor(p, patient, now);
-      rows.add({
+      final range = await _reader.rangeFor(
+        p,
+        patient,
+        original?.takenAt ?? now,
+      );
+      rows[p.id] = {
         'parameter_id': p.id,
         'value_num': first,
         'value_num2': second,
         'flag': range.evaluate(first)?.code,
-      });
+      };
     }
     await _writer.transaction(() async {
       final readingId = await _writer.insert('vital_readings', {
         'patient_id': patient.id,
-        'admission_id': stay?.admission.id,
-        'taken_at': now.toUtc(),
-        'taken_by': _current.valueOrNull?.accountId,
+        'admission_id': original?.admissionId ?? stay?.admission.id,
+        'visit_id': original?.visitId,
+        'taken_at': (original?.takenAt ?? now).toUtc(),
+        'taken_by': original?.takenBy ?? _current.valueOrNull?.accountId,
+        'note': original == null
+            ? null
+            : VitalReadingVersions.encode(original.id),
       });
-      for (final row in rows) {
+      for (final row in rows.values) {
         await _writer.insert('vital_values', {'reading_id': readingId, ...row});
       }
     });

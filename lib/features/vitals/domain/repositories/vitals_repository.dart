@@ -8,5 +8,8 @@ abstract class VitalsRepository {
   Future<Either<Failure, VitalsData>> getVitalsData();
 
   /// Enregistre un relevé (valeurs déjà lues et vérifiées).
-  Future<Either<Failure, Unit>> record(Map<String, (double, double?)> values);
+  Future<Either<Failure, Unit>> record(
+    Map<String, (double, double?)> values, {
+    String? readingId,
+  });
 }

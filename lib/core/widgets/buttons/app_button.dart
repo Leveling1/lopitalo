@@ -117,7 +117,9 @@ class AppButton extends StatelessWidget {
             width: expand ? double.infinity : null,
             padding: EdgeInsets.symmetric(horizontal: padH),
             decoration: AppShapes.box(
-              color: bg,
+              color: pressed
+                  ? Color.alphaBlend(fg.withValues(alpha: 0.16), bg)
+                  : bg,
               borderColor: border,
               borderWidth: AppDimens.borderStrong,
             ),

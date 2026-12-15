@@ -30,6 +30,13 @@ La migration `20261213190610_backend_sync.sql` ajoute le flux paginé privé, la
 
 `bed_assignments` reste en ajout seul : cette implémentation n'introduit aucune mise à jour de `ended_at`. Les champs personnalisés vérifient leur cible polymorphe et son établissement.
 
+La protection d'un seul séjour actif par lit est préparée dans
+`20261215190353_enforce_single_bed_occupancy.sql` et testée par
+`tests/bed_occupancy_checks.sql`. **Non déployée** : deux lits sont déjà en
+conflit côté serveur et nécessitent une correction des affectations.
+Le contrôle `tests/bed_occupancy_preflight.sql` et les étapes de mise en service
+sont décrits dans [synchronisation-backend.md](../docs/synchronisation-backend.md#un-seul-séjour-actif-par-lit).
+
 ## Vérifications
 
 Les tests de `tests/schema_checks.sql` passent sur Supabase : 42 tables avec RLS, 40 gardes restrictives par établissement, refus des relations entre établissements, des doublons de numéro provisoire, des modifications en ajout seul et des suppressions physiques. Les données fictives sont annulées par `ROLLBACK`. Le contrôle du catalogue confirme 613 colonnes et 237 clés étrangères.

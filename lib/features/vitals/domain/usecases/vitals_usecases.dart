@@ -119,7 +119,16 @@ class RecordVitals extends UseCase<Unit, (VitalsEntry, List<VitalInputField>)> {
     final values = <String, (double, double?)>{};
     for (final field in fields) {
       final text = entry.values[field.code] ?? '';
-      if (text.trim().isEmpty) continue;
+      if (text.trim().isEmpty) {
+        if (entry.readingId != null) {
+          return Left(
+            ValidationFailure(
+              '${field.label} : renseignez la valeur corrigée.',
+            ),
+          );
+        }
+        continue;
+      }
       final parsed = parseVital(text, pair: field.pair);
       if (parsed == null) {
         return Left(ValidationFailure('${field.label} : valeur illisible.'));
@@ -130,6 +139,6 @@ class RecordVitals extends UseCase<Unit, (VitalsEntry, List<VitalInputField>)> {
     if (values.isEmpty) {
       return const Left(ValidationFailure('Saisissez au moins une valeur.'));
     }
-    return _repository.record(values);
+    return _repository.record(values, readingId: entry.readingId);
   }
 }

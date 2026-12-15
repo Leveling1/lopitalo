@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lopitalo/core/enums/enums.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/settings_bloc.dart';
 import '../widgets/settings_feedback.dart';
@@ -25,13 +26,17 @@ class SettingsPrioritiesScreen extends StatelessWidget {
         ),
         footer: FormFooter(
           children: [
-            AppButton(
-              label: 'Enregistrer',
-              onPressed: data.canManageSettings
-                  ? () => context.read<SettingsBloc>().add(
-                      const SettingsPrioritiesSaved(),
-                    )
-                  : null,
+            BlocSelector<SettingsBloc, SettingsState, bool>(
+              selector: (state) => state.actionStatus == LoadStatus.loading,
+              builder: (context, busy) => AppButton(
+                label: 'Enregistrer',
+                isLoading: busy,
+                onPressed: data.canManageSettings
+                    ? () => context.read<SettingsBloc>().add(
+                        const SettingsPrioritiesSaved(),
+                      )
+                    : null,
+              ),
             ),
           ],
         ),

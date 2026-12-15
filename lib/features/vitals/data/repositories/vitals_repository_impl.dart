@@ -16,11 +16,13 @@ class VitalsRepositoryImpl implements VitalsRepository {
       _guard(_local.readData);
 
   @override
-  Future<Either<Failure, Unit>> record(Map<String, (double, double?)> values) =>
-      _guard(() async {
-        await _local.record(values);
-        return unit;
-      });
+  Future<Either<Failure, Unit>> record(
+    Map<String, (double, double?)> values, {
+    String? readingId,
+  }) => _guard(() async {
+    await _local.record(values, readingId: readingId);
+    return unit;
+  });
 
   static Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
     try {
