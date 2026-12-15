@@ -2,6 +2,8 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/errors/app_failures.dart';
+import 'package:lopitalo/core/errors/failure.dart';
+import 'package:lopitalo/core/session/session.dart';
 import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
 import 'package:lopitalo/features/auth/domain/usecases/activate_account.dart';
 import 'package:lopitalo/features/auth/domain/usecases/check_invite_code.dart';
@@ -23,6 +25,18 @@ AuthBloc _bloc(FakeAuthRepository r) => AuthBloc(
   activate: ActivateAccount(r),
   unlock: UnlockSession(r),
 );
+
+class StartupAuthRepository extends FakeAuthRepository {
+  Either<Failure, StartPoint>? startResult;
+  Either<Failure, Session> sessionResult = const Right(fakeSession);
+
+  @override
+  Future<Either<Failure, StartPoint>> getStartPoint() async =>
+      startResult ?? Right(start);
+
+  @override
+  Future<Either<Failure, Session>> currentSession() async => sessionResult;
+}
 
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
 
@@ -61,6 +75,43 @@ void main() {
     await _settle();
     expect(bloc.state.start, StartPoint.home);
     expect(bloc.state.session, fakeSession);
+  });
+
+  for (final failsOnSession in [false, true]) {
+    test('erreur temporaire au démarrage ($failsOnSession) : réessai sans '
+        'redemander les identifiants', () async {
+      final repository = StartupAuthRepository()..start = StartPoint.home;
+      if (failsOnSession) {
+        repository.sessionResult = const Left(StorageFailure());
+      } else {
+        repository.startResult = const Left(StorageFailure());
+      }
+      final startup = _bloc(repository);
+      addTearDown(startup.close);
+      startup.add(const AuthStartRequested());
+      await _settle();
+      expect(startup.state.start, isNull);
+      expect(startup.state.startFailure, isA<StorageFailure>());
+      repository.startResult = null;
+      repository.sessionResult = const Right(fakeSession);
+      startup.add(const AuthStartRequested());
+      await _settle();
+      expect(startup.state.startFailure, isNull);
+      expect(startup.state.start, StartPoint.home);
+      expect(startup.state.session, fakeSession);
+    });
+  }
+
+  test('un accès révoqué au démarrage ne rouvre pas la session', () async {
+    final repository = StartupAuthRepository()
+      ..start = StartPoint.home
+      ..sessionResult = const Left(AccessRevokedFailure('Compte suspendu'));
+    final startup = _bloc(repository);
+    addTearDown(startup.close);
+    startup.add(const AuthStartRequested());
+    await _settle();
+    expect(startup.state.start, StartPoint.signIn);
+    expect(startup.state.session, isNull);
   });
 
   test('connexion réussie', () async {

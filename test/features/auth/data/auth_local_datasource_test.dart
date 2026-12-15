@@ -26,6 +26,7 @@ void main() {
   late TestDatabase t;
   late AuthLocalDataSource auth;
   late _FakeLock lock;
+  late CurrentAccountHolder current;
   late String ownerUsername;
   var clock = DateTime.utc(2027, 1, 14, 8);
 
@@ -34,7 +35,7 @@ void main() {
     t = await TestDatabase.create();
     await t.manager.destroy();
     t.context.clear();
-    final current = CurrentAccountHolder();
+    current = CurrentAccountHolder();
     final sessions = LocalSessionStore(t.manager, t.context);
     final accounts = AccountDirectory(t.manager);
     const hasher = PasswordHasher(params: Argon2Params.fastForTests);
@@ -180,9 +181,17 @@ void main() {
     },
   );
 
+  test('restaure le contexte si la base est déjà ouverte', () async {
+    t.context.clear();
+    current.clear();
+    expect(await auth.readStartPoint(), StartPoint.home);
+    expect((await auth.currentSession()).fullName, 'Testeur Alice');
+  });
+
   test('redémarrage après 90 jours hors ligne : session restaurée', () async {
     await t.manager.close();
     t.context.clear();
+    current.clear();
     clock = clock.add(const Duration(days: 90));
     expect(await auth.readStartPoint(), StartPoint.home);
     expect((await auth.currentSession()).fullName, 'Testeur Alice');
@@ -202,6 +211,7 @@ void main() {
     await auth.signOut();
     await t.manager.close();
     t.context.clear();
+    current.clear();
     clock = clock.add(const Duration(days: 90));
     expect(await auth.readStartPoint(), StartPoint.signIn);
     await expectLater(auth.unlock(), throwsA(isA<PasswordRequiredException>()));
