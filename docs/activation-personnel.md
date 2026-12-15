@@ -26,10 +26,37 @@ Cette copie d’amorçage ne remplace pas la synchronisation clinique serveur. L
 
 Les anciennes images de QR de maquette et les codes qui n’ont jamais été publiés ne peuvent pas être retrouvés sur Internet. Installer la nouvelle version sur les deux téléphones et générer/publier une nouvelle invitation.
 
+## Connexion par téléphone : correction du transfert
+
+La migration `20261215120000_preserve_staff_invitation_phone.sql` conserve
+`contact_phone` pour le seul compte invité. L’export local transmet ce champ,
+la prévisualisation le propose comme identifiant et l’installation le conserve
+pour les connexions hors ligne. Un téléphone absent ou vide laisse le nom
+d’utilisateur comme identifiant. Les mots de passe, empreintes d’activation,
+identifiants du fournisseur et e-mails restent exclus de l’export.
+
+Le défaut précédent supprimait le téléphone à la fois dans l’application et
+dans la fonction SQL de publication. Il faut donc appliquer cette migration
+sur le serveur et mettre à jour l’application de l’administrateur. Pour un
+compte pas encore activé, générer et publier une nouvelle invitation avec cette
+version : republier le même code conserve volontairement son état existant.
+
+Une mise à jour de l’application ne recrée pas un téléphone déjà perdu sur un
+appareil activé. Pour ces comptes, le nom d’utilisateur attribué par
+l’administrateur reste utilisable avec le mot de passe choisi. La copie locale
+doit ensuite recevoir le téléphone enregistré par l’administrateur au moyen de
+la synchronisation ; la migration ne modifie pas les bases des appareils.
+
 ## Vérification
 
 `supabase/tests/staff_activation_sync_checks.sql` vérifie la réception après un curseur existant, les versions avec une horloge décalée, l’absence de secrets dans le flux, la reprise sans doublon et le rattrapage des activations historiques. Exécuter ce fichier avec `psql -v ON_ERROR_STOP=1 -f supabase/tests/staff_activation_sync_checks.sql` : il inclut la migration pour vérifier le rattrapage. Les données fictives et les changements du test sont annulés par `ROLLBACK`.
 
 Les tests Flutter couvrent l’installation sur une base vierge, les droits attribués, la reprise après coupure, la connexion hors ligne, les réponses réseau tardives, la publication et les révocations en attente. Les tests d’écran vérifient le compte et l’établissement avant confirmation sur téléphone, tablette et ordinateur.
+
+Le test de régression de connexion exporte une vraie invitation depuis la base
+de l’administrateur, l’installe sur une autre base, puis vérifie le numéro et le
+mot de passe hors ligne après fermeture et réouverture. Les contrôles SQL
+vérifient la conservation du téléphone à la publication et à la consommation,
+l’identifiant de prévisualisation et le repli sur le nom d’utilisateur.
 
 `supabase/tests/staff_invitation_checks.sql` crée uniquement des données fictives dans une transaction annulée. Il vérifie les droits SQL, l’isolation des établissements, l’expiration, le remplacement, la révocation, la consommation unique, la reprise et le compteur d’essais.

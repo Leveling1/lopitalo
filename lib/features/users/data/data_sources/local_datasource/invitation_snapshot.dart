@@ -12,8 +12,9 @@ class InvitationSnapshot {
     final account = await (db.select(
       db.accounts,
     )..where((a) => a.id.equals(accountId) & a.deletedAt.isNull())).getSingle();
-    if (account.isOwner || account.status != 'pending')
+    if (account.isOwner || account.status != 'pending') {
       throw StateError('Compte non invité.');
+    }
     final tables = <String, Object?>{};
     for (final name in BootstrapTables.names) {
       final table = db.allTables.singleWhere((t) => t.actualTableName == name);
@@ -36,13 +37,13 @@ class InvitationSnapshot {
           {
             for (final column in table.$columns)
               if (![
-                'password_hash',
-                'activation_code_hash',
-                'activation_expires_at',
-                'auth_provider_id',
-                'contact_phone',
-                'email',
-              ].contains(column.name))
+                    'password_hash',
+                    'activation_code_hash',
+                    'activation_expires_at',
+                    'auth_provider_id',
+                    'email',
+                  ].contains(column.name) &&
+                  (column.name != 'contact_phone' || name == 'accounts'))
                 column.name: _value(column, row.data[column.name]),
           },
       ];
@@ -57,11 +58,12 @@ class InvitationSnapshot {
 
   Object? _value(GeneratedColumn column, Object? value) {
     if (value == null) return null;
-    if (column.type == DriftSqlType.dateTime && value is int)
+    if (column.type == DriftSqlType.dateTime && value is int) {
       return DateTime.fromMillisecondsSinceEpoch(
         value * 1000,
         isUtc: true,
       ).toIso8601String();
+    }
     if (column.type == DriftSqlType.bool && value is int) return value != 0;
     return value;
   }

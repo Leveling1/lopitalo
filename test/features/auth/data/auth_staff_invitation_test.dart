@@ -14,7 +14,9 @@ import 'package:lopitalo/features/auth/data/data_sources/remote_datasource/staff
 import 'package:lopitalo/features/auth/data/models/owner_bootstrap.dart';
 import 'package:lopitalo/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
+import 'package:lopitalo/features/users/domain/entities/staff_data.dart';
 import '../../../core/database/test_database.dart';
+import '../../users/staff_test_stack.dart';
 import 'owner_bootstrap_fixture.dart';
 
 const _staffId = '00000000-0000-0000-0000-000000000006';
@@ -90,10 +92,11 @@ class _Invite implements StaffInviteRemoteDataSource {
   @override
   Future<InvitedAccount> check(String code) async {
     checks++;
-    if (offline)
+    if (offline) {
       throw ConnectionExeption(
         message: 'Internet nécessaire à la première activation.',
       );
+    }
     return _preview;
   }
 
@@ -146,6 +149,41 @@ void main() {
     repo = repository();
   });
   tearDown(() => t.dispose());
+
+  test('la vraie copie d’invitation permet la connexion par téléphone '
+      'après activation sur un appareil vierge', () async {
+    final admin = await StaffTestStack.create();
+    addTearDown(admin.dispose);
+    final data = await admin.users.readStaff(null);
+    final issued = await admin.users.createAccount(
+      NewStaff(
+        lastName: 'Fictif',
+        firstName: 'Invitation',
+        phone: '+243000000001',
+        roleId: data.roleIds[1],
+        unitIds: {data.serviceIds.first},
+      ),
+    );
+    final snapshot = await admin.users.invitationSnapshot(issued.accountId);
+    await admin.t.manager.close();
+    // Seule la consommation serveur est simulée ; l’export et l’import
+    // utilisent les vrais datasources des deux appareils.
+    remote.json = Map<String, dynamic>.from(snapshot);
+    final account =
+        ((remote.json['tables'] as Map)['accounts'] as List).single as Map;
+    account['status'] = 'active';
+    account['activated_at'] = DateTime.now().toUtc().toIso8601String();
+    final activated = await repo.activate(issued.code, 'Fictif12345');
+    expect(activated.isRight(), isTrue, reason: activated.toString());
+    await local.signOut();
+    await t.manager.close();
+    t.context.clear();
+    current.clear();
+    remote.offline = true;
+    final signedIn = await repo.signIn('+243 000 000 001', 'Fictif12345');
+    expect(signedIn.isRight(), isTrue, reason: signedIn.toString());
+    expect((await local.readAccessContext()).lastIdentifier, issued.phone);
+  });
 
   test(
     'premier code : prévisualisation distante sans rattachement prématuré',

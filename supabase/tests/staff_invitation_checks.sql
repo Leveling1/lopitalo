@@ -25,7 +25,9 @@ begin
       'exam_types','exam_parameters','alert_rules','custom_fields'])));
   a := d->'tables'->'accounts'->0;
   a := a || jsonb_build_object('id',staff_id,'username','FICTIF-invite','is_owner',false,'status','pending',
-    'last_name','Fictif','first_name','Invitation','deleted_at',null);
+    'last_name','Fictif','first_name','Invitation','deleted_at',null,
+    'contact_phone','+243000000001','password_hash','secret-fictif',
+    'activation_code_hash','code-fictif','auth_provider_id','prive-fictif','email','staff@example.invalid');
   d := jsonb_set(d,'{account_id}',to_jsonb(staff_id));
   d := jsonb_set(d,'{tables,accounts}',jsonb_build_array(a));
   role_id := d->'tables'->'roles'->0->>'id';
@@ -52,7 +54,7 @@ do $$
 declare preview jsonb;
 begin
   preview := public.check_staff_invitation('FICT12');
-  assert preview->>'identifier'='FICTIF-invite', preview::text;
+  assert preview->>'identifier'='+243000000001', preview::text;
   assert preview->>'establishment_name'='Établissement de test';
   assert not (preview ? 'tables');
   assert public.check_staff_invitation('NOPE12')->>'error'='invalid';
@@ -94,6 +96,10 @@ begin
   assert not (bad->'tables' ? 'patients');
   assert bad->'tables'->'accounts'->0->>'password_hash' is null;
   assert not (bad->'tables'->'accounts'->0 ? 'auth_provider_id');
+  assert not (bad->'tables'->'accounts'->0 ? 'email');
+  assert bad->'tables'->'accounts'->0->>'activation_code_hash' is null;
+  assert bad->'tables'->'accounts'->0->>'contact_phone'='+243000000001';
+  assert bad->'tables'->'accounts'->0->>'username'='FICTIF-invite';
   assert public.claim_staff_invitation('FICT12',request)=bad;
   assert public.check_staff_invitation('FICT12')->>'error'='used';
   assert public.claim_staff_invitation('FICT12',gen_random_uuid())->>'error'='used';
@@ -103,7 +109,7 @@ begin
   -- Un nouveau code invalide l'ancien.
   perform public.publish_staff_invitation('FICT13',now()+interval '7 days',d);
   assert public.check_staff_invitation('FICT12')->>'error'='invalid';
-  assert public.check_staff_invitation('FICT13')->>'identifier'='FICTIF-invite';
+  assert public.check_staff_invitation('FICT13')->>'identifier'='+243000000001';
   update private.staff_invitations set expires_at=now()-interval '1 second' where account_id=expected;
   assert public.check_staff_invitation('FICT13')->>'error'='expired';
   perform public.publish_staff_invitation('FICT14',now()+interval '7 days',d);
@@ -117,14 +123,23 @@ begin
   update private.invitation_rate_limits set attempts=60;
   assert public.check_staff_invitation('NOPE12')->>'error'='rate_limited';
   update private.invitation_rate_limits set window_start=now()-interval '2 minutes';
-  assert public.check_staff_invitation('FICT15')->>'identifier'='FICTIF-invite';
+  assert public.check_staff_invitation('FICT15')->>'identifier'='+243000000001';
   -- Le nouveau protocole lie le reçu à la clé, y compris après réémission.
   request := gen_random_uuid();
   assert public.claim_staff_invitation('FICT15',request,encode(decode(repeat('01',32),'hex'),'base64'))->>'account_id'=expected::text;
   assert public.claim_staff_invitation('FICT15',request,encode(decode(repeat('02',32),'hex'),'base64'))->>'error'='used';
+  d := jsonb_set(d,'{tables,accounts,0,contact_phone}','null'::jsonb);
   perform public.publish_staff_invitation('FICT16',now()+interval '7 days',d);
+  assert public.check_staff_invitation('FICT16')->>'identifier'='FICTIF-invite';
   assert (select sync_public_key from private.staff_invitations where account_id=expected) is null;
   assert public.claim_staff_invitation('FICT16',gen_random_uuid(),encode(decode(repeat('02',32),'hex'),'base64'))->>'account_id'=expected::text;
+  d := jsonb_set(d,'{tables,accounts,0,contact_phone}','"   "'::jsonb);
+  perform public.publish_staff_invitation('FICT17',now()+interval '7 days',d);
+  assert public.check_staff_invitation('FICT17')->>'identifier'='FICTIF-invite';
+  -- Compatibilité avec les anciennes applications qui n'exportaient pas le téléphone.
+  d := d #- '{tables,accounts,0,contact_phone}';
+  perform public.publish_staff_invitation('FICT18',now()+interval '7 days',d);
+  assert public.check_staff_invitation('FICT18')->>'identifier'='FICTIF-invite';
 end $$;
 select 'staff invitation checks passed' as result;
 rollback;

@@ -24,8 +24,9 @@ class _Remote implements UsersRemoteDataSource {
     DateTime expiresAt,
     Map<String, Object?> data,
   ) async {
-    if (offline)
+    if (offline) {
       throw ConnectionExeption(message: 'Connectez ce téléphone à Internet.');
+    }
     code = value;
     snapshot = data;
   }
@@ -55,7 +56,7 @@ void main() {
       NewStaff(
         lastName: 'Fictif',
         firstName: 'Invitation',
-        phone: null,
+        phone: '+243000000001',
         roleId: data.roleIds[1],
         unitIds: {data.serviceIds.first},
       ),
@@ -75,6 +76,7 @@ void main() {
       expect((tables['accounts'] as List).single['id'], issued.accountId);
       final account = (tables['accounts'] as List).single as Map;
       expect(account['is_owner'], isFalse);
+      expect(account['contact_phone'], issued.loginIdentifier);
       expect(account['created_at'], isA<String>());
       final serialized = jsonEncode(remote.snapshot);
       expect(serialized, isNot(contains('password_hash')));
