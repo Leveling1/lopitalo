@@ -97,14 +97,36 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthStartRequested event,
     Emitter<AuthState> emit,
   ) async {
+    emit(state.copyWith(startFailure: () => null));
     final result = await _getStartPoint(NoParams());
-    // Base illisible : on repart de la connexion.
+    final failure = result.fold((f) => f, (_) => null);
+    if (failure != null) {
+      if (failure is AccessRevokedFailure ||
+          failure is DeviceWipedFailure ||
+          failure is AuthorizationFailure) {
+        emit(state.copyWith(start: StartPoint.signIn));
+        add(const AuthRequested());
+      } else {
+        emit(state.copyWith(startFailure: () => failure));
+      }
+      return;
+    }
     var start = result.getOrElse(() => StartPoint.signIn);
     Session? session;
     if (start == StartPoint.home) {
       final current = await _getCurrentSession(NoParams());
+      final failure = current.fold((f) => f, (_) => null);
+      if (failure != null) {
+        if (failure is AccessRevokedFailure ||
+            failure is DeviceWipedFailure ||
+            failure is AuthorizationFailure) {
+          start = StartPoint.signIn;
+        } else {
+          emit(state.copyWith(startFailure: () => failure));
+          return;
+        }
+      }
       session = current.fold((_) => null, (s) => s);
-      if (session == null) start = StartPoint.unlock;
     }
     emit(state.copyWith(start: start, session: session));
     add(const AuthRequested());

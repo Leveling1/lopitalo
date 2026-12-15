@@ -64,9 +64,11 @@ class AuthLocalDataSource {
 
   /// Ouvre la base si l'appareil est rattaché. `false` sinon.
   Future<bool> _ready() async {
-    if (_manager.isOpen) return _context.hasValue;
-    if (!await _manager.exists()) return false;
-    await _manager.open();
+    if (_manager.isOpen && _context.hasValue) return true;
+    if (!_manager.isOpen) {
+      if (!await _manager.exists()) return false;
+      await _manager.open();
+    }
     return await _sessions.restore() != null;
   }
 

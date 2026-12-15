@@ -6,6 +6,7 @@ class AuthState extends Equatable {
     this.data,
     this.failure,
     this.start,
+    this.startFailure,
     this.signInStatus = LoadStatus.initial,
     this.session,
     this.inviteStatus = LoadStatus.initial,
@@ -18,6 +19,7 @@ class AuthState extends Equatable {
 
   /// Où commencer au démarrage (`null` tant que ce n'est pas lu).
   final StartPoint? start;
+  final Failure? startFailure;
 
   /// Avancement de la connexion, de l'activation ou du déverrouillage.
   final LoadStatus signInStatus;
@@ -47,6 +49,7 @@ class AuthState extends Equatable {
     AccessContext? data,
     Failure? failure,
     StartPoint? start,
+    Failure? Function()? startFailure,
     LoadStatus? signInStatus,
     Session? session,
     LoadStatus? inviteStatus,
@@ -56,6 +59,7 @@ class AuthState extends Equatable {
     data: data ?? this.data,
     failure: failure ?? this.failure,
     start: start ?? this.start,
+    startFailure: startFailure != null ? startFailure() : this.startFailure,
     signInStatus: signInStatus ?? this.signInStatus,
     session: session ?? this.session,
     inviteStatus: inviteStatus ?? this.inviteStatus,
@@ -68,6 +72,7 @@ class AuthState extends Equatable {
     data,
     failure,
     start,
+    startFailure,
     signInStatus,
     session,
     inviteStatus,
