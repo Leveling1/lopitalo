@@ -35,6 +35,50 @@ void main() {
       bloc.stream.firstWhere(test);
 
   test(
+    'le motif corrigé reste visible même avec un diagnostic actif',
+    () async {
+      final source = patientsSource(s);
+      final id = await source.admit(fakeAdmission());
+      final patient =
+          (await s.t.manager.db.select(s.t.manager.db.patients).get()).single;
+      final diagnosisId = await s.t.writer.insert('diagnoses', {
+        'patient_id': patient.id,
+        'admission_id': id,
+        'label': 'Diagnostic fictif distinct',
+        'is_primary': true,
+        'diagnosed_at': DateTime.now().toUtc(),
+      });
+      bloc.add(const PatientsRequested());
+      final loaded = await next((x) => x.status == LoadStatus.success);
+      final previous = loaded.data!.selected!.editInput!;
+      bloc.add(
+        PatientUpdated(
+          PatientEditInput(
+            admissionId: id,
+            lastName: previous.lastName,
+            firstName: previous.firstName,
+            sex: previous.sex,
+            age: previous.age,
+            contactPhone: previous.contactPhone,
+            reason: 'Motif fictif corrigé',
+          ),
+        ),
+      );
+      final saved = await next((x) => x.actionStatus == LoadStatus.success);
+      expect(saved.data!.selected!.editInput!.reason, 'Motif fictif corrigé');
+      expect(saved.data!.selected!.diagnosis, 'Motif fictif corrigé');
+      expect(saved.data!.patients.single.diagnosis, 'Motif fictif corrigé');
+      expect(saved.results!.single.diagnosis, 'Motif fictif corrigé');
+      final reopened = await source.readData(id);
+      expect(reopened.selected!.diagnosis, 'Motif fictif corrigé');
+      final diagnosis =
+          (await s.t.manager.db.select(s.t.manager.db.diagnoses).get()).single;
+      expect(diagnosis.id, diagnosisId);
+      expect(diagnosis.label, 'Diagnostic fictif distinct');
+    },
+  );
+
+  test(
     'la modification recharge le dossier et recalcule la recherche',
     () async {
       final id = await patientsSource(s).admit(fakeAdmission());

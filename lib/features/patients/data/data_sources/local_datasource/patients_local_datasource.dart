@@ -163,7 +163,8 @@ class PatientsLocalDataSource {
       priority: label,
       priorityOrder: s.priority?.sortOrder ?? -1,
       tone: tone,
-      diagnosis: s.diagnosis,
+      // La colonne « Motif » montre le séjour, pas le diagnostic du patient.
+      diagnosis: s.admission.reason ?? '',
       day: ClinicalFormat.stayDay(s.admission.admittedAt, now),
       temperature: temp == null
           ? '—'
@@ -245,7 +246,7 @@ class PatientsLocalDataSource {
       priority: label,
       tone: tone,
       tags: [if (identity.isNotEmpty) identity, if (doctor.isNotEmpty) doctor],
-      diagnosis: s.diagnosis,
+      diagnosis: a.reason ?? '',
       stay: _stay(a, now),
       alarm: 'Non vu depuis ${ClinicalFormat.duration(seenFor)}',
       alarmDetail: delay == null
