@@ -143,3 +143,34 @@ de celui à vérifier. Elle ne contacte ni Firebase ni APNs.
 printf '%s' '{"aps":{"alert":{"title":"Lopitalo","body":"Test local de réception"}}}' |
   xcrun simctl push booted com.youngsolver.lopitalo -
 ```
+
+## Notifications absentes en version de publication — 17 décembre 2026
+
+**Symptôme** : aucune notification sur Android (rappels de suivi, sorties
+prévues, résultats d'examens) dans l'application installée, alors que tout
+fonctionnait en mode débogage.
+
+**Cause** : l'icône des notifications `ic_stat_lopitalo` n'est nommée que depuis
+Dart (`AndroidInitializationSettings('ic_stat_lopitalo')`). La compilation de
+publication retire les ressources qu'aucun code natif n'utilise : l'icône était
+absente des APK de publication. `flutter_local_notifications` refuse alors toute
+notification, immédiate ou programmée :
+`PlatformException(invalid_icon, The resource ic_stat_lopitalo could not be found…)`.
+Les erreurs étaient absorbées par les blocs, donc invisibles pour l'utilisateur.
+
+**Correction** : `android/app/src/main/res/raw/keep.xml` garde l'icône
+(`tools:keep`). Vérifié avec une version de publication x86_64 sur émulateur :
+avant correction, les deux essais échouent avec `invalid_icon` ; après, la
+notification immédiate s'affiche et le rappel programmé sonne et se répète, avec
+l'icône. Le test `test/core/notifications/android_kept_resources_test.dart`
+échoue si une icône nommée dans le code n'est pas listée dans `keep.xml`.
+
+**À retenir** : toute nouvelle ressource Android appelée seulement par son nom
+depuis Dart (icône, son de notification) doit être ajoutée à `keep.xml`. Un essai
+en mode débogage ne suffit pas : vérifier les notifications sur une version de
+publication.
+
+Les signaux distants (Firebase) restent désactivés côté serveur
+(`private.push_settings.enabled = false`, aucun envoi en attente). Les
+notifications de résultats viennent donc de la synchronisation : application
+ouverte, retour au premier plan, ou tâche de fond environ toutes les 15 minutes.
