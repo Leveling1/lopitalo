@@ -87,7 +87,7 @@ class AuthLocalDataSource {
     final establishment = await _establishment();
     // La déconnexion ferme la session, mais conserve le compte lié au téléphone.
     final device = await _device();
-    final lastId = await _sessions.lastAccountId() ?? device?.accountId;
+    final lastId = device?.accountId;
     final last = lastId == null ? null : await _accounts.findById(lastId);
     final usable = !_isClosed(last) && device?.revokedAt == null;
     return AccessContext(
@@ -126,19 +126,22 @@ class AuthLocalDataSource {
   /// Point d'entrée au démarrage : où envoyer la personne.
   Future<StartPoint> readStartPoint() async {
     if (!await _ready()) return StartPoint.welcome;
+    final device = await _checkDeviceRevoked();
     final row = await _sessions.read();
     final accountId = row?.accountId;
-    if (accountId == null) return StartPoint.signIn;
+    if (row == null || accountId == null || accountId != device?.accountId) {
+      return StartPoint.signIn;
+    }
     final account = await _accounts.findById(accountId);
     if (_isClosed(account)) return StartPoint.signIn;
-    await _checkDeviceRevoked();
-    final until = row?.unlockedUntil;
     // Une valeur présente marque une session ouverte, sans expiration.
-    if (until != null) {
-      await _open(accountId);
-      return StartPoint.home;
-    }
-    return StartPoint.unlock;
+    if (row.unlockedUntil == null) return StartPoint.unlock;
+
+    // La session est déjà ouverte sur disque. Restaurer uniquement la mémoire.
+    final current = await _accounts.loadAccount(accountId);
+    _context.value = _context.value.withAccount(accountId);
+    _current.value = current;
+    return StartPoint.home;
   }
 
   /// Session ouverte (après [readStartPoint] → `home`).
@@ -415,12 +418,13 @@ class AuthLocalDataSource {
   )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
 
   /// Appareil retiré par l'établissement : on efface tout.
-  Future<void> _checkDeviceRevoked() async {
+  Future<DeviceRow?> _checkDeviceRevoked() async {
     final device = await _device();
     if (device?.revokedAt != null) {
       await wipe();
       throw const DeviceRevokedException();
     }
+    return device;
   }
 
   /// Compte en attente dont le code correspond. Les essais ratés sont

@@ -232,13 +232,47 @@ void main() {
   });
 
   test('redémarrage après 90 jours hors ligne : session restaurée', () async {
+    await auth.signOut();
+    await auth.signIn(ownerUsername, 'MotDePasse1');
+    final sessions = LocalSessionStore(t.manager, t.context);
+    final openedAt = (await sessions.read())!.unlockedUntil;
+    expect(openedAt, isNotNull);
     await t.manager.close();
     t.context.clear();
     current.clear();
     clock = clock.add(const Duration(days: 90));
     expect(await auth.readStartPoint(), StartPoint.home);
     expect((await auth.currentSession()).fullName, 'Testeur Alice');
+    expect(t.context.value.accountId, current.value.accountId);
+    expect((await sessions.read())!.unlockedUntil, openedAt);
   });
+
+  test(
+    'session devenue incohérente : reprend le compte lié au téléphone',
+    () async {
+      final linkedAccount = t.context.value.accountId;
+      final otherAccount = await t.writer.insert('accounts', {
+        'username': 'TEST-autre',
+        'last_name': 'Fictif',
+        'first_name': 'Bob',
+        'status': 'active',
+      });
+      final sessions = LocalSessionStore(t.manager, t.context);
+      await sessions.setAccount(otherAccount, unlockedUntil: clock);
+      await t.manager.close();
+      t.context.clear();
+      current.clear();
+
+      expect(await auth.readStartPoint(), StartPoint.signIn);
+      expect(current.valueOrNull, isNull);
+      final access = await auth.readAccessContext();
+      expect(access.lastIdentifier, ownerUsername);
+      expect(access.lastIsOwner, isTrue);
+      final restored = await auth.signIn(access.lastIdentifier, 'MotDePasse1');
+      expect(restored.fullName, 'Testeur Alice');
+      expect((await sessions.read())!.accountId, linkedAccount);
+    },
+  );
 
   test(
     'verrouillage manuel : déverrouillage possible après 90 jours',

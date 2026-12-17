@@ -260,6 +260,39 @@ void main() {
   });
 
   test(
+    'homonymes avec un numéro partagé : le nom prérempli permet la reprise',
+    () async {
+      final activation = await repo.activate('FICT12', 'Fictif12345');
+      expect(activation.isRight(), isTrue);
+      final account = await t.manager.db
+          .select(t.manager.db.accounts)
+          .getSingle();
+      await t.writer.insert('accounts', {
+        'username': 'TEST-autre',
+        'last_name': account.lastName,
+        'first_name': account.firstName,
+        'middle_name': account.middleName,
+        'contact_phone': account.contactPhone,
+      });
+      await local.signOut();
+      await t.manager.close();
+      t.context.clear();
+      current.clear();
+      remote.offline = true;
+
+      final access = await local.readAccessContext();
+      expect(access.lastIdentifier, 'FICTIF TEST');
+      final signedIn = await repo.signIn(
+        access.lastIdentifier,
+        'Fictif12345',
+        establishmentCode: EstablishmentCode.of(fakeEstablishmentId),
+      );
+      expect(signedIn.isRight(), isTrue, reason: signedIn.toString());
+      expect(current.value.accountId, account.id);
+    },
+  );
+
+  test(
     'premier code : prévisualisation distante sans rattachement prématuré',
     () async {
       final checked = await repo.checkInvite('FICT12');
