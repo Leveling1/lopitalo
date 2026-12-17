@@ -161,7 +161,7 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
     final result = await _record((
       VitalsEntry(
         values: state.entries,
-        pain: state.pain,
+        pain: state.editing != null || data.painEnabled ? state.pain : null,
         readingId: state.editing?.id,
       ),
       state.editing == null ? data.inputs : state.editInputs,

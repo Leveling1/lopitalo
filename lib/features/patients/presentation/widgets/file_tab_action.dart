@@ -28,14 +28,17 @@ class FileTabAction extends StatelessWidget {
           onPressed: () => context.push(AppRoutes.vitalsNew),
         ),
       ),
-      2 when file.canAddClinical => AccessGate(
+      2 when file.canStartClinical => AccessGate(
         action: AppAction.writeNotes,
         child: AppButton(
           size: AppButtonSize.large,
           icon: AppIcons.add,
           label: 'Ajouter un suivi clinique',
-          onPressed: () =>
-              ClinicalFollowupSheet.show(context, file.admissionId),
+          onPressed: () => ClinicalFollowupSheet.show(
+            context,
+            file.admissionId,
+            sections: file.clinicalSections,
+          ),
         ),
       ),
       3 => AccessGate(

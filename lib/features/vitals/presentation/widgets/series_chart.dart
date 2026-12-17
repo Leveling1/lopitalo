@@ -35,7 +35,7 @@ class SeriesChart extends StatelessWidget {
       max: s.max,
       normalLow: s.normalLow,
       normalHigh: s.normalHigh,
-      xLabels: xLabels,
+      xLabels: s.measuredTimes ?? xLabels,
       values: s.values,
       pressures: pressure
           ? [for (final (sys, dia) in s.pressures!) BloodPressure(sys, dia)]
@@ -111,7 +111,9 @@ class ObservationSheet extends StatelessWidget {
                     series: series[i],
                     xLabels: data.sheetXLabels,
                     sheet: true,
-                    showXLabels: i == series.length - 1,
+                    showXLabels:
+                        series[i].measuredTimes != null ||
+                        i == series.length - 1,
                     height: series[i].pressures != null
                         ? rowHeight + AppDimens.sheetPressureExtra
                         : i >= 3

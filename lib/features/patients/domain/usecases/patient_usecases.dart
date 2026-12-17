@@ -161,9 +161,17 @@ class AddClinicalFollowup extends UseCase<Unit, ClinicalFollowupInput> {
       final denied = _current.deniedUnless({Permissions.patientAdmit});
       if (denied != null) return Left(denied);
     }
-    if (input.values.containsKey(ClinicalSection.priority)) {
+    if (input.values.keys.any(
+      (section) => section.code == ClinicalSection.priority.code,
+    )) {
       return const Left(
         ValidationFailure('Choisissez un statut dans la liste.'),
+      );
+    }
+    if (input.values.keys.map((section) => section.code).toSet().length !=
+        input.values.length) {
+      return const Left(
+        ValidationFailure('Renseignez chaque rubrique une seule fois.'),
       );
     }
     return _repository.addClinicalFollowup(input);

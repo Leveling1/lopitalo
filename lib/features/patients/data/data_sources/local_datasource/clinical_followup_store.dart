@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
+import 'package:lopitalo/core/clinical/service_field.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/services/clinical_reader.dart';
 import '../../../domain/entities/clinical_followup.dart';
@@ -11,13 +12,21 @@ class ClinicalFollowupStore {
   final AppDatabase db;
   final ClinicalReader reader;
 
-  static String encode(String sheet, String text, {String? target}) =>
-      jsonEncode({
-        'clinical_followup': 1,
-        'sheet': sheet,
-        'text': text,
-        'target': ?target,
-      });
+  static String encode(
+    String sheet,
+    String text, {
+    String? target,
+    ClinicalSection? customSection,
+  }) => jsonEncode({
+    'clinical_followup': 1,
+    'sheet': sheet,
+    'text': text,
+    'target': ?target,
+    if (customSection != null) ...{
+      'section': customSection.code,
+      'label': customSection.label,
+    },
+  });
 
   static Map<String, dynamic>? _decode(String content) {
     try {
@@ -34,7 +43,18 @@ class ClinicalFollowupStore {
     return null;
   }
 
-  Future<List<ClinicalEntry>> read(String admissionId) async {
+  Future<List<ClinicalEntry>> read(
+    String admissionId,
+    List<ServiceField> fields,
+  ) async {
+    final labels = {for (final field in fields) field.code: field.label};
+    final order = {
+      for (final (index, code) in [
+        ...labels.keys,
+        ClinicalSection.priority.code,
+      ].indexed)
+        code: index,
+    };
     final notes =
         await (db.select(db.clinicalNotes)
               ..where(
@@ -71,7 +91,7 @@ class ClinicalFollowupStore {
           'legacy:${note.writtenAt.toIso8601String()}:${note.createdBy}';
       groups.putIfAbsent(sheet, () => []).add(note);
     }
-    final latest = <ClinicalSection, String>{};
+    final latest = <String, String>{};
     final sheets = <List<ClinicalEntry>>[];
     final authors = <String?, String>{};
     for (final group in groups.entries) {
@@ -81,15 +101,23 @@ class ClinicalFollowupStore {
         final note =
             correction != null &&
                 correction.kind == original.kind &&
+                _sectionCode(correction) == _sectionCode(original) &&
                 _decode(correction.content)?['sheet'] == group.key
             ? correction
             : original;
         final content =
             _decode(note.content)?['text'] as String? ?? note.content;
         if (content.trim().isEmpty) continue;
-        final section = ClinicalSection.values.firstWhere(
-          (s) => s.code == note.kind,
-        );
+        final code = _sectionCode(original);
+        final label =
+            labels[code] ??
+            ClinicalSection.values
+                .where((s) => s.code == code)
+                .firstOrNull
+                ?.label ??
+            (_decode(original.content)?['label'] as String? ??
+                'Rubrique clinique');
+        final section = ClinicalSection(code, label);
         final author = authors[note.createdBy] ??= await reader.fullName(
           note.createdBy,
         );
@@ -100,7 +128,7 @@ class ClinicalFollowupStore {
             date: ClinicalFormat.dateTime(original.writtenAt),
             section: section,
             content: content,
-            before: latest[section],
+            before: latest[code],
             meta:
                 '${note.id != original.id ? 'Modifié le ' : ''}'
                 '${ClinicalFormat.dateTime(note.writtenAt)} · $author',
@@ -108,11 +136,26 @@ class ClinicalFollowupStore {
         );
       }
       for (final entry in entries) {
-        latest[entry.section] = entry.content;
+        latest[entry.section.code] = entry.content;
       }
-      entries.sort((a, b) => a.section.index.compareTo(b.section.index));
+      entries.sort(
+        (a, b) => (order[a.section.code] ?? order.length).compareTo(
+          order[b.section.code] ?? order.length,
+        ),
+      );
       sheets.add(entries);
     }
     return [for (final sheet in sheets.reversed) ...sheet];
+  }
+
+  static String _sectionCode(ClinicalNoteRow note) {
+    final custom = _decode(note.content)?['section'];
+    // Les rubriques libres restent des observations pour les compteurs de suivi.
+    if (note.kind == ClinicalSection.monitoring.code &&
+        custom is String &&
+        custom.startsWith(ServiceField.customFollowupPrefix)) {
+      return custom;
+    }
+    return note.kind;
   }
 }

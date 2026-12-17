@@ -31,6 +31,12 @@ class VitalsRepositoryImpl implements VitalsRepository {
       return const Left(
         ValidationFailure("Ce patient n'est plus hospitalisé."),
       );
+    } on VitalFieldUnavailableException {
+      return const Left(
+        ValidationFailure(
+          'Une constante n’est plus disponible dans ce service.',
+        ),
+      );
     } on NoOpenPatientException {
       return const Left(
         ValidationFailure("Ouvrez d'abord la fiche d'un patient."),

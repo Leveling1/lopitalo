@@ -5,6 +5,8 @@ import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/core/widgets/forms/app_field.dart';
+import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
+import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
 import 'package:lopitalo/core/widgets/layout/form_footer.dart';
@@ -60,41 +62,59 @@ class _VitalsNewScreenState extends State<VitalsNewScreen> {
             subtitle: '${data.patient} · ${data.readingTime}',
             leading: TopBarLeading.close,
           ),
-          footer: FormFooter(
-            children: [
-              BlocSelector<VitalsBloc, VitalsState, bool>(
-                selector: (s) => s.submitStatus == LoadStatus.loading,
-                builder: (context, busy) => AppButton(
-                  isLoading: busy,
-                  label: 'Enregistrer',
-                  onPressed: () => bloc.add(const VitalsSubmitted()),
+          footer: !data.canRecord
+              ? null
+              : FormFooter(
+                  children: [
+                    BlocSelector<VitalsBloc, VitalsState, bool>(
+                      selector: (s) => s.submitStatus == LoadStatus.loading,
+                      builder: (context, busy) => AppButton(
+                        isLoading: busy,
+                        label: 'Enregistrer',
+                        onPressed: () => bloc.add(const VitalsSubmitted()),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
           body: CenteredContent(
             child: ListView(
               children: [
-                FormStack(
-                  gap: AppDimens.space14,
-                  children: [
-                    for (final row in _rows(data.inputs))
-                      row.length == 1
-                          ? _Entry(field: row.first)
-                          : TwoColumns(
-                              left: _Entry(field: row.first),
-                              right: _Entry(field: row.last),
-                            ),
-                    if (data.painEnabled)
-                      BlocSelector<VitalsBloc, VitalsState, int?>(
-                        selector: (s) => s.pain,
-                        builder: (context, pain) => PainScale(
-                          selected: pain ?? data.pain,
-                          onChanged: (k) => bloc.add(VitalPainChanged(k)),
+                if (!data.canRecord)
+                  const EmptyState(
+                    icon: AppIcons.pulse,
+                    title: 'Aucune constante configurée pour ce service.',
+                  ),
+                if (data.canRecord)
+                  FormStack(
+                    gap: AppDimens.space14,
+                    children: [
+                      for (final row in _rows(data.inputs))
+                        row.length == 1
+                            ? _Entry(
+                                key: ValueKey(row.first.code),
+                                field: row.first,
+                              )
+                            : TwoColumns(
+                                left: _Entry(
+                                  key: ValueKey(row.first.code),
+                                  field: row.first,
+                                ),
+                                right: _Entry(
+                                  key: ValueKey(row.last.code),
+                                  field: row.last,
+                                ),
+                              ),
+                      if (data.painEnabled)
+                        BlocSelector<VitalsBloc, VitalsState, int?>(
+                          selector: (s) => s.pain,
+                          builder: (context, pain) => PainScale(
+                            label: data.painLabel,
+                            selected: pain ?? data.pain,
+                            onChanged: (k) => bloc.add(VitalPainChanged(k)),
+                          ),
                         ),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -119,7 +139,7 @@ class _VitalsNewScreenState extends State<VitalsNewScreen> {
 }
 
 class _Entry extends StatelessWidget {
-  const _Entry({required this.field});
+  const _Entry({super.key, required this.field});
 
   final VitalInputField field;
 

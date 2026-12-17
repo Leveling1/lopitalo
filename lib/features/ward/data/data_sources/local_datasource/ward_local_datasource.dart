@@ -2,6 +2,7 @@ import 'package:lopitalo/features/ward/domain/entities/location_order.dart';
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
+import 'package:lopitalo/core/clinical/service_field.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:lopitalo/core/database/local_writer.dart';
@@ -259,7 +260,9 @@ class WardLocalDataSource {
     final latest = await _reader.latestReading(p.id);
     final temp = latest == null
         ? null
-        : ClinicalReader.valueOf(latest.$2, 'temp');
+        : latest.$2
+              .where((v) => ServiceField.fieldCode(v.parameter.code) == 'temp')
+              .firstOrNull;
     final shown = temp ?? latest?.$2.firstOrNull;
     final delay = s.unseenDelayMin;
     final seenFor = now.difference(s.lastSeenAt ?? a.admittedAt);

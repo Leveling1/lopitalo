@@ -1,3 +1,13 @@
+import 'package:lopitalo/core/clinical/clinical_context.dart';
+import 'package:lopitalo/core/clinical/service_field.dart';
+import 'package:lopitalo/core/database/services/clinical_reader.dart';
+import 'package:lopitalo/features/patients/data/data_sources/local_datasource/patients_local_datasource.dart';
+import 'package:lopitalo/features/settings/data/data_sources/local_datasource/settings_local_datasource.dart';
+import 'package:lopitalo/features/settings/data/repositories/settings_repository_impl.dart';
+import 'package:lopitalo/features/settings/domain/entities/settings_data.dart';
+import 'package:lopitalo/features/settings/domain/usecases/settings_usecases.dart';
+import 'package:lopitalo/features/vitals/data/data_sources/local_datasource/vitals_local_datasource.dart';
+import '../../patients/patients_test_stack.dart';
 import 'package:lopitalo/features/sync/data/local_engine/journal_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/access/current_account.dart';
@@ -221,6 +231,128 @@ void main() {
     );
     expect((await local.readAccessContext()).lastIdentifier, name);
   });
+
+  test(
+    'au retour du personnel, les formulaires affichent les réglages synchronisés du service',
+    () async {
+      final admin = await StaffTestStack.create();
+      addTearDown(admin.dispose);
+      final staff = await admin.users.readStaff(null);
+      final serviceId = staff.serviceIds.first;
+      final issued = await admin.users.createAccount(
+        NewStaff(
+          lastName: 'Fictif',
+          firstName: 'Soignant',
+          phone: null,
+          roleId: staff.roleIds[1],
+          unitIds: {serviceId},
+        ),
+      );
+      remote.json = Map<String, dynamic>.from(
+        await admin.users.invitationSnapshot(issued.accountId),
+      );
+      final account =
+          ((remote.json['tables'] as Map)['accounts'] as List).single as Map;
+      account['status'] = 'active';
+      expect(
+        (await repo.activate(issued.code, 'Fictif12345')).isRight(),
+        isTrue,
+      );
+      await local.signOut();
+
+      final adminDb = admin.t.manager.db;
+      final before = (await adminDb.select(adminDb.ops).get())
+          .map((op) => op.id)
+          .toSet();
+      final clinical = ClinicalContext()..unitId = serviceId;
+      final save = SaveSettingsService(
+        SettingsRepositoryImpl(
+          SettingsLocalDataSource(
+            manager: admin.t.manager,
+            writer: admin.t.writer,
+            current: admin.current,
+            context: clinical,
+          ),
+        ),
+        admin.current,
+      );
+      for (final edit in [
+        SettingsServiceFieldEdit(
+          serviceId,
+          ServiceFieldKind.vital,
+          const ServiceField(code: 'temp', label: 'Température révisée'),
+          measurementUnit: '°F',
+        ),
+        SettingsServiceFieldEdit(
+          serviceId,
+          ServiceFieldKind.followup,
+          const ServiceField(code: '', label: 'Rubrique partagée fictive'),
+        ),
+      ]) {
+        expect((await save(edit)).isRight(), isTrue);
+      }
+      final admission = await PatientsLocalDataSource(
+        manager: admin.t.manager,
+        writer: admin.t.writer,
+        reader: ClinicalReader(admin.t.manager, clinical, admin.current),
+        context: clinical,
+        device: admin.t.context,
+        current: admin.current,
+        sessions: LocalSessionStore(admin.t.manager, admin.t.context),
+      ).admit(fakeAdmission());
+
+      final device = await adminDb.select(adminDb.devices).getSingle();
+      final staffDb = t.manager.db;
+      await staffDb.into(staffDb.devices).insert(device);
+      // Le transport serveur est simulé. Les opérations signées sont reçues
+      // et appliquées dans la base du soignant par le journal réel.
+      await JournalStore(staffDb, device.establishmentId).receive(
+        (await adminDb.select(adminDb.ops).get())
+            .where((op) => !before.contains(op.id))
+            .map(JournalStore.operation)
+            .toList(),
+        trustedServer: true,
+      );
+
+      remote.offline = true;
+      final signedIn = await repo.signIn(
+        issued.loginIdentifier,
+        'Fictif12345',
+        establishmentCode: issued.establishmentCode,
+      );
+      expect(signedIn.isRight(), isTrue, reason: signedIn.toString());
+      expect(current.value.can(Permissions.settingsManage), isFalse);
+      final staffClinical = ClinicalContext();
+      final reader = ClinicalReader(t.manager, staffClinical, current);
+      final patients = PatientsLocalDataSource(
+        manager: t.manager,
+        writer: t.writer,
+        reader: reader,
+        context: staffClinical,
+        device: t.context,
+        current: current,
+        sessions: LocalSessionStore(t.manager, t.context),
+      );
+      final file = (await patients.readData(admission)).selected!;
+      expect(
+        file.clinicalSections.map((s) => s.label),
+        contains('Rubrique partagée fictive'),
+      );
+      staffClinical.openPatient(file.patientId, admissionId: admission);
+      final vitals = await VitalsLocalDataSource(
+        manager: t.manager,
+        writer: t.writer,
+        reader: reader,
+        context: staffClinical,
+        current: current,
+      ).readData();
+      final temperature = vitals.inputs.firstWhere(
+        (f) => ServiceField.fieldCode(f.code) == 'temp',
+      );
+      expect(temperature.label, 'Température révisée');
+      expect(temperature.unit, '°F');
+    },
+  );
 
   test('nouveau code pas encore reçu : synchronise avant de refuser', () async {
     final admin = await StaffTestStack.create();

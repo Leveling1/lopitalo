@@ -1,16 +1,36 @@
 import 'package:equatable/equatable.dart';
 
-/// Rubriques du suivi clinique, indépendantes de l'établissement.
-enum ClinicalSection {
-  subjective('clinical_subjective', 'Signes subjectifs / plaintes du patient'),
-  diagnosis('clinical_diagnosis', 'Diagnostic / indication'),
-  treatment('clinical_treatment', 'Recommandations quotidiennes / traitements'),
-  monitoring('clinical_monitoring', 'Surveillance / résultats à suivre'),
-  priority('clinical_priority', 'Statut du patient');
-
+/// Une rubrique a un code stable, indépendant de son libellé.
+class ClinicalSection extends Equatable {
   const ClinicalSection(this.code, this.label);
-  final String code;
-  final String label;
+
+  static const subjective = ClinicalSection(
+    'clinical_subjective',
+    'Signes subjectifs / plaintes du patient',
+  );
+  static const diagnosis = ClinicalSection(
+    'clinical_diagnosis',
+    'Diagnostic / indication',
+  );
+  static const treatment = ClinicalSection(
+    'clinical_treatment',
+    'Recommandations quotidiennes / traitements',
+  );
+  static const monitoring = ClinicalSection(
+    'clinical_monitoring',
+    'Surveillance / résultats à suivre',
+  );
+  static const priority = ClinicalSection(
+    'clinical_priority',
+    'Statut du patient',
+  );
+  static const rubrics = [subjective, diagnosis, treatment, monitoring];
+  static const values = [...rubrics, priority];
+
+  final String code, label;
+
+  @override
+  List<Object?> get props => [code, label];
 }
 
 /// Ajout conservé dans l'historique du séjour.

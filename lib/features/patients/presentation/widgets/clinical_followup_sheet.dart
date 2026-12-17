@@ -15,14 +15,17 @@ class ClinicalFollowupSheet extends StatefulWidget {
   const ClinicalFollowupSheet({
     super.key,
     required this.admissionId,
+    required this.sections,
     this.entry,
   });
   final String admissionId;
+  final List<ClinicalSection> sections;
   final ClinicalEntry? entry;
 
   static Future<void> show(
     BuildContext context,
     String admissionId, {
+    List<ClinicalSection> sections = const [],
     ClinicalEntry? entry,
   }) {
     final bloc = context.read<PatientsBloc>();
@@ -30,7 +33,11 @@ class ClinicalFollowupSheet extends StatefulWidget {
       context: context,
       builder: (_) => BlocProvider.value(
         value: bloc,
-        child: ClinicalFollowupSheet(admissionId: admissionId, entry: entry),
+        child: ClinicalFollowupSheet(
+          admissionId: admissionId,
+          sections: sections,
+          entry: entry,
+        ),
       ),
     );
   }
@@ -80,11 +87,10 @@ class _ClinicalFollowupSheetState extends State<ClinicalFollowupSheet> {
                         'et conservé dans l’historique.',
               style: context.text.subtitle,
             ),
-            for (final section in ClinicalSection.values.where(
-              (s) => widget.entry != null
-                  ? s == widget.entry!.section
-                  : s != ClinicalSection.priority,
-            ))
+            for (final section
+                in widget.entry == null
+                    ? widget.sections
+                    : [widget.entry!.section])
               AppField(
                 label: section.label,
                 child: AppInput(

@@ -1,17 +1,17 @@
 import 'dart:math' as math;
-import 'package:lopitalo/core/database/services/vital_reading_versions.dart';
-import 'package:lopitalo/core/database/services/surveillance_profile_store.dart';
 
 import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
+import 'package:lopitalo/core/clinical/service_field.dart';
 import 'package:lopitalo/core/clinical/vital_flags.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:lopitalo/core/database/local_writer.dart';
 import 'package:lopitalo/core/database/services/clinical_reader.dart';
+import 'package:lopitalo/core/database/services/service_field_store.dart';
+import 'package:lopitalo/core/database/services/vital_reading_versions.dart';
 import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
 
 /// Aucun dossier de patient n'est ouvert.
@@ -22,6 +22,10 @@ class NoOpenPatientException implements Exception {
 /// Le patient est sorti : son dossier se consulte, sans nouvelle saisie.
 class DischargedPatientException extends NoOpenPatientException {
   const DischargedPatientException();
+}
+
+class VitalFieldUnavailableException implements Exception {
+  const VitalFieldUnavailableException();
 }
 
 /// Base locale de la feature « Signes vitaux ».
@@ -60,85 +64,81 @@ class VitalsLocalDataSource {
     )..where((p) => p.id.equals(id))).getSingle();
   }
 
-  Future<List<VitalParameterRow>> _parameters() async {
-    // Complète les anciens catalogues, sans réactiver un paramètre archivé.
-    await _writer.transaction(() async {
-      final existing = await _db.select(_db.vitalParameters).get();
-      var order = existing.fold<int>(-1, (n, p) => math.max(n, p.sortOrder));
-      for (final (code, name, unit, decimals) in const [
-        ('diuresis', 'Diurèse', 'mL/h', 0),
-        ('height', 'Taille', 'cm', 1),
-        ('muac', 'Périmètre brachial', 'cm', 1),
-        ('head_circumference', 'Périmètre crânien', 'cm', 1),
-      ]) {
-        if (existing.any((p) => p.code == code)) continue;
-        await _writer.insert(
-          'vital_parameters',
-          {
-            'code': code,
-            'name': name,
-            'short_name': name,
-            'unit': unit,
-            'value_type': 'number',
-            'decimals': decimals,
-            'show_chart': true,
-            'sort_order': ++order,
-          },
-          id: const Uuid().v5(
-            Namespace.url.value,
-            'lopitalo/${_current.value.establishmentId}/vital/$code',
-          ),
-        );
-      }
-    });
-    return (_db.select(_db.vitalParameters)
-          ..where((p) => p.deletedAt.isNull() & p.archivedAt.isNull())
-          ..orderBy([(p) => OrderingTerm.asc(p.sortOrder)]))
-        .get();
+  ServiceFieldStore get _fields => ServiceFieldStore(_db, _writer);
+
+  Future<UnitRow?> _unit(String? id) async {
+    if (id == null) return null;
+    return (_db.select(
+      _db.units,
+    )..where((u) => u.id.equals(id))).getSingleOrNull();
   }
 
   Future<VitalsData> readData() async {
     final now = _now();
     final patient = await _patient();
     final stay = await _reader.openStayOf(patient.id);
-    final parameters = await _parameters();
-    final unit = stay == null
-        ? null
-        : await (_db.select(_db.units)
-                ..where((u) => u.id.equals(stay.admission.unitId)))
-              .getSingleOrNull();
-    final profile = await SurveillanceProfileStore(_db, _writer).forUnit(unit);
-    final codes = profile.vitalCodes;
-    final inputs = codes == null
+    final unit = await _unit(
+      stay?.admission.unitId ??
+          (_context.admissionId == null
+              ? null
+              : (await _reader.stay(_context.admissionId!)).admission.unitId),
+    );
+    final parameters = await _fields.vitalParameters(patient.establishmentId);
+    final fields = unit == null
+        ? const <ServiceField>[]
+        : await _fields.vitalFields(unit, parameters);
+    final byCode = {for (final p in parameters) p.code: p};
+    final labels = {for (final field in fields) field.code: field.label};
+    final inputs = unit == null
         ? parameters
+              .where(
+                (p) =>
+                    !p.code.startsWith(ServiceField.customVitalPrefix) &&
+                    !ServiceField.isMeasurementVersion(p.code),
+              )
+              .toList()
         : [
-            for (final code in codes)
-              ...parameters.where((p) => p.code == code),
+            for (final field in fields)
+              if (field.enabled) ?byCode[field.measurementCode ?? field.code],
           ];
     final previousValues = await _previousValues(patient.id, inputs);
-    final ranges = {
-      for (final p in parameters) p.id: await _reader.rangeFor(p, patient, now),
-    };
     final readings = await VitalReadingVersions(_db).readings(patient.id);
     final accessibleUnits = await _reader.careUnits();
     final values = {
       for (final r in readings.take(40))
         r.id: await _reader.readingValues(r.id),
     };
+    final measured = {
+      for (final reading in values.values)
+        for (final value in reading) value.parameter.id: value.parameter,
+    };
+    final inputIds = inputs.map((p) => p.id).toSet();
     final charted = [
       for (final p in parameters)
         if (p.valueType != 'scale' &&
-            ((inputs.contains(p) && p.showChart) ||
-                values.values.any(
-                  (reading) => reading.any((v) => v.parameter.id == p.id),
-                )))
+            ((inputIds.contains(p.id) && p.showChart) ||
+                measured.containsKey(p.id)))
           p,
     ];
+    final ranges = {
+      for (final p in {...inputs, ...measured.values})
+        p.id: await _reader.rangeFor(p, patient, now),
+    };
+    String label(VitalParameterRow p) =>
+        labels[ServiceField.fieldCode(p.code)] ?? p.name;
+    final multipleUnits = <String>{};
+    final seenCodes = <String>{};
+    for (final parameter in charted) {
+      final code = ServiceField.fieldCode(parameter.code);
+      if (!seenCodes.add(code)) multipleUnits.add(code);
+    }
+    String labelWithUnit(VitalParameterRow p) =>
+        '${label(p)} (${p.unit ?? 'sans unité'})';
     final recent = readings.take(_chartReadings).toList().reversed.toList();
     final latest = readings.isEmpty ? null : values[readings.first.id];
-    final pressure = latest == null
-        ? null
-        : ClinicalReader.valueOf(latest, 'bp');
+    final pressure = latest
+        ?.where((v) => ServiceField.fieldCode(v.parameter.code) == 'bp')
+        .firstOrNull;
     final painParam = parameters
         .where((p) => p.valueType == 'scale')
         .firstOrNull;
@@ -150,7 +150,19 @@ class VitalsLocalDataSource {
       patient: stay == null ? name : '$name · ${stay.bedLabel}',
       readingTime: ClinicalFormat.time(now),
       series: [
-        for (final p in charted) _series(p, ranges[p.id]!, recent, values),
+        for (final p in charted)
+          _series(
+            p.copyWith(name: label(p)),
+            ranges[p.id]!,
+            recent,
+            values,
+            unitChanged:
+                ServiceField.isMeasurementVersion(p.code) ||
+                multipleUnits.contains(ServiceField.fieldCode(p.code)),
+            chipLabel: multipleUnits.contains(ServiceField.fieldCode(p.code))
+                ? labelWithUnit(p)
+                : label(p),
+          ),
       ],
       xLabels: _xLabels(recent),
       sheetXLabels: [
@@ -165,7 +177,7 @@ class VitalsLocalDataSource {
         for (final p in inputs)
           if (p.valueType == 'number' || p.valueType == 'pair')
             VitalInputField(
-              p.name,
+              label(p),
               '',
               p.unit ?? '',
               code: p.code,
@@ -176,9 +188,8 @@ class VitalsLocalDataSource {
             ),
       ],
       pain: lastPain?.value.valueNum?.round() ?? 0,
-      painEnabled:
-          painParam != null &&
-          (codes == null || codes.contains(painParam.code)),
+      painEnabled: painParam != null && inputIds.contains(painParam.id),
+      painLabel: painParam == null ? 'Douleur' : label(painParam),
       lastPressure: pressure == null
           ? '—'
           : '${pressure.text} ${pressure.parameter.unit ?? ''}'.trim(),
@@ -201,7 +212,7 @@ class VitalsLocalDataSource {
             details: [
               for (final v in values[r.id] ?? const <ShownVital>[])
                 (
-                  v.parameter.name,
+                  label(v.parameter),
                   v.parameter.valueType == 'pair'
                       ? '${v.text} ${v.parameter.unit ?? ''}'.trim()
                       : v.text,
@@ -214,7 +225,7 @@ class VitalsLocalDataSource {
                 if (v.parameter.valueType == 'number' ||
                     v.parameter.valueType == 'pair')
                   VitalInputField(
-                    v.parameter.name,
+                    label(v.parameter),
                     _inputText(v),
                     v.parameter.unit ?? '',
                     code: v.parameter.code,
@@ -229,7 +240,14 @@ class VitalsLocalDataSource {
             )?.value.valueNum?.round(),
           ),
       ],
-      tableHeaders: [for (final p in charted) p.shortName ?? p.name],
+      tableHeaders: [
+        for (final p in charted)
+          if (multipleUnits.contains(ServiceField.fieldCode(p.code)) ||
+              ServiceField.isMeasurementVersion(p.code))
+            labelWithUnit(p)
+          else
+            label(p) == p.name ? p.shortName ?? p.name : label(p),
+      ],
       tableRows: [
         for (final r in readings.take(_chartReadings))
           (
@@ -240,7 +258,9 @@ class VitalsLocalDataSource {
                   v == null
                       ? ('—', false)
                       : (
-                          v.text.replaceAll(' ${p.unit ?? ''}', ''),
+                          p.unit == null
+                              ? v.text
+                              : v.text.replaceAll(' ${p.unit}', ''),
                           v.flag?.isAlert ?? false,
                         ),
             ],
@@ -307,12 +327,23 @@ class VitalsLocalDataSource {
     VitalParameterRow p,
     VitalRange range,
     List<VitalReadingRow> recent,
-    Map<String, List<ShownVital>> values,
-  ) {
+    Map<String, List<ShownVital>> values, {
+    required bool unitChanged,
+    required String chipLabel,
+  }) {
     final points = [
       for (final r in recent)
         ClinicalReader.valueOf(values[r.id]!, p.code)?.value,
     ];
+    final plot = unitChanged
+        ? points.whereType<VitalValueRow>().toList()
+        : points;
+    final measuredTimes = unitChanged
+        ? _xLabels([
+            for (final (i, reading) in recent.indexed)
+              if (points[i] != null) reading,
+          ])
+        : null;
     final pair = p.valueType == 'pair';
     final numbers = [
       for (final v in points)
@@ -337,7 +368,8 @@ class VitalsLocalDataSource {
     return VitalSeries(
       code: p.code,
       name: p.name,
-      shortName: p.name,
+      shortName: chipLabel,
+      measuredTimes: measuredTimes,
       unit: unit,
       range: [unit, if (normal.isNotEmpty) normal].join(' · '),
       min: min,
@@ -349,10 +381,10 @@ class VitalsLocalDataSource {
           ? [ticks.first, ticks[ticks.length ~/ 2], ticks.last]
           : ticks,
       // Mesure absente : on reprend la précédente pour garder la courbe.
-      values: pair ? null : _filled([for (final v in points) v?.valueNum]),
+      values: pair ? null : _filled([for (final v in plot) v?.valueNum]),
       pressures: pair
           ? [
-              for (final v in points)
+              for (final v in plot)
                 (
                   (v?.valueNum ?? low).round(),
                   (v?.valueNum2 ?? v?.valueNum ?? low).round(),
@@ -419,6 +451,16 @@ class VitalsLocalDataSource {
     Map<String, (double, double?)> entered, {
     String? readingId,
   }) async {
+    await _writer.transaction(
+      () => _writeReading(entered, readingId: readingId),
+    );
+    _context.notify(ClinicalChange.data);
+  }
+
+  Future<void> _writeReading(
+    Map<String, (double, double?)> entered, {
+    String? readingId,
+  }) async {
     final now = _now();
     final patient = await _patient();
     final stay = await _reader.openStayOf(patient.id);
@@ -447,8 +489,19 @@ class VitalsLocalDataSource {
       }
     }
     final parameters = {
-      for (final p in await _db.select(_db.vitalParameters).get()) p.code: p,
+      for (final p in await (_db.select(
+        _db.vitalParameters,
+      )..where((p) => p.establishmentId.equals(patient.establishmentId))).get())
+        p.code: p,
     };
+    final unit = await _unit(stay?.admission.unitId);
+    final configuration = unit == null
+        ? const <String, ServiceField>{}
+        : await _fields.overrides(
+            unit.id,
+            unit.establishmentId,
+            ServiceFieldKind.vital,
+          );
     final rows = <String, Map<String, Object?>>{};
     if (original != null) {
       for (final v in await _reader.readingValues(original.id)) {
@@ -463,7 +516,22 @@ class VitalsLocalDataSource {
     }
     for (final MapEntry(key: code, value: (first, second)) in entered.entries) {
       final p = parameters[code];
-      if (p == null) continue;
+      final fieldCode = ServiceField.fieldCode(code);
+      final field = configuration[fieldCode];
+      final scoped =
+          code.startsWith(ServiceField.customVitalPrefix) ||
+          ServiceField.isMeasurementVersion(code);
+      if (p == null ||
+          (original == null &&
+              (p.archivedAt != null ||
+                  p.deletedAt != null ||
+                  field?.enabled == false ||
+                  (field != null &&
+                      code != (field.measurementCode ?? fieldCode)) ||
+                  (scoped && field?.enabled != true))) ||
+          (original != null && scoped && !rows.containsKey(p.id))) {
+        throw const VitalFieldUnavailableException();
+      }
       final range = await _reader.rangeFor(
         p,
         patient,
@@ -476,21 +544,18 @@ class VitalsLocalDataSource {
         'flag': range.evaluate(first)?.code,
       };
     }
-    await _writer.transaction(() async {
-      final readingId = await _writer.insert('vital_readings', {
-        'patient_id': patient.id,
-        'admission_id': original?.admissionId ?? stay?.admission.id,
-        'visit_id': original?.visitId,
-        'taken_at': (original?.takenAt ?? now).toUtc(),
-        'taken_by': original?.takenBy ?? _current.valueOrNull?.accountId,
-        'note': original == null
-            ? null
-            : VitalReadingVersions.encode(original.id),
-      });
-      for (final row in rows.values) {
-        await _writer.insert('vital_values', {'reading_id': readingId, ...row});
-      }
+    final savedId = await _writer.insert('vital_readings', {
+      'patient_id': patient.id,
+      'admission_id': original?.admissionId ?? stay?.admission.id,
+      'visit_id': original?.visitId,
+      'taken_at': (original?.takenAt ?? now).toUtc(),
+      'taken_by': original?.takenBy ?? _current.valueOrNull?.accountId,
+      'note': original == null
+          ? null
+          : VitalReadingVersions.encode(original.id),
     });
-    _context.notify(ClinicalChange.data);
+    for (final row in rows.values) {
+      await _writer.insert('vital_values', {'reading_id': savedId, ...row});
+    }
   }
 }

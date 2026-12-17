@@ -66,6 +66,7 @@ class PatientFile extends Equatable {
     this.priorityLevels = const [],
     this.priorityId,
     this.canAddClinical = false,
+    this.clinicalSections = ClinicalSection.rubrics,
     this.clinicalHistory = const [],
     this.clinicalSummary = const [],
     this.clinicalSheets = const [],
@@ -101,6 +102,8 @@ class PatientFile extends Equatable {
   final List<PriorityLevel> priorityLevels;
   final String? priorityId;
   final bool canAddClinical;
+  final List<ClinicalSection> clinicalSections;
+  bool get canStartClinical => canAddClinical && clinicalSections.isNotEmpty;
   final List<ClinicalEntry> clinicalHistory;
   final List<ClinicalEntry> clinicalSummary;
   final List<ClinicalFollowupSheetData> clinicalSheets;
@@ -143,6 +146,7 @@ class PatientFile extends Equatable {
     priorityLevels,
     priorityId,
     canAddClinical,
+    clinicalSections,
     clinicalHistory,
     clinicalSummary,
     clinicalSheets,

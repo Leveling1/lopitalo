@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/service_field.dart';
 import 'package:equatable/equatable.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/access/permissions.dart';
@@ -145,16 +146,38 @@ class SettingsData extends Equatable {
 }
 
 /// Service configurable, identifié indépendamment de son nom.
-class SettingsService extends Equatable {
+sealed class SettingsServiceEdit extends Equatable {
+  const SettingsServiceEdit();
+}
+
+class SettingsService extends SettingsServiceEdit {
   const SettingsService({
     this.id = '',
     required this.name,
     this.shortName = '',
     this.kind = 'care',
+    this.fields = const {},
   });
   final String id, name, shortName, kind;
+  final Map<ServiceFieldKind, List<ServiceField>> fields;
   String get kindLabel =>
       kind == 'technical' ? 'Plateau technique' : 'Service de soins';
   @override
-  List<Object?> get props => [id, name, shortName, kind];
+  List<Object?> get props => [id, name, shortName, kind, fields];
+}
+
+class SettingsServiceFieldEdit extends SettingsServiceEdit {
+  const SettingsServiceFieldEdit(
+    this.serviceId,
+    this.kind,
+    this.field, {
+    this.measurementUnit,
+  });
+  final String serviceId;
+  final ServiceFieldKind kind;
+  final ServiceField field;
+  final String? measurementUnit;
+
+  @override
+  List<Object?> get props => [serviceId, kind, field, measurementUnit];
 }

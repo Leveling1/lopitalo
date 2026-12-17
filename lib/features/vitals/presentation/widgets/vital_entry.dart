@@ -52,7 +52,7 @@ class VitalPressureFields extends StatelessWidget {
       TwoColumns(
         left: VitalEntryField(
           field: VitalInputField(
-            'TA systolique',
+            '${field.label} systolique',
             field.systolic,
             field.unit,
             alert: field.alert,
@@ -62,7 +62,7 @@ class VitalPressureFields extends StatelessWidget {
         ),
         right: VitalEntryField(
           field: VitalInputField(
-            'TA diastolique',
+            '${field.label} diastolique',
             field.diastolic,
             field.unit,
             placeholder: field.diastolicPlaceholder,
@@ -83,7 +83,14 @@ class VitalPressureFields extends StatelessWidget {
 
 /// Échelle de douleur de 0 à 10.
 class PainScale extends StatelessWidget {
-  const PainScale({super.key, required this.selected, required this.onChanged});
+  const PainScale({
+    super.key,
+    this.label = 'Douleur',
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String label;
 
   final int selected;
   final ValueChanged<int> onChanged;
@@ -93,7 +100,7 @@ class PainScale extends StatelessWidget {
     final p = context.palette;
     final t = context.text;
     return AppField(
-      label: 'Douleur (0 à 10)',
+      label: '$label (0 à 10)',
       child: Row(
         children: [
           for (var k = 0; k <= 10; k++) ...[
@@ -105,7 +112,7 @@ class PainScale extends StatelessWidget {
                   onChanged(k);
                 },
                 selected: k == selected,
-                semanticLabel: 'Douleur $k',
+                semanticLabel: '$label $k',
                 builder: (context, pressed) => Container(
                   height: AppDimens.painBoxHeight,
                   alignment: Alignment.center,

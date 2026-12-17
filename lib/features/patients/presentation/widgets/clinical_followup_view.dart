@@ -23,10 +23,14 @@ class ClinicalFollowupSummary extends StatelessWidget {
     children: [
       SectionHeader(
         title: 'Suivi clinique',
-        action: file.canAddClinical && context.allows(AppAction.writeNotes)
+        action: file.canStartClinical && context.allows(AppAction.writeNotes)
             ? 'Ajouter'
             : null,
-        onAction: () => ClinicalFollowupSheet.show(context, file.admissionId),
+        onAction: () => ClinicalFollowupSheet.show(
+          context,
+          file.admissionId,
+          sections: file.clinicalSections,
+        ),
       ),
       if (file.clinicalSummary.isNotEmpty)
         Padding(
@@ -50,32 +54,38 @@ class ClinicalFollowupView extends StatelessWidget {
   final PatientFile file;
 
   @override
-  Widget build(BuildContext context) => ListView.builder(
-    padding: const EdgeInsets.only(bottom: AppDimens.fabClearance),
-    itemCount: file.clinicalSheets.length + 1,
-    itemBuilder: (context, index) {
-      if (index > 0) {
-        final sheet = file.clinicalSheets[index - 1];
-        return ClinicalSheetCard(
-          key: ValueKey(sheet.id),
-          sheet: sheet,
-          file: file,
+  Widget build(BuildContext context) {
+    final canAdd =
+        file.canStartClinical && context.allows(AppAction.writeNotes);
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: AppDimens.fabClearance),
+      itemCount: file.clinicalSheets.length + 1,
+      itemBuilder: (context, index) {
+        if (index > 0) {
+          final sheet = file.clinicalSheets[index - 1];
+          return ClinicalSheetCard(
+            key: ValueKey(sheet.id),
+            sheet: sheet,
+            file: file,
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionHeader(title: 'Évolution clinique'),
+            if (file.clinicalSheets.isEmpty)
+              EmptyState(
+                icon: AppIcons.document,
+                title: 'Aucun suivi clinique',
+                detail: canAdd
+                    ? 'Ajoutez une fiche pour renseigner le suivi clinique.'
+                    : null,
+              ),
+          ],
         );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SectionHeader(title: 'Évolution clinique'),
-          if (file.clinicalSheets.isEmpty)
-            const EmptyState(
-              icon: AppIcons.document,
-              title: 'Aucun suivi clinique',
-              detail: 'Ajoutez une fiche pour renseigner le suivi clinique.',
-            ),
-        ],
-      );
-    },
-  );
+      },
+    );
+  }
 }
 
 class ClinicalSheetCard extends StatefulWidget {

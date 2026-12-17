@@ -73,7 +73,7 @@ class _SeriesViewState extends State<SeriesView> {
             ),
             child: Text(s.note!, style: t.caption),
           ),
-        if (pressure) ...[
+        if (pressure && s.measuredTimes == null) ...[
           SectionHeader(title: 'Dernière mesure', meta: data.readingTime),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppDimens.space16),

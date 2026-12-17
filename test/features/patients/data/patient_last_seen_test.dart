@@ -23,9 +23,17 @@ void main() {
       final visitAt = admissionAt.add(const Duration(hours: 3));
       final source = patientsSource(s, now: visitAt);
       expect((await source.readData(id)).selected!.unseen, isTrue);
-      await source.addClinicalFollowup(
-        ClinicalFollowupInput(id, {section: 'Observation fictive'}),
-      );
+      final file = (await source.readData(id)).selected!;
+      final input = section == ClinicalSection.priority
+          ? ClinicalFollowupInput(
+              id,
+              {},
+              priorityId: file.priorityLevels
+                  .firstWhere((level) => level.id != file.priorityId)
+                  .id,
+            )
+          : ClinicalFollowupInput(id, {section: 'Observation fictive'});
+      await source.addClinicalFollowup(input);
       expect((await s.reader.stay(id)).lastSeenAt, visitAt);
       expect((await source.readData(id)).selected!.unseen, isFalse);
       final later = patientsSource(

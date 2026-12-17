@@ -109,14 +109,21 @@ class SavePriorities extends UseCase<Unit, List<AlarmLevel>> {
   }
 }
 
-class SaveSettingsService extends UseCase<Unit, SettingsService> {
+class SaveSettingsService extends UseCase<Unit, SettingsServiceEdit> {
   SaveSettingsService(this.repository, this.current);
   final SettingsRepository repository;
   final CurrentAccountHolder current;
   @override
-  Future<Either<Failure, Unit>> call(SettingsService service) async {
+  Future<Either<Failure, Unit>> call(SettingsServiceEdit edit) async {
     final denied = current.deniedUnless({Permissions.organizationManage});
     if (denied != null) return Left(denied);
+    return switch (edit) {
+      SettingsService() => _saveService(edit),
+      SettingsServiceFieldEdit() => _saveField(edit),
+    };
+  }
+
+  Future<Either<Failure, Unit>> _saveService(SettingsService service) async {
     if (service.name.trim().isEmpty ||
         !{'care', 'technical'}.contains(service.kind)) {
       return const Left(
@@ -124,5 +131,21 @@ class SaveSettingsService extends UseCase<Unit, SettingsService> {
       );
     }
     return repository.saveService(service);
+  }
+
+  Future<Either<Failure, Unit>> _saveField(
+    SettingsServiceFieldEdit edit,
+  ) async {
+    final denied = current.deniedUnless({Permissions.settingsManage});
+    if (denied != null) return Left(denied);
+    final field = edit.field;
+    if (edit.serviceId.isEmpty ||
+        field.label.trim().isEmpty ||
+        field.decimals < 0 ||
+        field.decimals > 2 ||
+        (field.code.isEmpty && !field.enabled)) {
+      return const Left(ValidationFailure('Indiquez un nom de champ valide.'));
+    }
+    return repository.saveServiceField(edit);
   }
 }

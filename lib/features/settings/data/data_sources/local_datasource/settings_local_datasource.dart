@@ -141,7 +141,7 @@ class SettingsLocalDataSource {
     ];
     return SettingsData(
       services: me.can(Permissions.organizationManage)
-          ? await _services.read()
+          ? await _services.read(withFields: manage)
           : const [],
       establishment: establishment.name,
       groups: groups,
@@ -190,6 +190,9 @@ class SettingsLocalDataSource {
     context: _context,
   );
   Future<void> saveService(SettingsService service) => _services.save(service);
+
+  Future<void> saveServiceField(SettingsServiceFieldEdit edit) =>
+      _services.saveField(edit);
 
   Future<void> savePriority(AlarmLevel level) => savePriorities([level]);
 

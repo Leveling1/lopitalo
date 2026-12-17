@@ -22,6 +22,7 @@ class VitalSeries extends Equatable {
     this.sheetThresholdLabel,
     this.decimals = 0,
     this.note,
+    this.measuredTimes,
   });
 
   /// Code du paramètre (`temp`, `bp`…).
@@ -42,6 +43,10 @@ class VitalSeries extends Equatable {
   final List<double> sheetTicks;
   final List<double>? values;
 
+  /// Après un changement d’unité, seuls les instants mesurés dans cette
+  /// unité sont tracés.
+  final List<String>? measuredTimes;
+
   /// Tension : (systolique, diastolique).
   final List<(int, int)>? pressures;
   final double? threshold;
@@ -53,7 +58,17 @@ class VitalSeries extends Equatable {
   final String? note;
 
   @override
-  List<Object?> get props => [code, name, values, pressures, min, max];
+  List<Object?> get props => [
+    code,
+    name,
+    shortName,
+    unit,
+    values,
+    pressures,
+    min,
+    max,
+    measuredTimes,
+  ];
 }
 
 /// Champ de saisie d'une constante.
@@ -179,6 +194,7 @@ class VitalsData extends Equatable {
     required this.tableRows,
     this.tableHeaders = const [],
     this.painEnabled = true,
+    this.painLabel = 'Douleur',
   });
 
   /// « Mbala Kevin · A3 ».
@@ -211,6 +227,8 @@ class VitalsData extends Equatable {
 
   /// L'établissement relève la douleur (échelle de 0 à 10).
   final bool painEnabled;
+  final String painLabel;
+  bool get canRecord => inputs.isNotEmpty || painEnabled;
 
   /// Mêmes données, avec une autre saisie du relevé.
   VitalsData withInputs(List<VitalInputField> inputs, int pain) => VitalsData(
@@ -230,6 +248,7 @@ class VitalsData extends Equatable {
     tableRows: tableRows,
     tableHeaders: tableHeaders,
     painEnabled: painEnabled,
+    painLabel: painLabel,
   );
 
   @override
@@ -240,6 +259,8 @@ class VitalsData extends Equatable {
     inputs,
     pain,
     readingCount,
+    painEnabled,
+    painLabel,
     history,
     tableRows,
   ];
