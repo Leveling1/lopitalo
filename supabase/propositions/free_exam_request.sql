@@ -1,4 +1,6 @@
--- PROPOSITION, à valider avant de la placer dans `supabase/migrations/`.
+-- APPLIQUÉE le 17 décembre 2026 : voir
+-- `supabase/migrations/20261217055553_sync_free_exam_request.sql`.
+-- Ce fichier peut être supprimé.
 --
 -- 1. Demande. Un médecin demande un examen en écrivant son nom. L'application crée alors
 -- un type d'examen libre (`exam_types`, résultat en texte). Le serveur exigeait

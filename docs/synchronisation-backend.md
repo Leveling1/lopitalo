@@ -154,10 +154,18 @@ L'opération isolée reste sur le téléphone, mise de côté 30 minutes en mém
 certaines modifications. Elles restent sur cet appareil ; le reste est envoyé. »
 (`PartialSyncFailure`), et la tentative suivante a lieu après 30 secondes.
 
-Proposition serveur **non appliquée en production** :
-`supabase/propositions/free_exam_request.sql`. Elle autorise un type d'examen en
+Migration serveur **appliquée en production le 17 décembre 2026** :
+`supabase/migrations/20261217055553_sync_free_exam_request.sql`. Elle autorise un type d'examen en
 texte libre avec `lab.request` seul, et le résultat d'une demande sans
 laboratoire désigné par tout compte qui a `lab.result.write`. Les mêmes règles
 sont déjà appliquées entre téléphones (`operation_verifier.dart`). Sans cette
 migration, les examens libres de nom nouveau restent refusés par le serveur
-(le reste passe).
+(le reste passe) ; c'était le cas avant cette date.
+
+Avant l'application, le texte exact des trois fonctions modifiées
+(`sync_apply`, `sync_exchange`, `sync_covers`) a été sauvegardé dans
+`supabase/sauvegardes/20261217_fonctions_sync_avant_examens_libres.sql`, vérifié
+par empreinte MD5. Après l'application, chaque fonction privée de sa seule ligne
+ajoutée redonne exactement l'empreinte d'origine, et les droits d'exécution sont
+inchangés. Aucune table ni aucune ligne n'est modifiée par cette migration.
+Retour arrière : exécuter la sauvegarde, puis supprimer `private.sync_free_exam`.
