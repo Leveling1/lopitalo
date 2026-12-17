@@ -18,9 +18,7 @@ class AccessChoiceScreen extends StatelessWidget {
   const AccessChoiceScreen({super.key});
 
   static const _title = 'Par où commencer ?';
-  static const _intro =
-      "Choisissez ce qui vous correspond. Vous pourrez rejoindre d'autres "
-      'établissements plus tard.';
+  static const _intro = 'Choisissez ce qui vous correspond.';
 
   @override
   Widget build(BuildContext context) {

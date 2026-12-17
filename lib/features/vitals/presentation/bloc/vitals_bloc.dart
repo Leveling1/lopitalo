@@ -28,6 +28,20 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
       if (e.reset) emit(const VitalsState());
       return _load(emit);
     });
+    on<VitalsEntryDiscarded>((e, emit) {
+      if (state.editing != null) return;
+      emit(
+        state.copyWith(
+          data: _withEntries(state.data, {
+            for (final code in state.entries.keys) code: '',
+          }),
+          entries: const {},
+          pain: () => null,
+          submitStatus: LoadStatus.initial,
+          submitFailure: () => null,
+        ),
+      );
+    });
     on<VitalsEditStarted>((e, emit) {
       if (state.submitStatus == LoadStatus.loading) return;
       emit(
@@ -83,7 +97,18 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
   final RecordVitals _record;
   final InterpretVitalInput _interpret;
 
-  Future<void> _load(Emitter<VitalsState> emit) async {
+  /// Remet les valeurs tapées dans les champs du nouveau relevé.
+  VitalsData? _withEntries(VitalsData? data, Map<String, String> entries) {
+    if (data == null || entries.isEmpty) return data;
+    return data.withInputs([
+      for (final f in data.inputs)
+        entries.containsKey(f.code) ? _interpret(f, entries[f.code]!) : f,
+    ], data.pain);
+  }
+
+  /// Relit les données. Une synchronisation peut arriver pendant la saisie :
+  /// les valeurs tapées sont gardées, sauf après un enregistrement ([saved]).
+  Future<void> _load(Emitter<VitalsState> emit, {bool saved = false}) async {
     emit(state.copyWith(status: LoadStatus.loading));
     final result = await _getVitalsData(NoParams());
     result.fold(
@@ -92,9 +117,11 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
       (data) => emit(
         state.copyWith(
           status: LoadStatus.success,
-          data: data,
-          entries: state.editing == null ? const {} : state.entries,
-          pain: () => state.editing == null ? null : state.pain,
+          data: saved || state.editing != null
+              ? data
+              : _withEntries(data, state.entries),
+          entries: saved ? const {} : state.entries,
+          pain: () => saved ? null : state.pain,
         ),
       ),
     );
@@ -150,7 +177,7 @@ class VitalsBloc extends Bloc<VitalsEvent, VitalsState> {
       return;
     }
     emit(state.copyWith(editing: () => null, editInputs: const []));
-    await _load(emit);
+    await _load(emit, saved: true);
     emit(state.copyWith(submitStatus: LoadStatus.success));
   }
 }

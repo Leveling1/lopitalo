@@ -1,6 +1,7 @@
 import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/features/patients/data/repositories/patients_repository_impl.dart';
 import 'package:lopitalo/features/patients/domain/usecases/patient_usecases.dart';
@@ -179,6 +180,75 @@ void main() {
     });
   }
 
+  group('la fiche affichée est toujours celle du dossier ouvert', () {
+    late PatientsBloc live;
+    setUp(() {
+      final r = PatientsRepositoryImpl(patientsSource(s));
+      live = PatientsBloc(
+        getPatientsData: GetPatientsData(r, s.current),
+        openFile: OpenPatientFile(r, s.current),
+        admit: AdmitPatient(r, s.current),
+        markSeen: MarkPatientSeen(r, s.current),
+        addClinicalFollowup: AddClinicalFollowup(r, s.current),
+        updatePatient: UpdatePatient(r, s.current),
+        discharge: DischargePatient(r, s.current),
+        watch: WatchClinicalChanges(s.clinical),
+      );
+    });
+    tearDown(() => live.close());
+
+    test(
+      'après une admission, alors qu’un autre dossier était ouvert',
+      () async {
+        final source = patientsSource(s);
+        final first = await source.admit(
+          fakeAdmission(lastName: 'Fictif Alpha'),
+        );
+        live.add(PatientSelected(first));
+        await live.stream.firstWhere((x) => x.selectedId == first);
+
+        live.add(PatientAdmitted(fakeAdmission(lastName: 'Fictif Beta')));
+        final admitted = await live.stream.firstWhere(
+          (x) =>
+              x.action == PatientAction.admit &&
+              x.actionStatus == LoadStatus.success,
+        );
+        // L'écran passe alors à la fiche, qui trace son ouverture.
+        live.add(const PatientFileOpened());
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect(admitted.data!.selected!.name, 'Fictif Beta Paul');
+        expect(live.state.data!.selected!.name, 'Fictif Beta Paul');
+        expect(s.clinical.admissionId, live.state.data!.selected!.admissionId);
+        expect(s.clinical.admissionId, isNot(first));
+      },
+    );
+
+    test(
+      'ouverte depuis une alerte pendant que la liste est en retard',
+      () async {
+        final source = patientsSource(s);
+        final first = await source.admit(
+          fakeAdmission(lastName: 'Fictif Alpha'),
+        );
+        final second = await source.admit(
+          fakeAdmission(lastName: 'Fictif Beta'),
+        );
+        live.add(PatientSelected(first));
+        await live.stream.firstWhere(
+          (x) => x.selectedId == first && x.status == LoadStatus.success,
+        );
+        s.clinical.openPatient(
+          (await s.reader.stay(second)).patient.id,
+          admissionId: second,
+        );
+        live.add(const PatientFileOpened());
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect(s.clinical.admissionId, second);
+        expect(live.state.data!.selected!.admissionId, second);
+      },
+    );
+  });
+
   test('admet un patient puis le fait sortir', () async {
     bloc.add(const PatientsRequested());
     await next((x) => x.status == LoadStatus.success);
@@ -198,6 +268,22 @@ void main() {
           x.actionStatus == LoadStatus.success,
     );
     expect(out.data!.patients, isEmpty);
+  });
+
+  test('après une sortie, le dossier affiché reste celui du sorti', () async {
+    final source = patientsSource(s);
+    await source.admit(fakeAdmission());
+    final leaving = await source.admit(fakeAdmission());
+    bloc.add(PatientSelected(leaving));
+    await next((x) => x.data?.selected?.admissionId == leaving && !x.opening);
+    bloc.add(const PatientDischarged('Sorti'));
+    final out = await next(
+      (x) =>
+          x.action == PatientAction.discharge &&
+          x.actionStatus == LoadStatus.success,
+    );
+    expect(out.data!.selected!.admissionId, leaving);
+    expect(out.data!.selected!.archived, isTrue);
   });
 
   for (final input in [fakeAdmission(age: ''), fakeAdmission(sex: -1)]) {

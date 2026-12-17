@@ -5,7 +5,18 @@ import 'package:lopitalo/core/sync/hlc.dart';
 import 'package:lopitalo/core/sync/sync_operation.dart';
 import 'operation_verifier.dart';
 
-/// Fusion atomique : une opération refusée annule tout le lot et son vecteur.
+/// Lot d'opérations à envoyer ; [vector] : préfixes complets une fois reçu.
+class JournalBatch {
+  const JournalBatch(this.operations, this.vector, this.more);
+  final List<SyncOperation> operations;
+  final Map<String, String> vector;
+
+  /// Il reste des opérations pour un prochain échange.
+  final bool more;
+}
+
+/// Fusion du journal. [receive] est atomique (serveur) ; [receiveEach] isole
+/// chaque refus (échange entre téléphones).
 class JournalStore {
   JournalStore(this.db, this.establishmentId);
   final AppDatabase db;
@@ -15,6 +26,69 @@ class JournalStore {
     for (final v in await db.select(db.syncState).get())
       v.originDeviceId: v.lastHlc,
   };
+
+  /// Taille maximale d'un envoi ; la suite part à l'échange suivant.
+  static const batchBytes = 2 * 1024 * 1024;
+
+  /// Résumé des origines dont le préfixe n'est pas certifié (opérations reçues
+  /// du serveur ou par QR). Deux téléphones qui ont les mêmes ne se les
+  /// renvoient pas à chaque échange.
+  Future<Map<String, String>> digests() async {
+    final rows = await db
+        .customSelect(
+          'SELECT device_id, COUNT(*) AS n, MAX(hlc) AS last, '
+          'MIN(id) AS first_id, MAX(id) AS last_id FROM ops '
+          'WHERE establishment_id=? GROUP BY device_id',
+          variables: [Variable(establishmentId)],
+        )
+        .get();
+    return {
+      for (final r in rows)
+        r.data['device_id'] as String:
+            '${r.data['n']}|${r.data['last']}|${r.data['first_id']}|'
+            '${r.data['last_id']}',
+    };
+  }
+
+  /// Opérations qui manquent au pair, dans l'ordre, limitées à [batchBytes].
+  ///
+  /// Le vecteur rendu ne certifie que ce que le lot contient vraiment.
+  Future<JournalBatch> batch(
+    Map<String, String> peerVector, {
+    Map<String, String> peerDigests = const {},
+    int maxBytes = batchBytes,
+  }) async {
+    final own = await vector();
+    final mine = await digests();
+    final all = (await missing(peerVector))
+        .where(
+          (o) =>
+              peerDigests[o.deviceId] == null ||
+              peerDigests[o.deviceId] != mine[o.deviceId],
+        )
+        .toList();
+    final sent = <SyncOperation>[];
+    var bytes = 0;
+    for (final op in all) {
+      bytes += op.changesJson.length + _operationOverhead;
+      if (sent.isNotEmpty && bytes > maxBytes) break;
+      sent.add(op);
+    }
+    if (sent.length == all.length) return JournalBatch(sent, own, false);
+    final left = {for (final op in all.skip(sent.length)) op.deviceId};
+    final certified = <String, String>{};
+    for (final entry in own.entries) {
+      if (!left.contains(entry.key)) {
+        certified[entry.key] = entry.value;
+        continue;
+      }
+      final last = sent.where((o) => o.deviceId == entry.key).lastOrNull;
+      if (last != null) certified[entry.key] = last.hlc;
+    }
+    return JournalBatch(sent, certified, true);
+  }
+
+  static const _operationOverhead = 600;
 
   Future<List<SyncOperation>> missing(Map<String, String> vector) async {
     final rows =
@@ -50,10 +124,38 @@ class JournalStore {
     signature: r.signature,
   );
 
+  /// Réception d'un autre téléphone : chaque modification est vérifiée seule.
+  /// Une modification refusée n'est ni appliquée ni gardée, mais ne bloque
+  /// plus les autres. Les refus sont réessayés tant que le lot avance : le
+  /// dossier d'un patient arrive avant l'admission qui prouve que son auteur
+  /// travaille bien dans ce service. Rend le nombre appliqué et les origines concernées par
+  /// un refus : leur vecteur ne doit pas avancer.
+  Future<(int, Set<String>)> receiveEach(List<SyncOperation> operations) =>
+      db.transaction(() async {
+        final ordered = [...operations]
+          ..sort((a, b) => Hlc.parse(a.hlc).compareTo(Hlc.parse(b.hlc)));
+        var pending = ordered;
+        var applied = 0;
+        while (pending.isNotEmpty) {
+          final refused = <SyncOperation>[];
+          for (final op in pending) {
+            try {
+              applied += await receive([op], fromSnapshot: true);
+            } catch (_) {
+              refused.add(op);
+            }
+          }
+          if (refused.length == pending.length) break;
+          pending = refused;
+        }
+        return (applied, {for (final op in pending) op.deviceId});
+      });
+
   Future<int> receive(
     List<SyncOperation> operations, {
     bool completeSuffix = false,
     bool trustedServer = false,
+    bool fromSnapshot = false,
   }) => db.transaction(() async {
     final verifier = OperationVerifier(db, establishmentId);
     final ordered = [...operations]
@@ -79,7 +181,11 @@ class JournalStore {
         if (sameClock != null) {
           throw StateError('Horodatage d’origine réutilisé.');
         }
-        await _merge(op, allowSnapshotInsert: trustedServer);
+        await _merge(
+          op,
+          allowSnapshotInsert:
+              trustedServer || (fromSnapshot && await _copied(op)),
+        );
         await db
             .into(db.ops)
             .insert(
@@ -121,6 +227,33 @@ class JournalStore {
     }
     return applied;
   });
+
+  /// Ligne reçue dans la copie initiale (activation en ligne), avant la
+  /// modification qui l'a créée : celle-ci complète le journal. Une ligne en
+  /// ajout seul doit être exactement celle de la copie.
+  Future<bool> _copied(SyncOperation op) async {
+    if (op.action != 'insert') return false;
+    final created =
+        await (db.select(db.ops)..where(
+              (o) =>
+                  o.targetTable.equals(op.table) &
+                  o.rowId.equals(op.rowId) &
+                  o.action.equals('insert'),
+            ))
+            .get();
+    if (created.isNotEmpty) return false;
+    if (!AppDatabase.appendOnlyTables.contains(op.table) &&
+        op.table != 'record_access_logs') {
+      return true;
+    }
+    final row = await db
+        .customSelect(
+          'SELECT updated_at FROM "${op.table}" WHERE id=?',
+          variables: [Variable(op.rowId)],
+        )
+        .getSingleOrNull();
+    return row?.data['updated_at'] == op.hlc;
+  }
 
   Future<void> _merge(
     SyncOperation op, {

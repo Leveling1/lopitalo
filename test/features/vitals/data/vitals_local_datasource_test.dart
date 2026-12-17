@@ -37,6 +37,17 @@ void main() {
   });
   tearDown(() async => s.dispose());
 
+  test('patient sorti : aucun relevé', () async {
+    final id = await patientsSource(s).admit(fakeAdmission());
+    await patientsSource(s).discharge(id, 'Sorti');
+    await expectLater(
+      source.record({'temp': (37, null)}),
+      throwsA(isA<DischargedPatientException>()),
+    );
+    final db = s.t.manager.db;
+    expect(await db.select(db.vitalReadings).get(), isEmpty);
+  });
+
   test(
     'correction : original conservé, lectures et courbes corrigées',
     () async {

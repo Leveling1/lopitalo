@@ -73,7 +73,7 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     });
     on<PatientsSearchChanged>(_onSearchChanged, transformer: debounce());
     on<PatientSelected>(_onSelected);
-    on<PatientFileOpened>((e, emit) => _trace());
+    on<PatientFileOpened>(_onFileOpened);
     on<PatientAdmitted>(
       (e, emit) => _act(emit, PatientAction.admit, () => _admit(e.admission)),
     );
@@ -121,10 +121,24 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
   final UpdatePatient _updatePatient;
 
   int _loadVersion = 0;
+  Future<void> _lastLoad = Future.value();
   bool _openingFile = false;
 
+  /// Relit les données. Au retour, [state] est à jour : une lecture dépassée
+  /// attend la plus récente au lieu de rendre la main avec l'ancien patient.
   Future<void> _load(Emitter<PatientsState> emit) async {
     final version = ++_loadVersion;
+    final done = Completer<void>();
+    _lastLoad = done.future;
+    try {
+      await _read(emit, version);
+    } finally {
+      done.complete();
+    }
+    if (version != _loadVersion) await _lastLoad;
+  }
+
+  Future<void> _read(Emitter<PatientsState> emit, int version) async {
     emit(state.copyWith(status: LoadStatus.loading));
     final result = await _getPatientsData(_scope ?? NoParams());
     if (version != _loadVersion || emit.isDone) return;
@@ -166,19 +180,30 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState> {
     Emitter<PatientsState> emit,
   ) async {
     _openingFile = true;
+    emit(state.copyWith(opening: true));
     try {
-      await _openFile(event.admissionId);
+      await _openFile(OpenFileParams(event.admissionId));
       await _load(emit);
     } finally {
       _openingFile = false;
+      if (!emit.isDone) emit(state.copyWith(opening: false));
     }
   }
 
-  /// Trace l'ouverture de la fiche affichée.
-  Future<void> _trace() async {
+  /// La fiche s'affiche : trace l'ouverture. Si la liste montrait encore un
+  /// autre patient, le bon dossier est relu avant d'afficher quoi que ce soit.
+  Future<void> _onFileOpened(
+    PatientFileOpened event,
+    Emitter<PatientsState> emit,
+  ) async {
     if (_openingFile) return;
-    final file = state.data?.selected;
-    if (file != null) await _openFile(file.admissionId);
+    final shown = state.data?.selected?.admissionId;
+    final result = await _openFile(OpenFileParams.shown(shown));
+    final opened = result.fold((_) => shown, (id) => id);
+    if (opened == state.data?.selected?.admissionId) return;
+    emit(state.copyWith(opening: true));
+    await _load(emit);
+    if (!_openingFile) emit(state.copyWith(opening: false));
   }
 
   Future<void> _onSeen(PatientSeen event, Emitter<PatientsState> emit) async {

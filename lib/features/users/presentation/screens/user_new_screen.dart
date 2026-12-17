@@ -32,6 +32,7 @@ class _UserNewScreenState extends State<UserNewScreen> {
   int? _role;
   Set<int>? _services;
   String _lastName = '';
+  String _middleName = '';
   String _firstName = '';
   String? _phone;
 
@@ -40,6 +41,7 @@ class _UserNewScreenState extends State<UserNewScreen> {
         UsersAccountCreated(
           NewStaff(
             lastName: _lastName,
+            middleName: _middleName,
             firstName: _firstName,
             phone: _phone,
             roleId: data.roleIds.isEmpty ? '' : data.roleIds[role],
@@ -94,9 +96,16 @@ class _UserNewScreenState extends State<UserNewScreen> {
                           child: AppInput(onChanged: (v) => _lastName = v),
                         ),
                         right: AppField(
-                          label: 'Prénom',
-                          child: AppInput(onChanged: (v) => _firstName = v),
+                          label: 'Postnom',
+                          child: AppInput(onChanged: (v) => _middleName = v),
                         ),
+                      ),
+                      AppField(
+                        label: 'Prénom',
+                        hint:
+                            'Nom, postnom et prénom forment son identifiant '
+                            'de connexion.',
+                        child: AppInput(onChanged: (v) => _firstName = v),
                       ),
                       AppField(
                         label: 'Téléphone',

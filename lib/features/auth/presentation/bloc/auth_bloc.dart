@@ -10,6 +10,7 @@ import 'package:lopitalo/core/usecases/usecase.dart';
 import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
 import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
 import 'package:lopitalo/features/auth/domain/usecases/activate_account.dart';
+import 'package:lopitalo/features/auth/domain/usecases/check_establishment_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/check_invite_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_access_context.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_current_session.dart';
@@ -27,6 +28,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     required GetStartPoint getStartPoint,
     required GetCurrentSession getCurrentSession,
     required SignIn signIn,
+    required CheckEstablishmentCode checkEstablishment,
     required CheckInviteCode checkInvite,
     required ActivateAccount activate,
     required UnlockSession unlock,
@@ -34,6 +36,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
        _getStartPoint = getStartPoint,
        _getCurrentSession = getCurrentSession,
        _signIn = signIn,
+       _checkEstablishment = checkEstablishment,
        _checkInvite = checkInvite,
        _activate = activate,
        _unlock = unlock,
@@ -41,6 +44,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthRequested>(_onRequested);
     on<AuthStartRequested>(_onStart);
     on<AuthSignInRequested>(_onSignIn);
+    on<AuthEstablishmentCodeChanged>(_onEstablishmentCode);
     on<AuthInviteSubmitted>(_onInvite);
     on<AuthInviteChanged>((event, emit) async {
       _inviteRun++;
@@ -68,6 +72,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final GetStartPoint _getStartPoint;
   final GetCurrentSession _getCurrentSession;
   final SignIn _signIn;
+  final CheckEstablishmentCode _checkEstablishment;
+  int _establishmentRun = 0;
   final CheckInviteCode _checkInvite;
   final ActivateAccount _activate;
   final UnlockSession _unlock;
@@ -135,8 +141,36 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   Future<void> _onSignIn(AuthSignInRequested event, Emitter<AuthState> emit) =>
       _openSession(
         emit,
-        () => _signIn(SignInParams(event.identifier, event.password)),
+        () => _signIn(
+          SignInParams(
+            event.identifier,
+            event.password,
+            establishmentCode: event.establishmentCode,
+          ),
+        ),
       );
+
+  /// Code saisi caractère par caractère : vérifié dès qu'il est complet.
+  Future<void> _onEstablishmentCode(
+    AuthEstablishmentCodeChanged event,
+    Emitter<AuthState> emit,
+  ) async {
+    final run = ++_establishmentRun;
+    emit(
+      state.copyWith(
+        loginEstablishment: () => null,
+        establishmentFailure: () => null,
+        actionFailure: () => null,
+      ),
+    );
+    if (event.code.length < CheckEstablishmentCode.codeLength) return;
+    final result = await _checkEstablishment(event.code);
+    if (run != _establishmentRun) return;
+    result.fold(
+      (failure) => emit(state.copyWith(establishmentFailure: () => failure)),
+      (found) => emit(state.copyWith(loginEstablishment: () => found)),
+    );
+  }
 
   Future<void> _onUnlock(AuthUnlockRequested event, Emitter<AuthState> emit) =>
       _openSession(emit, () => _unlock(NoParams()));

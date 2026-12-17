@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/extensions/device_platform.dart';
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
 
@@ -13,6 +14,10 @@ class AuditResolver {
   Map<String, Object?> row(String table, Object? id) => rows[table]?[id] ?? {};
   String name(String table, Object? id) {
     final r = row(table, id);
+    if (table == 'devices') {
+      return (r['label'] as String?) ??
+          devicePlatformName(r['platform'] as String?);
+    }
     if (r.isEmpty) return id?.toString() ?? 'Système';
     if (table == 'patients' || table == 'accounts') {
       return '${r['last_name'] ?? ''} ${r['first_name'] ?? ''}'.trim();

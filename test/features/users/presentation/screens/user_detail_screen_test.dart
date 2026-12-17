@@ -113,6 +113,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Suspendre le compte'), 200);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Suspendre le compte'));
     await tester.pumpAndSettle();
     expect(find.byType(SuspendAccountSheet), findsOneWidget);

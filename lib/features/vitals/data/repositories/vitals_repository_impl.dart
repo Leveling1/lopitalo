@@ -27,6 +27,10 @@ class VitalsRepositoryImpl implements VitalsRepository {
   static Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
     try {
       return Right(await run());
+    } on DischargedPatientException {
+      return const Left(
+        ValidationFailure("Ce patient n'est plus hospitalisé."),
+      );
     } on NoOpenPatientException {
       return const Left(
         ValidationFailure("Ouvrez d'abord la fiche d'un patient."),

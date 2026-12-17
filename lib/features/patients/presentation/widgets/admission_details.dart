@@ -6,7 +6,12 @@ import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 
 /// Informations d'admission conservées avec le dossier, même après transfert.
 class AdmissionDetails extends StatelessWidget {
-  const AdmissionDetails({super.key, required this.details});
+  const AdmissionDetails({
+    super.key,
+    required this.details,
+    this.title = 'Informations d’admission',
+  });
+  final String title;
   final List<(String, String)> details;
 
   @override
@@ -15,7 +20,7 @@ class AdmissionDetails extends StatelessWidget {
       : Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SectionHeader(title: 'Informations d’admission'),
+            SectionHeader(title: title),
             Padding(
               padding: const EdgeInsets.all(AppDimens.space16),
               child: AppCard(

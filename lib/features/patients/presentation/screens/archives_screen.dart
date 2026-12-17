@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/widgets/forms/app_input.dart';
@@ -18,7 +19,7 @@ class ArchivesScreen extends StatelessWidget {
       builder: (context, data) => AppPage(
         topBar: AppTopBar(
           title: data.listTitle == 'Patients' ? 'Archives' : data.listTitle,
-          subtitle: '${data.service} · ${data.archiveCount} séjours',
+          subtitle: '${data.service} · ${counted(data.archiveCount, 'séjour')}',
           leading: TopBarLeading.back,
         ),
         body: CenteredContent(

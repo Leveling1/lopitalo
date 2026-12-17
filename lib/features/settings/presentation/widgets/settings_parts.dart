@@ -40,6 +40,7 @@ String? topicRoute(SettingTopic topic) => switch (topic) {
   SettingTopic.priorities => AppRoutes.settingsPriorities,
   SettingTopic.sync => AppRoutes.sync,
   SettingTopic.history => AppRoutes.audit,
+  SettingTopic.about => AppRoutes.settingsAbout,
   _ => null,
 };
 
@@ -107,8 +108,12 @@ class SettingList extends StatelessWidget {
                   trailing: e.value == null
                       ? null
                       : Text(e.value!, style: t.subtitle),
-                  chevron: true,
-                  onTap: () => open(e.topic),
+                  // Une simple information (code de l'établissement) ne
+                  // s'ouvre pas.
+                  chevron: topicRoute(e.topic) != null,
+                  onTap: topicRoute(e.topic) == null
+                      ? null
+                      : () => open(e.topic),
                 ),
             ],
           ),

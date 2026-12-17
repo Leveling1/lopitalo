@@ -48,6 +48,19 @@ class LastNote extends StatelessWidget {
   );
 }
 
+/// Antécédents et allergies, visibles de toute l'équipe dès l'ouverture.
+class MedicalHistoryCard extends StatelessWidget {
+  const MedicalHistoryCard({super.key, required this.file});
+
+  final PatientFile file;
+
+  @override
+  Widget build(BuildContext context) => AdmissionDetails(
+    title: 'Antécédents et allergies',
+    details: file.medicalHistory,
+  );
+}
+
 /// Contenu d'un onglet de la fiche sur téléphone.
 class FileTabBody extends StatelessWidget {
   const FileTabBody({super.key, required this.file, required this.tab});
@@ -70,6 +83,7 @@ class FileTabBody extends StatelessWidget {
           ),
           child: FileAlarm(file: file),
         ),
+        MedicalHistoryCard(file: file),
         LastReading(file: file),
         ClinicalFollowupSummary(file: file),
         AdmissionDetails(details: file.admissionDetails),
@@ -139,6 +153,7 @@ class FilePanes extends StatelessWidget {
               padding: const EdgeInsets.all(AppDimens.space16),
               child: FileAlarm(file: file),
             ),
+            MedicalHistoryCard(file: file),
           ],
         ),
       ),

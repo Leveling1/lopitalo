@@ -15,6 +15,7 @@ import 'package:lopitalo/core/widgets/feedback/alarm_banner.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/overlays/app_sheet.dart';
 import 'package:lopitalo/features/ward/domain/entities/ward_plan.dart';
+import 'package:lopitalo/features/ward/presentation/widgets/transfer_patient_sheet.dart';
 
 /// Ouvre la feuille d'un lit : gestes courants (occupé) ou admission (libre).
 void showBedSheet(BuildContext context, WardBed bed, BedDetail? detail) {
@@ -151,7 +152,11 @@ class _FreeSheet extends StatelessWidget {
               ActionRow(
                 icon: AppIcons.transfer,
                 label: 'Y transférer un patient',
-                onTap: () => _go(context, AppRoutes.changeBed),
+                onTap: () {
+                  final bloc = context.read<WardBloc>();
+                  final navigator = Navigator.of(context)..pop();
+                  TransferPatientSheet.show(navigator.context, bed, bloc);
+                },
               ),
             if (context.allows(AppAction.freeBed))
               ActionRow(

@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -27,7 +28,7 @@ class RegistrationRoomCard extends StatelessWidget {
       children: [
         ListRow(
           title: room.name,
-          subtitle: '${room.beds.length} lits',
+          subtitle: counted(room.beds.length, 'lit'),
           padding: const EdgeInsets.symmetric(horizontal: AppDimens.space8),
           trailing: EditDeleteActions(
             name: room.name,

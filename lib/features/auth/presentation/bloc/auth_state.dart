@@ -10,6 +10,8 @@ class AuthState extends Equatable {
     this.signInStatus = LoadStatus.initial,
     this.session,
     this.inviteStatus = LoadStatus.initial,
+    this.loginEstablishment,
+    this.establishmentFailure,
     this.actionFailure,
   });
 
@@ -29,6 +31,10 @@ class AuthState extends Equatable {
 
   /// Avancement de la vérification du code d'activation.
   final LoadStatus inviteStatus;
+
+  /// Établissement trouvé avec le code saisi à la connexion.
+  final EstablishmentRef? loginEstablishment;
+  final Failure? establishmentFailure;
 
   /// Dernière erreur d'une action (connexion, code, activation…).
   final Failure? actionFailure;
@@ -53,6 +59,8 @@ class AuthState extends Equatable {
     LoadStatus? signInStatus,
     Session? session,
     LoadStatus? inviteStatus,
+    EstablishmentRef? Function()? loginEstablishment,
+    Failure? Function()? establishmentFailure,
     Failure? Function()? actionFailure,
   }) => AuthState(
     status: status ?? this.status,
@@ -63,6 +71,12 @@ class AuthState extends Equatable {
     signInStatus: signInStatus ?? this.signInStatus,
     session: session ?? this.session,
     inviteStatus: inviteStatus ?? this.inviteStatus,
+    loginEstablishment: loginEstablishment != null
+        ? loginEstablishment()
+        : this.loginEstablishment,
+    establishmentFailure: establishmentFailure != null
+        ? establishmentFailure()
+        : this.establishmentFailure,
     actionFailure: actionFailure != null ? actionFailure() : this.actionFailure,
   );
 
@@ -76,6 +90,8 @@ class AuthState extends Equatable {
     signInStatus,
     session,
     inviteStatus,
+    loginEstablishment,
+    establishmentFailure,
     actionFailure,
   ];
 }

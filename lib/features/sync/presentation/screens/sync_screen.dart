@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:lopitalo/core/widgets/layout/app_data_refresh.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/sync_bloc.dart';
@@ -104,7 +105,7 @@ class _DesktopSync extends StatelessWidget {
             Expanded(
               child: SyncStateCard(
                 icon: AppIcons.sync,
-                title: '${data.pendingCount} changements à envoyer',
+                title: '${counted(data.pendingCount, 'changement')} à envoyer',
                 detail: data.pendingSummary,
                 outlined: true,
                 trailing: AppButton(

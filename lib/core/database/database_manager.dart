@@ -32,6 +32,7 @@ class DatabaseManager {
   static const _keyName = 'lopitalo.database_key';
 
   AppDatabase? _db;
+  Future<AppDatabase>? _opening;
 
   bool get isOpen => _db != null;
 
@@ -41,10 +42,15 @@ class DatabaseManager {
   /// Une base existe sur cet appareil (sa clé est présente).
   Future<bool> exists() async => await _secrets.read(_keyName) != null;
 
-  /// Ouvre la base, ou la crée avec une nouvelle clé.
+  /// Ouvre la base, ou la crée avec une nouvelle clé. Deux demandes en même
+  /// temps partagent la même ouverture.
   Future<AppDatabase> open() async {
     final current = _db;
     if (current != null) return current;
+    return _opening ??= _open().whenComplete(() => _opening = null);
+  }
+
+  Future<AppDatabase> _open() async {
     var key = await _secrets.read(_keyName);
     if (key == null) {
       // Un ancien fichier sans clé est illisible : on repart de zéro.
@@ -55,10 +61,28 @@ class DatabaseManager {
     final executor =
         await (_opener?.call(key) ??
             connection.openEncryptedExecutor(_name, key));
-    return _db = AppDatabase(executor);
+    final db = AppDatabase(executor);
+    // drift n'ouvre le fichier qu'à la première requête, et garde pour
+    // toujours l'erreur d'une ouverture ratée : on vérifie ici, et on jette la
+    // base en cas d'échec pour que « Réessayer » reparte de zéro.
+    try {
+      await db.customSelect('SELECT 1').get();
+    } catch (_) {
+      await db.close().catchError((_) {});
+      rethrow;
+    }
+    return _db = db;
   }
 
   Future<void> close() async {
+    final opening = _opening;
+    if (opening != null) {
+      try {
+        await opening;
+      } catch (_) {
+        // Ouverture ratée : rien à fermer.
+      }
+    }
     await _db?.close();
     _db = null;
   }

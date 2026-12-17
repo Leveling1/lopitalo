@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/access/establishment_code.dart';
 import 'package:lopitalo/core/database/services/account_directory.dart';
 import 'package:lopitalo/core/database/services/local_session_store.dart';
 import 'package:lopitalo/core/security/activation_codes.dart';
@@ -66,6 +67,34 @@ void main() {
     );
   });
   tearDown(() async => t.dispose());
+
+  String establishmentCode() =>
+      EstablishmentCode.of(t.context.value.establishmentId);
+
+  test(
+    'code de l’établissement : reconnu, refusé, ou téléphone vierge',
+    () async {
+      final code = establishmentCode();
+      final found = await auth.checkEstablishment(
+        ' ${code.toLowerCase().substring(0, 2)} ${code.substring(2)}',
+      );
+      expect(found.name, 'Hôpital de Test');
+      expect(found.code, code);
+      await expectLater(
+        auth.checkEstablishment('ZZZZZ'),
+        throwsA(isA<WrongEstablishmentException>()),
+      );
+      await auth.wipe();
+      await expectLater(
+        auth.checkEstablishment(code),
+        throwsA(isA<StaffNotEnrolledException>()),
+      );
+      await expectLater(
+        auth.signIn('TESTEUR ALICE', 'MotDePasse1', establishmentCode: code),
+        throwsA(isA<StaffNotEnrolledException>()),
+      );
+    },
+  );
 
   test('une session relue refuse un compte suspendu reçu du serveur', () async {
     await auth.currentSession();
@@ -259,7 +288,11 @@ void main() {
     await auth.signOut();
 
     await expectLater(
-      auth.signIn('TEST-bnouveau', 'peu importe1'),
+      auth.signIn(
+        'NOUVEAU BOB',
+        'peu importe1',
+        establishmentCode: establishmentCode(),
+      ),
       throwsA(isA<AccountNotActivatedException>()),
     );
     await expectLater(
@@ -267,12 +300,17 @@ void main() {
       throwsA(isA<InvalidInviteException>()),
     );
     final invited = await auth.checkInvite(code.toLowerCase());
-    expect(invited.identifier, 'TEST-bnouveau');
+    expect(invited.identifier, 'NOUVEAU BOB');
     expect(invited.fullName, 'Nouveau Bob');
 
     await auth.activate(code, 'Nouveau123');
     await auth.signOut();
-    expect((await auth.signIn('TEST-bnouveau', 'Nouveau123')).initials, 'NB');
+    final session = await auth.signIn(
+      'NOUVEAU BOB',
+      'Nouveau123',
+      establishmentCode: establishmentCode(),
+    );
+    expect(session.initials, 'NB');
     // Code à usage unique.
     await expectLater(
       auth.checkInvite(code),
@@ -294,9 +332,10 @@ void main() {
         'status': 'active',
         'password_hash': hash,
       });
+      final code = establishmentCode();
       await auth.signOut();
       await expectLater(
-        auth.signIn('TEST-autre', 'Nouveau123'),
+        auth.signIn('FICTIF BOB', 'Nouveau123', establishmentCode: code),
         throwsA(isA<DeviceOfOtherAccountException>()),
       );
     },
@@ -315,7 +354,11 @@ void main() {
     });
     await auth.signOut();
     await expectLater(
-      auth.signIn('TEST-dattente', 'peu importe1'),
+      auth.signIn(
+        'ATTENTE DAN',
+        'peu importe1',
+        establishmentCode: establishmentCode(),
+      ),
       throwsA(isA<DeviceOfOtherAccountException>()),
     );
     await expectLater(

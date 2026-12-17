@@ -289,7 +289,11 @@ class HandoverLocalDataSource {
         "Ouvrez d'abord la fiche d'un patient.",
       );
     }
-    return _reader.stay(admissionId);
+    final stay = await _reader.stay(admissionId);
+    if (stay.admission.dischargedAt != null) {
+      throw const HandoverActionException("Ce patient n'est plus hospitalisé.");
+    }
+    return stay;
   }
 
   Future<void> addNote(String text) async {

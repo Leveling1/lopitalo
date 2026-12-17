@@ -23,6 +23,9 @@ void applyEncryptionKey(Database db, String hexKey) {
     throw StateError('SQLite sans chiffrement : ouverture refusée.');
   }
   db.execute("PRAGMA key = '$hexKey';");
+  // La synchronisation d'arrière-plan ouvre la même base : attendre son tour
+  // au lieu d'échouer tout de suite avec « database is locked ».
+  db.execute('PRAGMA busy_timeout = 10000;');
   // Lève une erreur tout de suite si la clé est fausse.
   db.select('SELECT count(*) FROM sqlite_master;');
   db.execute('PRAGMA journal_mode = WAL;');

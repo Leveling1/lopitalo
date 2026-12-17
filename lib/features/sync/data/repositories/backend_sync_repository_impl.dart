@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dartz/dartz.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
@@ -8,6 +10,7 @@ import 'package:lopitalo/core/errors/failure.dart';
 import '../../domain/entities/backend_sync.dart';
 import '../../domain/repositories/backend_sync_repository.dart';
 import '../../domain/repositories/sync_backend.dart';
+import 'package:lopitalo/core/sync/sync_operation.dart';
 import '../backend/backend_sync_exception.dart';
 import '../backend/backend_sync_store.dart';
 
@@ -30,6 +33,24 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
   final int maxRounds;
 
   Future<Either<Failure, BackendSyncResult>>? _active;
+
+  /// Modifications refusées une à une par le serveur, et quand. Elles restent
+  /// dans le journal et sont proposées de nouveau après [refusalPause].
+  final _refused = <String, DateTime>{};
+  static const refusalPause = Duration(minutes: 30);
+
+  /// Essais consacrés à isoler des refus pendant une synchronisation.
+  static const _maxRefusals = 40;
+
+  static const _refusal =
+      'Le serveur a refusé certaines modifications. Elles restent sur cet '
+      'appareil ; le reste est envoyé.';
+
+  Set<String> _excluded() {
+    final since = now().subtract(refusalPause);
+    _refused.removeWhere((_, at) => at.isBefore(since));
+    return _refused.keys.toSet();
+  }
 
   @override
   Future<Either<Failure, BackendSyncResult>> synchronize() =>
@@ -80,14 +101,19 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
         );
       var sent = 0;
       var received = 0;
-      BackendSyncException? rejected;
-      for (var round = 0; round < maxRounds; round++) {
-        final pending = rejected == null ? await store.pending() : null;
-        var request = BackendSyncRequest(
+      var refusals = 0;
+      var size = BackendSyncStore.maxBatch;
+      var readOnly = false;
+      for (var round = 0; round < maxRounds;) {
+        final excluded = _excluded();
+        final pending = !readOnly && refusals < _maxRefusals
+            ? await store.pending(limit: size, excluding: excluded)
+            : const <SyncOperation>[];
+        final request = BackendSyncRequest(
           establishmentId: device.establishmentId,
           deviceId: device.deviceId,
           accountId: origin.accountId!,
-          operations: pending ?? const [],
+          operations: pending,
           enrollment: await store.enrollment(),
           cursor: (await store.checkpoint())?.cursor,
         );
@@ -95,22 +121,26 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
         try {
           page = await backend.exchange(request);
         } on BackendSyncException catch (failure) {
-          if (!failure.canPull || request.operations.isEmpty) rethrow;
-          // Le serveur vérifie à nouveau l'identité et les droits de lecture.
-          // Conserver le lot refusé sans bloquer les pages entrantes.
-          rejected = const BackendSyncException(
-            'Lecture autorisée. Le serveur a refusé l’envoi de certaines modifications. Elles restent sur cet appareil.',
-            retryable: false,
-          );
-          request = BackendSyncRequest(
-            establishmentId: request.establishmentId,
-            deviceId: request.deviceId,
-            accountId: request.accountId,
-            cursor: request.cursor,
-            enrollment: request.enrollment,
-            operations: const [],
-          );
-          page = await backend.exchange(request);
+          if (!failure.canPull || pending.isEmpty) rethrow;
+          // Le serveur refuse un lot entier pour une seule modification. On
+          // réduit le lot jusqu'à l'isoler : tout le reste doit partir, sinon
+          // un refus bloquerait les dossiers des patients pour toujours.
+          // Après le premier refus, une lecture seule vérifie d'abord que cet
+          // appareil a encore accès : sinon, rien n'est essayé de plus.
+          readOnly = refusals == 0;
+          refusals++;
+          if (pending.length == 1) {
+            _refused[pending.single.id] = now();
+          } else {
+            size = math.max(1, pending.length ~/ 2);
+          }
+          continue;
+        }
+        round++;
+        if (readOnly) {
+          readOnly = false;
+        } else {
+          size = math.min(size * 2, BackendSyncStore.maxBatch);
         }
         if (!manager.isOpen ||
             !identical(manager.db, db) ||
@@ -136,12 +166,15 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
         if (page.operations.isNotEmpty || page.snapshots.isNotEmpty) {
           clinical.notify(ClinicalChange.data);
         }
-        if (rejected != null) {
-          if (!page.hasMore) throw rejected;
-          continue;
-        }
-        final remaining = (await store.pending(limit: 1)).isNotEmpty;
-        if (!page.hasMore && !remaining) {
+        final left = refusals < _maxRefusals
+            ? await store.pending(limit: 1, excluding: _excluded())
+            : const <SyncOperation>[];
+        if (!page.hasMore && left.isEmpty) {
+          final kept = await store.pending(limit: 1);
+          if (kept.isNotEmpty) {
+            error = _refusal;
+            return const Left(PartialSyncFailure(_refusal));
+          }
           return Right(BackendSyncResult(sent: sent, received: received));
         }
         if (request.operations.isNotEmpty &&
@@ -152,7 +185,6 @@ class BackendSyncRepositoryImpl implements BackendSyncRepository {
           );
         }
       }
-      if (rejected != null) throw rejected;
       return Right(
         BackendSyncResult(sent: sent, received: received, hasMore: true),
       );

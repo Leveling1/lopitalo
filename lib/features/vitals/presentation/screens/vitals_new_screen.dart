@@ -16,12 +16,30 @@ import 'package:lopitalo/features/vitals/presentation/widgets/vitals_builder.dar
 
 /// Nouveau relevé : une valeur hors norme passe tout de suite en rouge, avec
 /// le mot et la plage normale.
-class VitalsNewScreen extends StatelessWidget {
+class VitalsNewScreen extends StatefulWidget {
   const VitalsNewScreen({super.key});
 
   @override
+  State<VitalsNewScreen> createState() => _VitalsNewScreenState();
+}
+
+class _VitalsNewScreenState extends State<VitalsNewScreen> {
+  late final VitalsBloc bloc = context.read<VitalsBloc>();
+
+  @override
+  void initState() {
+    super.initState();
+    bloc;
+  }
+
+  @override
+  void dispose() {
+    if (!bloc.isClosed) bloc.add(const VitalsEntryDiscarded());
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final bloc = context.read<VitalsBloc>();
     return BlocListener<VitalsBloc, VitalsState>(
       listenWhen: (a, b) => a.submitStatus != b.submitStatus,
       listener: (context, state) {

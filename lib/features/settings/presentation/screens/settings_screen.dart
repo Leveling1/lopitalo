@@ -16,6 +16,8 @@ import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/navigation/main_top_bar.dart';
 import 'package:lopitalo/core/widgets/navigation/sub_nav.dart';
 import 'package:lopitalo/features/settings/domain/entities/settings_data.dart';
+import 'package:lopitalo/core/widgets/layout/centered_content.dart';
+import 'package:lopitalo/features/settings/presentation/widgets/about_content.dart';
 import 'package:lopitalo/features/settings/presentation/widgets/alarm_levels.dart';
 import 'package:lopitalo/features/settings/presentation/widgets/roles_matrix.dart';
 import 'package:lopitalo/features/settings/presentation/widgets/settings_builder.dart';
@@ -53,39 +55,44 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     SettingList(
                       groups: data.tabletGroups,
-                      selected: SettingTopic.priorities,
+                      selected: data.canManageSettings
+                          ? SettingTopic.priorities
+                          : SettingTopic.about,
                     ),
                   ],
                 ),
               ),
-              Pane(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: ListView(
+              // Sans droit sur les réglages : « À propos » plutôt qu'un
+              // formulaire vide.
+              if (!data.canManageSettings)
+                const Pane(child: AboutContent())
+              else
+                Pane(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: ListView(
+                          children: [
+                            const SettingsFeedback(),
+                            AlarmLevels(data: data, compact: true),
+                          ],
+                        ),
+                      ),
+                      FormFooter(
+                        divider: false,
                         children: [
-                          const SettingsFeedback(),
-                          AlarmLevels(data: data, compact: true),
+                          AppButton(
+                            label: 'Enregistrer',
+                            onPressed: () => context.read<SettingsBloc>().add(
+                              const SettingsPrioritiesSaved(),
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                    FormFooter(
-                      divider: false,
-                      children: [
-                        AppButton(
-                          label: 'Enregistrer',
-                          onPressed: data.canManageSettings
-                              ? () => context.read<SettingsBloc>().add(
-                                  const SettingsPrioritiesSaved(),
-                                )
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
           AppLayout.desktop => _DesktopSettings(data: data),
@@ -108,50 +115,63 @@ class _DesktopSettings extends StatelessWidget {
       children: [
         SubNav(
           groups: topicNavGroups(data.desktopGroups),
-          selectedId: SettingTopic.roles.name,
+          selectedId: data.canManageUsers
+              ? SettingTopic.roles.name
+              : SettingTopic.about.name,
           onSelected: (d) {
             final route = topicRoute(SettingTopic.values.byName(d.id));
             if (route != null) context.push(route);
           },
         ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(AppDimens.space24),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text('Rôles et permissions', style: t.headlineSmall),
-                  ),
-                  AppButton(
-                    label: 'Ajouter un rôle',
-                    icon: AppIcons.add,
-                    style: AppButtonStyle.secondary,
-                    onPressed: data.canManageUsers
-                        ? () => context.push(topicRoute(SettingTopic.roles)!)
-                        : null,
-                  ),
-                  const SizedBox(width: AppDimens.space10),
-                  AppButton(
-                    label: 'Modifier un rôle',
-                    onPressed: data.canManageUsers
-                        ? () => context.push(topicRoute(SettingTopic.roles)!)
-                        : null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppDimens.space6),
-              Text(
-                'Les rôles de ${data.establishment}. Cochez ce que chaque '
-                'rôle peut faire.',
-                style: t.subtitle,
-              ),
-              const SizedBox(height: AppDimens.space16),
-              const SettingsFeedback(),
-              RolesMatrix(data: data),
-            ],
+        if (!data.canManageUsers)
+          const Expanded(
+            child: CenteredContent(
+              maxWidth: AppDimens.securityGridMaxWidth,
+              child: AboutContent(columns: 2),
+            ),
+          )
+        else
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(AppDimens.space24),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Rôles et permissions',
+                        style: t.headlineSmall,
+                      ),
+                    ),
+                    AppButton(
+                      label: 'Ajouter un rôle',
+                      icon: AppIcons.add,
+                      style: AppButtonStyle.secondary,
+                      onPressed: data.canManageUsers
+                          ? () => context.push(topicRoute(SettingTopic.roles)!)
+                          : null,
+                    ),
+                    const SizedBox(width: AppDimens.space10),
+                    AppButton(
+                      label: 'Modifier un rôle',
+                      onPressed: data.canManageUsers
+                          ? () => context.push(topicRoute(SettingTopic.roles)!)
+                          : null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimens.space6),
+                Text(
+                  'Les rôles de ${data.establishment}. Cochez ce que chaque '
+                  'rôle peut faire.',
+                  style: t.subtitle,
+                ),
+                const SizedBox(height: AppDimens.space16),
+                const SettingsFeedback(),
+                RolesMatrix(data: data),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

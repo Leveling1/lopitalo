@@ -10,7 +10,10 @@ import 'package:lopitalo/core/widgets/layout/centered_content.dart';
 import 'package:lopitalo/core/widgets/navigation/app_top_bar.dart';
 import 'package:lopitalo/core/widgets/surfaces/app_card.dart';
 
-/// Rejoindre son établissement : trois façons de récupérer son compte.
+/// Rejoindre son établissement : QR de l'administrateur ou code d'invitation.
+///
+/// Pas de recherche à proximité ici : un téléphone neuf n'a encore ni compte
+/// ni clé, seul le QR permet de l'enrôler sans internet.
 class JoinScreen extends StatelessWidget {
   const JoinScreen({super.key});
 
@@ -63,13 +66,6 @@ class JoinScreen extends StatelessWidget {
                     title: "Saisir un code d'invitation",
                     subtitle: "6 caractères, donnés par l'administrateur",
                     onTap: () => context.push(AppRoutes.invite),
-                  ),
-                  const SizedBox(height: AppDimens.listGap),
-                  OptionCard(
-                    icon: AppIcons.wifi,
-                    title: 'Chercher à proximité',
-                    subtitle: "Téléphone de l'administrateur sur le même Wi-Fi",
-                    onTap: () => context.push(AppRoutes.syncExchange),
                   ),
                 ],
               ),

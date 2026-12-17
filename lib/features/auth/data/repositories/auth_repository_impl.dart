@@ -20,10 +20,15 @@ class AuthRepositoryImpl implements AuthRepository {
     required this.platform,
     this.invites,
     this.claims,
+    this.refresh,
   });
 
   final StaffInviteRemoteDataSource? invites;
   final InviteClaimStore? claims;
+
+  /// Synchronisation du téléphone : un nouveau code vient peut-être d'être
+  /// créé par l'administrateur et n'est pas encore arrivé ici.
+  final Future<void> Function()? refresh;
 
   final AuthLocalDataSource _local;
   final AuthRemoteDataSource _remote;
@@ -42,33 +47,55 @@ class AuthRepositoryImpl implements AuthRepository {
       _guard(_local.currentSession);
 
   @override
-  Future<Either<Failure, Session>> signIn(String identifier, String password) =>
-      _guard(() async {
-        try {
-          return await _local.signIn(identifier, password);
-        } on NotEnrolledException {
-          // Une adresse e-mail déclenche l’amorçage administrateur, jamais
-          // un contournement d’un mot de passe faux ou d’une révocation locale.
-          if (!RegExp(
-            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-          ).hasMatch(identifier.trim())) {
-            rethrow;
-          }
-          final data = await _remote.signInOwner(identifier, password);
-          return _local.installOwner(data, password, platform);
-        }
-      });
+  Future<Either<Failure, EstablishmentRef>> checkEstablishment(String code) =>
+      _guard(() => _local.checkEstablishment(code));
+
+  @override
+  Future<Either<Failure, Session>> signIn(
+    String identifier,
+    String password, {
+    String? establishmentCode,
+  }) => _guard(() async {
+    try {
+      return await _local.signIn(
+        identifier,
+        password,
+        establishmentCode: establishmentCode,
+      );
+    } on NotEnrolledException {
+      // Une adresse e-mail déclenche l’amorçage administrateur, jamais
+      // un contournement d’un mot de passe faux ou d’une révocation locale.
+      if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(identifier.trim())) {
+        rethrow;
+      }
+      final data = await _remote.signInOwner(identifier, password);
+      return _local.installOwner(data, password, platform);
+    }
+  });
 
   @override
   Future<Either<Failure, InvitedAccount>> checkInvite(String code) =>
       _guard(() async {
         try {
-          return await _local.checkInvite(code);
+          return await _checkLocalInvite(code);
         } on NotEnrolledException {
           if (invites == null) rethrow;
           return invites!.check(code);
         }
       });
+
+  /// Code inconnu sur un téléphone déjà rattaché : le demander au serveur
+  /// avant de le dire incorrect.
+  Future<InvitedAccount> _checkLocalInvite(String code) async {
+    final refresh = this.refresh;
+    if (refresh == null) return _local.checkInvite(code);
+    try {
+      return await _local.checkInvite(code, countError: false);
+    } on InvalidInviteException {
+      await refresh().catchError((Object _) {});
+      return _local.checkInvite(code);
+    }
+  }
 
   @override
   Future<Either<Failure, Session>> activate(String code, String password) =>
@@ -108,6 +135,14 @@ class AuthRepositoryImpl implements AuthRepository {
     OwnerAccessException(:final message) => PermissionFailure(message),
     NotEnrolledException() => const ValidationFailure(
       "Cet appareil n'est rattaché à aucun établissement.",
+    ),
+    StaffNotEnrolledException() => const ValidationFailure(
+      "Ce téléphone n'est pas encore rattaché à votre établissement. Pour la "
+      "première connexion, utilisez votre code d'invitation.",
+    ),
+    WrongEstablishmentException() => const ValidationFailure(
+      "Ce code n'est pas celui de l'établissement de ce téléphone. "
+      'Demandez-le à votre administrateur.',
     ),
     WrongCredentialsException(:final remaining) => CredentialsFailure(
       'Identifiant ou mot de passe incorrect.',

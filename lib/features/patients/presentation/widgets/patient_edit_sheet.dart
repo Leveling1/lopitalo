@@ -39,6 +39,7 @@ class _PatientEditSheetState extends State<PatientEditSheet> {
   late String _age = widget.input.age;
   late String? _phone = widget.input.contactPhone;
   late String _reason = widget.input.reason;
+  late String? _history = widget.input.history;
 
   @override
   Widget build(
@@ -114,6 +115,15 @@ class _PatientEditSheetState extends State<PatientEditSheet> {
                 onChanged: (v) => _reason = v,
               ),
             ),
+            AppField(
+              label: 'Antécédents, allergies',
+              hint: 'Facultatif. Visible de toute l’équipe.',
+              child: AppInput(
+                initialValue: _history,
+                multiline: true,
+                onChanged: (v) => _history = v,
+              ),
+            ),
             if (state.action == PatientAction.edit &&
                 state.actionStatus == LoadStatus.failure)
               Text(
@@ -137,6 +147,7 @@ class _PatientEditSheetState extends State<PatientEditSheet> {
                       : () => context.read<PatientsBloc>().add(
                           PatientUpdated(
                             PatientEditInput(
+                              allowUnknownSex: widget.input.allowUnknownSex,
                               admissionId: widget.input.admissionId,
                               lastName: _lastName,
                               firstName: _firstName,
@@ -144,6 +155,7 @@ class _PatientEditSheetState extends State<PatientEditSheet> {
                               age: _age,
                               contactPhone: _phone,
                               reason: _reason,
+                              history: _history,
                             ),
                           ),
                         ),

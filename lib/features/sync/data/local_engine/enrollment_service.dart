@@ -12,6 +12,7 @@ import 'package:lopitalo/core/security/device_keys.dart';
 import 'package:lopitalo/core/security/secure_random.dart';
 import '../../domain/repositories/peer_transport.dart';
 import 'journal_store.dart';
+import 'key_agreement.dart';
 import 'operation_verifier.dart';
 import 'transit_cipher.dart';
 
@@ -64,7 +65,11 @@ class EnrollmentService {
     }
   }
 
-  Future<void> ensureKey() async {
+  /// [create] : créer la clé même si d'autres téléphones existent. Sans
+  /// danger : au premier contact Wi-Fi, [KeyAgreement] remet tout le monde sur
+  /// la même clé. Sans [create] (export QR), une clé neuve serait illisible
+  /// pour les autres : on préfère le dire.
+  Future<void> ensureKey({bool create = false}) async {
     final id = context.value.establishmentId;
     try {
       await keyStore.load(id);
@@ -75,7 +80,9 @@ class EnrollmentService {
       final devices = await (manager.db.select(
         manager.db.devices,
       )..where((d) => d.establishmentId.equals(id))).get();
-      if (devices.length != 1 || devices.single.id != context.value.deviceId) {
+      if (!create &&
+          (devices.length != 1 ||
+              devices.single.id != context.value.deviceId)) {
         throw const LocalSharingKeyMissing();
       }
       await keyStore.create(id);
@@ -106,7 +113,7 @@ class EnrollmentService {
     if (!targets.any((a) => a.id == _accountId)) {
       throw StateError('Compte à enrôler invalide.');
     }
-    await ensureKey();
+    await ensureKey(create: true);
     _token = base64UrlEncode(SecureRandom.bytes(32));
     _expires = now().add(const Duration(minutes: 3));
     return jsonEncode({

@@ -2,6 +2,7 @@ import 'package:lopitalo/core/widgets/access/access_gate.dart';
 import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lopitalo/core/widgets/feedback/app_loading.dart';
 import 'package:lopitalo/core/widgets/feedback/empty_state.dart';
 import 'package:lopitalo/features/patients/presentation/bloc/patients_bloc.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -39,6 +40,13 @@ class _PatientFileScreenState extends State<PatientFileScreen> {
     final wide = !AppLayout.of(context).isPhone;
     return PatientsBuilder(
       builder: (context, data) {
+        // Jamais l'ancien patient pendant que le nouveau dossier se charge.
+        if (context.select<PatientsBloc, bool>((b) => b.state.opening)) {
+          return const AppPage(
+            topBar: AppTopBar(title: 'Patient', leading: TopBarLeading.back),
+            body: AppLoading(),
+          );
+        }
         final file = data.selected;
         if (file == null) {
           return AppPage(

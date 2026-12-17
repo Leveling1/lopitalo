@@ -136,3 +136,10 @@ Les anciennes notes en texte brut sont regroupées par date de saisie et auteur,
 sans migration, et peuvent être corrigées. Tous les téléphones doivent utiliser
 une version comprenant cette enveloppe pour afficher les nouvelles fiches et
 leurs corrections correctement. Aucune modification du schéma ni dépendance.
+
+## Après une sortie
+
+La sortie ne ferme plus le dossier ouvert : la fiche reste celle du patient
+sorti, en lecture (« Séjour du … au … »), au lieu d'afficher un autre patient.
+Relevés, demandes d'examens, notes et tâches sont refusés pour un séjour terminé,
+dans leurs datasources (« Ce patient n'est plus hospitalisé. »).

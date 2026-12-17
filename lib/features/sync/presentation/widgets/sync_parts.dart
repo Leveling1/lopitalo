@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:lopitalo/core/widgets/layout/app_data_refresh.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -119,7 +120,7 @@ class SyncOverview extends StatelessWidget {
               ),
               SectionHeader(
                 title: 'À envoyer',
-                meta: '${data.pendingCount} changements',
+                meta: counted(data.pendingCount, 'changement'),
               ),
               DividedColumn(
                 children: [

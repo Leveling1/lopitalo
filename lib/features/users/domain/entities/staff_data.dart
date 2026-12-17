@@ -23,7 +23,7 @@ class StaffMember extends Equatable {
 
   final String id;
 
-  /// Identifiant de connexion (`HBE7K-gmbuyi`).
+  /// Nom d'utilisateur interne, unique (`HBE7K-gmbuyi`).
   final String username;
 
   /// État du compte : `pending`, `active` ou `disabled`.
@@ -145,26 +145,27 @@ class IssuedCode extends Equatable {
     required this.accountId,
     required this.name,
     required this.firstName,
-    required this.username,
+    required this.establishmentCode,
     required this.code,
     required this.expiresAt,
     required this.validity,
     required this.validityDetail,
-    this.phone,
     this.publicationError,
     this.published = false,
   });
 
   final String accountId;
+
+  /// Nom, postnom et prénom.
   final String name;
   final String firstName;
-  final String username;
-  final String code;
-  final String? phone;
 
-  /// Le téléphone est proposé en priorité pour les connexions suivantes.
-  String get loginIdentifier =>
-      phone?.trim().isNotEmpty == true ? phone!.trim() : username;
+  /// Code de l'établissement, demandé à chaque connexion.
+  final String establishmentCode;
+  final String code;
+
+  /// Identifiant de connexion : `NOM POSTNOM PRÉNOM`.
+  String get loginIdentifier => name.toUpperCase();
   final DateTime expiresAt;
 
   /// « Valable 7 jours », « jusqu'au 21/01 · usage unique ».
@@ -181,8 +182,7 @@ class IssuedCode extends Equatable {
         accountId: accountId,
         name: name,
         firstName: firstName,
-        username: username,
-        phone: phone,
+        establishmentCode: establishmentCode,
         code: code,
         expiresAt: expiresAt,
         validity: validity,
@@ -198,9 +198,13 @@ class IssuedCode extends Equatable {
     return 'Bonjour $firstName,\n\n'
         'Voici votre invitation Lopitalo.\n'
         "Code d'activation : $first $second ($validityDetail).\n"
-        'Identifiant de connexion : $loginIdentifier.\n\n'
-        'Dans l’application Lopitalo, touchez « Rejoindre un établissement », '
-        'puis « Code d\'invitation », et saisissez ce code.';
+        'Dans l’application Lopitalo, touchez « Je travaille dans un '
+        'établissement », puis saisissez ce code et choisissez votre mot de '
+        'passe.\n\n'
+        'Pour vous reconnecter ensuite :\n'
+        "- code de l'établissement : $establishmentCode\n"
+        '- identifiant : $loginIdentifier\n'
+        '- le mot de passe que vous aurez choisi.';
   }
 
   /// Le code en deux blocs de trois (« K7M », « 4QX »).
@@ -228,16 +232,27 @@ class NewStaff extends Equatable {
     required this.phone,
     required this.roleId,
     required this.unitIds,
+    this.middleName = '',
   });
 
   final String lastName;
+
+  /// Postnom, vide si la personne n'en a pas.
+  final String middleName;
   final String firstName;
   final String? phone;
   final String roleId;
   final Set<String> unitIds;
 
   @override
-  List<Object?> get props => [lastName, firstName, phone, roleId, unitIds];
+  List<Object?> get props => [
+    lastName,
+    middleName,
+    firstName,
+    phone,
+    roleId,
+    unitIds,
+  ];
 }
 
 /// Nouveau rôle et nouveaux services d'un compte existant.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
@@ -8,6 +9,7 @@ import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:lopitalo/core/database/device_context.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
+import '../../domain/entities/backend_sync.dart';
 import '../../domain/usecases/run_backend_sync.dart';
 import 'backend_sync_worker.dart';
 
@@ -47,6 +49,11 @@ class BackendSyncScheduler with WidgetsBindingObserver {
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS)) {
       try {
+        // Le travail de fond tourne dans un autre moteur, avec son propre
+        // accès au stockage sécurisé. Attendre une première lecture ici évite
+        // que les deux créent chacun leur clé au tout premier lancement : celle
+        // de la base deviendrait illisible, et la session serait perdue.
+        await manager.exists();
         await Workmanager().initialize(backendSyncDispatcher);
         await Workmanager().registerPeriodicTask(
           backendSyncTask,
@@ -142,9 +149,17 @@ class BackendSyncScheduler with WidgetsBindingObserver {
       final result = await run(NoParams());
       result.fold(
         (failure) {
+          // Le serveur est joignable : les nouvelles saisies partent aussitôt.
+          if (failure is PartialSyncFailure) {
+            _failures = 0;
+            _next = DateTime.now().add(const Duration(seconds: 30));
+            return;
+          }
           _failures = (_failures + 1).clamp(1, 6);
+          // Réseau absent : une minute au plus entre deux essais. Dans un
+          // hôpital, la connexion peut ne revenir que quelques instants.
           final seconds = failure is ConnectionFailure
-              ? 5 * (1 << _failures)
+              ? math.min(5 * (1 << _failures), 60)
               : 300;
           _next = DateTime.now().add(Duration(seconds: seconds));
         },

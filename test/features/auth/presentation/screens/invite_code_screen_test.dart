@@ -9,6 +9,7 @@ import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
 import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
 import 'package:lopitalo/features/auth/domain/usecases/activate_account.dart';
+import 'package:lopitalo/features/auth/domain/usecases/check_establishment_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/check_invite_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_access_context.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_current_session.dart';
@@ -58,6 +59,7 @@ void main() {
       getStartPoint: GetStartPoint(repo),
       getCurrentSession: GetCurrentSession(repo),
       signIn: SignIn(repo),
+      checkEstablishment: CheckEstablishmentCode(repo),
       checkInvite: CheckInviteCode(repo),
       activate: ActivateAccount(repo),
       unlock: UnlockSession(repo),
@@ -88,7 +90,7 @@ void main() {
     expect(find.text('Code incorrect.'), findsOneWidget);
     expect(find.textContaining('Ce code sert une seule fois'), findsOneWidget);
     expect(
-      find.textContaining('mot de passe choisi à l’activation'),
+      find.textContaining('le code de votre établissement'),
       findsOneWidget,
     );
     await tester.tap(find.text('Se connecter'));
@@ -114,6 +116,7 @@ void main() {
           getStartPoint: GetStartPoint(repo),
           getCurrentSession: GetCurrentSession(repo),
           signIn: SignIn(repo),
+          checkEstablishment: CheckEstablishmentCode(repo),
           checkInvite: CheckInviteCode(repo),
           activate: ActivateAccount(repo),
           unlock: UnlockSession(repo),

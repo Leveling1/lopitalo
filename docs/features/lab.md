@@ -36,3 +36,12 @@ Les noms saisis sont conservés dans des types d’examens textuels, créés ou 
 Les lectures et écritures utilisent SQLite et `LocalWriter`. Le bloc gère les champs successifs, et les use cases vérifient les permissions et refusent une demande ou une réponse vide. Le bouton « Marquer reçu » reste affiché près de « Valider le résultat » tant que la réception n’est pas faite. L’accueil labo peut fournir `ClinicalContext.examRequestId` pour ouvrir directement la demande choisie ; une demande explicite périmée ne déclenche aucun remplacement automatique.
 
 Le centre `alerts` écoute les changements de session et de données pour détecter les résultats destinés au demandeur. Une réception de synchronisation déclenche le même contrôle qu’une écriture locale. La table locale `notifications` conserve les reçus pour éviter les doublons après redémarrage. La notification système ne contient aucune donnée clinique et invite à ouvrir Lopitalo. Le contrôle fonctionne pendant l’exécution de l’application et à sa prochaine ouverture ; aucun service de push ne réveille une application arrêtée.
+
+## Laboratoire destinataire et patient sorti
+
+Une demande désigne le laboratoire (`performing_unit_id`) quand un seul service
+réunit les comptes qui ont `lab.result.write` ; sinon elle reste ouverte à tout
+laboratoire. La comparaison des noms d'examens ignore la casse et les accents
+(faite en Dart, `lower()` de SQLite ignorant les accents). Aucune demande n'est
+acceptée pour un séjour terminé (« Ce patient n'est plus hospitalisé. »).
+« Marquer reçu » dans les rappels n'apparaît qu'avec `AppAction.enterLabResult`.

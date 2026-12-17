@@ -13,17 +13,17 @@ class AddLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppDimens.space16,
-      vertical: AppDimens.space4,
-    ),
+    // Le lien a déjà 8 de marge ; sa zone tactile fait 48 de haut.
+    padding: const EdgeInsets.symmetric(horizontal: AppDimens.space8),
     child: Align(
       alignment: Alignment.centerLeft,
-      child: AppLinkButton(
-        label: label,
-        icon: AppIcons.add,
-        dense: true,
-        onPressed: onPressed ?? () {},
+      // Largeur du texte : le lien reste à gauche, sous la liste.
+      child: IntrinsicWidth(
+        child: AppLinkButton(
+          label: label,
+          icon: AppIcons.add,
+          onPressed: onPressed ?? () {},
+        ),
       ),
     ),
   );

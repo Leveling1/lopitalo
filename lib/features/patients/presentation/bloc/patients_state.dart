@@ -11,6 +11,7 @@ class PatientsState extends Equatable {
     this.query = '',
     this.results,
     this.selectedId,
+    this.opening = false,
     this.action = PatientAction.none,
     this.actionStatus = LoadStatus.initial,
     this.actionFailure,
@@ -27,6 +28,9 @@ class PatientsState extends Equatable {
   /// Séjour dont la fiche est ouverte.
   final String? selectedId;
 
+  /// Un dossier s'ouvre : la fiche attend ses données à jour.
+  final bool opening;
+
   /// Dernière action (admission, passage, sortie) et son résultat.
   final PatientAction action;
   final LoadStatus actionStatus;
@@ -39,6 +43,7 @@ class PatientsState extends Equatable {
     String? query,
     List<PatientRow>? results,
     String? selectedId,
+    bool? opening,
     PatientAction? action,
     LoadStatus? actionStatus,
     Failure? Function()? actionFailure,
@@ -49,6 +54,7 @@ class PatientsState extends Equatable {
     query: query ?? this.query,
     results: results ?? this.results,
     selectedId: selectedId ?? this.selectedId,
+    opening: opening ?? this.opening,
     action: action ?? this.action,
     actionStatus: actionStatus ?? this.actionStatus,
     actionFailure: actionFailure != null ? actionFailure() : this.actionFailure,
@@ -62,6 +68,7 @@ class PatientsState extends Equatable {
     query,
     results,
     selectedId,
+    opening,
     action,
     actionStatus,
     actionFailure,

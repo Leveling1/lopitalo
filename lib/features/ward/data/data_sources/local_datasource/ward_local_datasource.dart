@@ -344,13 +344,14 @@ class WardLocalDataSource {
     if (admissionId == null) {
       throw const WardActionException("Ouvrez d'abord la fiche du patient.");
     }
-    final occupied = await _reader.openStays(
-      (await _reader.stay(admissionId)).admission.unitId,
-    );
+    final stay = await _reader.stay(admissionId);
+    if (stay.admission.dischargedAt != null) {
+      throw const WardActionException("Ce patient n'est plus hospitalisé.");
+    }
+    final occupied = await _reader.openStays(stay.admission.unitId);
     if (occupied.any((s) => s.bed?.id == bedId)) {
       throw const WardActionException("Ce lit n'est plus libre.");
     }
-    final stay = await _reader.stay(admissionId);
     final to = await (_db.select(
       _db.beds,
     )..where((b) => b.id.equals(bedId))).getSingle();

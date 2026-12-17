@@ -7,6 +7,9 @@ abstract class EstablishmentRemoteDataSource {
   Future<bool> submit(RegistrationDraft draft, String password);
   Future<void> verify(RegistrationDraft draft, String code);
   Future<void> resend(String email);
+
+  /// Copie de l'établissement créé, avec les identifiants du serveur.
+  Future<Map<String, dynamic>> fetchCopy();
 }
 
 /// Seule cette couche connaît Supabase. Aucun mot de passe n'est journalisé.
@@ -80,6 +83,23 @@ class EstablishmentRemoteDataSourceImpl
       );
     }
     await _create(draft);
+  }
+
+  @override
+  Future<Map<String, dynamic>> fetchCopy() async {
+    if (_injectedClient == null) await initialize();
+    try {
+      final json = await _client
+          .rpc('get_owner_bootstrap')
+          .timeout(const Duration(seconds: 30));
+      return Map<String, dynamic>.from(json as Map);
+    } catch (_) {
+      throw ConnectionExeption(
+        message:
+            'L’établissement est créé, mais ce téléphone n’a pas pu le '
+            'récupérer. Vérifiez la connexion, puis réessayez.',
+      );
+    }
   }
 
   @override

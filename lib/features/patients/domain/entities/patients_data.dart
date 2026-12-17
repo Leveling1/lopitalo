@@ -61,6 +61,7 @@ class PatientFile extends Equatable {
   const PatientFile({
     this.archived = false,
     this.admissionDetails = const [],
+    this.medicalHistory = const [],
     this.editInput,
     this.priorityLevels = const [],
     this.priorityId,
@@ -93,6 +94,9 @@ class PatientFile extends Equatable {
   });
 
   final List<(String, String)> admissionDetails;
+
+  /// Antécédents et allergies du patient : nature, texte.
+  final List<(String, String)> medicalHistory;
   final PatientEditInput? editInput;
   final List<PriorityLevel> priorityLevels;
   final String? priorityId;
@@ -134,6 +138,7 @@ class PatientFile extends Equatable {
   List<Object?> get props => [
     archived,
     admissionDetails,
+    medicalHistory,
     editInput,
     priorityLevels,
     priorityId,
@@ -450,6 +455,7 @@ class PatientEditInput extends Equatable {
     required this.age,
     required this.contactPhone,
     required this.reason,
+    this.history,
   });
   final bool allowUnknownSex;
   final String admissionId;
@@ -459,6 +465,9 @@ class PatientEditInput extends Equatable {
   final String age;
   final String? contactPhone;
   final String reason;
+
+  /// Antécédents et allergies. Nul : laissés tels quels.
+  final String? history;
   @override
   bool? get stringify => false;
   @override
@@ -471,5 +480,6 @@ class PatientEditInput extends Equatable {
     age,
     contactPhone,
     reason,
+    history,
   ];
 }

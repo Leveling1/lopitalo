@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
 import 'package:lopitalo/features/vitals/data/data_sources/local_datasource/vitals_local_datasource.dart';
@@ -106,6 +107,42 @@ void main() {
       expect(corrected.editing, isNull);
     },
   );
+
+  test('une synchronisation pendant la saisie garde les valeurs tapées ; '
+      'formulaire fermé : elles sont oubliées', () async {
+    await patientsSource(s).admit(fakeAdmission());
+    await next((x) => x.status == LoadStatus.success && x.data != null);
+    bloc
+      ..add(const VitalPressureChanged('bp', '110', systolic: true))
+      ..add(const VitalPressureChanged('bp', '70', systolic: false))
+      ..add(const VitalPainChanged(3));
+    await next((x) => x.pain == 3);
+
+    s.clinical.notify(ClinicalChange.data);
+    await next((x) => x.status == LoadStatus.loading);
+    final reloaded = await next((x) => x.status == LoadStatus.success);
+    expect(reloaded.entries['bp'], '110 / 70');
+    expect(reloaded.pain, 3);
+    final field = reloaded.data!.inputs.firstWhere((f) => f.code == 'bp');
+    expect((field.systolic, field.diastolic), ('110', '70'));
+
+    bloc.add(const VitalInputChanged('temp', '37,1'));
+    await next((x) => x.entries['temp'] == '37,1');
+    bloc.add(const VitalsSubmitted());
+    final saved = await next((x) => x.submitStatus == LoadStatus.success);
+    expect(saved.data!.lastPressure, '110/70 mmHg');
+    expect(saved.entries, isEmpty);
+
+    bloc.add(const VitalInputChanged('temp', '39'));
+    await next((x) => x.entries['temp'] == '39');
+    bloc.add(const VitalsEntryDiscarded());
+    final closed = await next((x) => x.entries.isEmpty);
+    expect(
+      closed.data!.inputs.firstWhere((f) => f.code == 'temp').value,
+      isEmpty,
+    );
+    expect(closed.data!.readingCount, 1);
+  });
 
   test('relevé vide : message', () async {
     await patientsSource(s).admit(fakeAdmission());

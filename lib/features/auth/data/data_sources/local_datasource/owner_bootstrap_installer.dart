@@ -20,6 +20,7 @@ class OwnerBootstrapInstaller {
     String deviceId,
     String passwordHash, {
     bool staff = false,
+    bool assignAdmin = true,
   }) async {
     final owner = data.tables['accounts']!.singleWhere(
       (a) => a['id'] == data.accountId,
@@ -133,7 +134,7 @@ class OwnerBootstrapInstaller {
     if (staff && links.isEmpty) {
       throw const FormatException("Aucun rôle attribué au compte invité.");
     }
-    if (!staff && links.isEmpty) {
+    if (!staff && assignAdmin && links.isEmpty) {
       final roleId = await writer.insert('roles', {
         'name': 'Administrateur',
         'scope': access.RoleScopes.establishment,

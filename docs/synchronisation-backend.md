@@ -12,7 +12,7 @@ Les reçus sont propres au backend, identifié par `SYNC_BACKEND_ID` (défaut : 
 
 ## Exécution automatique
 
-- Application ouverte : observation du journal, regroupement des changements pendant 500 ms, tentative périodique toutes les 30 secondes et au retour au premier plan. Après une erreur réseau, l'attente augmente jusqu'à 320 secondes ; un refus de protocole est affiché et réessayé après cinq minutes. Aucun échec réseau n'annule une saisie locale.
+- Application ouverte : observation du journal, regroupement des changements pendant 500 ms, tentative périodique toutes les 30 secondes et au retour au premier plan. Après une erreur réseau, l'attente augmente jusqu'à 60 secondes ; un refus de protocole est affiché et réessayé après cinq minutes. Aucun échec réseau n'annule une saisie locale.
 - Android : WorkManager maintient un travail périodique avec une fréquence demandée de 15 minutes et un travail ponctuel après écriture / passage en arrière-plan, sous contrainte réseau. Les erreurs réseau demandent une reprise avec attente exponentielle.
 - iOS : BGAppRefresh et BGProcessing sont enregistrés dans `AppDelegate` et `Info.plist`. Le système choisit quand les exécuter. La disponibilité du réseau ne garantit pas une exécution immédiate.
 - Web et ordinateur : la boucle automatique fonctionne tant que l'application tourne. Aucun service hors processus n'est installé.
@@ -141,3 +141,23 @@ Deux correctifs serveur ont été appliqués au projet Lopitalo : `sync_ios_plat
 Les régressions SQL sont dans `supabase/tests/device_platform_sync_checks.sql` et `supabase/tests/pending_device_activation_sync_checks.sql`. Elles utilisent uniquement des données fictives dans des transactions annulées. Le premier test vérifie l'acquittement d'un lot mixte iOS / Android contenant une chambre, un patient et un type d'examen, puis sa réception par un autre Android. Le second reproduit le refus avant correction, puis vérifie l'activation locale et les échanges personnel → propriétaire et propriétaire → personnel. La suite `backend_sync_checks.sql` passe également après les migrations.
 
 Ces corrections sont actives côté serveur et ne nécessitent pas de réinstallation. Les opérations non acquittées restent sur les appareils et sont réessayées ; une actualisation avec internet sur chaque appareil permet de relancer l'échange. Un essai sur les appareils concernés reste nécessaire pour confirmer que leurs files ne contiennent pas un autre motif de refus. La publication serveur des activations par invitation décrite dans `20261213223000_sync_staff_activation.sql` constitue une migration distincte ; elle n'a pas été déployée par cette intervention.
+
+## Un refus n'arrête plus tout l'envoi — 17 décembre 2026
+
+Le serveur refuse un lot entier dès qu'une opération est refusée. Avant cette
+correction, une seule opération refusée (par exemple un type d'examen libre créé
+par un médecin) bloquait indéfiniment tout ce que le téléphone avait saisi hors
+ligne. `BackendSyncRepositoryImpl` coupe maintenant un lot refusé en deux, puis
+encore en deux, jusqu'à isoler l'opération refusée ; le reste part normalement.
+L'opération isolée reste sur le téléphone, mise de côté 30 minutes en mémoire
+(au plus 40 par exécution), puis réessayée. L'écran affiche « Le serveur a refusé
+certaines modifications. Elles restent sur cet appareil ; le reste est envoyé. »
+(`PartialSyncFailure`), et la tentative suivante a lieu après 30 secondes.
+
+Proposition serveur **non appliquée en production** :
+`supabase/propositions/free_exam_request.sql`. Elle autorise un type d'examen en
+texte libre avec `lab.request` seul, et le résultat d'une demande sans
+laboratoire désigné par tout compte qui a `lab.result.write`. Les mêmes règles
+sont déjà appliquées entre téléphones (`operation_verifier.dart`). Sans cette
+migration, les examens libres de nom nouveau restent refusés par le serveur
+(le reste passe).

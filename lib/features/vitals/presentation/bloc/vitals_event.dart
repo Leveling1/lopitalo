@@ -51,6 +51,12 @@ final class VitalPainChanged extends VitalsEvent {
   List<Object?> get props => [pain];
 }
 
+/// Formulaire fermé : la saisie non enregistrée est oubliée, pour ne pas
+/// la retrouver plus tard avec une autre heure.
+final class VitalsEntryDiscarded extends VitalsEvent {
+  const VitalsEntryDiscarded();
+}
+
 /// « Enregistrer ».
 final class VitalsSubmitted extends VitalsEvent {
   const VitalsSubmitted();

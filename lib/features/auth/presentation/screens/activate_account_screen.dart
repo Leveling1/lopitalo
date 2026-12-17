@@ -70,10 +70,10 @@ class _ActivateAccountScreenState extends State<ActivateAccountScreen> {
                     AppField(
                       label: 'Identifiant',
                       hint:
-                          "Téléphone ou nom d’utilisateur enregistré par l’administrateur.",
+                          'Vos nom, postnom et prénom, tels que '
+                          "l'administrateur les a enregistrés.",
                       child: AppInput(
                         initialValue: data.invitedAccount?.identifier ?? '',
-                        mono: true,
                         look: AppInputLook.readOnly,
                       ),
                     ),

@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -45,7 +46,7 @@ class RelayScreen extends StatelessWidget {
                 child: Text(data.relayIntro, style: context.text.subtitle),
               ),
               SectionHeader(
-                title: '${data.relayCount} patients à signaler',
+                title: '${counted(data.relayCount, 'patient')} à signaler',
                 meta: 'sur ${data.relayTotal}',
               ),
               RelayList(entries: data.relay),

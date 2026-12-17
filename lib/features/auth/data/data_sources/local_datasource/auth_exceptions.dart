@@ -5,6 +5,17 @@ class NotEnrolledException implements Exception {
   const NotEnrolledException();
 }
 
+/// Le personnel se connecte sur un téléphone encore vierge : son compte n'y
+/// est pas, il faut d'abord le code d'invitation.
+class StaffNotEnrolledException implements Exception {
+  const StaffNotEnrolledException();
+}
+
+/// Le code saisi désigne un autre établissement que celui de ce téléphone.
+class WrongEstablishmentException implements Exception {
+  const WrongEstablishmentException();
+}
+
 class WrongCredentialsException implements Exception {
   const WrongCredentialsException({this.remaining});
 

@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
@@ -21,7 +22,7 @@ class VitalsHistoryScreen extends StatelessWidget {
       builder: (context, data) => AppPage(
         topBar: AppTopBar(
           title: 'Historique des relevés',
-          subtitle: '${data.patient} · ${data.readingCount} relevés',
+          subtitle: '${data.patient} · ${counted(data.readingCount, 'relevé')}',
           leading: TopBarLeading.back,
         ),
         body: CenteredContent(

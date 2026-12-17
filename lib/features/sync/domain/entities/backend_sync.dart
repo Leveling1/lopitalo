@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/sync/sync_operation.dart';
 
 /// Protocole Lopitalo v1, indépendant du transport et du fournisseur.
@@ -53,6 +54,11 @@ class BackendSyncPage {
 }
 
 enum BackendSyncSkipReason { unconfigured, unattached, busy }
+
+/// Le serveur a répondu et pris le reste, mais refuse certaines modifications.
+class PartialSyncFailure extends ValidationFailure {
+  const PartialSyncFailure(super.text);
+}
 
 class BackendSyncResult {
   const BackendSyncResult({

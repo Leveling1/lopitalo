@@ -109,15 +109,24 @@ class PatientsLocalDataSource {
     final archives = [for (final u in units) ...await _archives(u.id, filter)];
     final selectedId = admissionId ?? _context.admissionId;
     var selected = stays.where((s) => s.admission.id == selectedId).firstOrNull;
-    if (selected == null && archives.any((s) => s.admissionId == selectedId)) {
-      selected = await _reader.stay(selectedId!);
+    // Filtre sur un service interdit : aucun dossier.
+    if (selected == null && selectedId != null && units.isNotEmpty) {
+      // Dossier ouvert hors du filtre affiché : le montrer, lui. Jamais un
+      // autre patient à sa place.
+      final known = await (_db.select(
+        _db.admissions,
+      )..where((a) => a.id.equals(selectedId))).getSingleOrNull();
+      if (known != null && available.any((u) => u.id == known.unitId)) {
+        selected = await _reader.stay(selectedId);
+      }
+    } else {
+      selected ??= stays.firstOrNull;
     }
-    selected ??= stays.firstOrNull;
     final file = selected == null
         ? null
         : await _file(
             selected,
-            units.firstWhere((u) => u.id == selected!.admission.unitId),
+            available.firstWhere((u) => u.id == selected!.admission.unitId),
             now,
           );
     return PatientsData(
@@ -198,6 +207,7 @@ class PatientsLocalDataSource {
             .get();
     return PatientFile(
       admissionDetails: await PediatricAdmissionStore(_db, _writer).details(p),
+      medicalHistory: await _medicalHistory(p.id),
       archived: a.dischargedAt != null,
       priorityId: a.priorityLevelId,
       priorityLevels:
@@ -216,6 +226,7 @@ class PatientsLocalDataSource {
               age: _age(p.birthDate, now),
               contactPhone: p.contactPhone,
               reason: a.reason ?? '',
+              history: (await _freeHistory(p.id))?.label ?? '',
             )
           : null,
       canAddClinical:
@@ -273,6 +284,31 @@ class PatientsLocalDataSource {
       dischargeKinds: [for (final x in statuses) x.label],
       dischargeDate: ClinicalFormat.dateTime(now),
     );
+  }
+
+  /// Allergies d'abord : c'est ce qui met le patient en danger.
+  Future<List<(String, String)>> _medicalHistory(String patientId) async {
+    final allergies =
+        await (_db.select(_db.allergies)
+              ..where((a) => a.patientId.equals(patientId))
+              ..where((a) => a.deletedAt.isNull())
+              ..orderBy([(a) => OrderingTerm.asc(a.createdAt)]))
+            .get();
+    final history =
+        await (_db.select(_db.medicalHistory)
+              ..where((h) => h.patientId.equals(patientId))
+              ..where((h) => h.deletedAt.isNull())
+              ..orderBy([(h) => OrderingTerm.asc(h.createdAt)]))
+            .get();
+    return [
+      for (final a in allergies)
+        (
+          'Allergie',
+          [a.substance, if (a.reaction != null) a.reaction!].join(' · '),
+        ),
+      for (final h in history)
+        ('À savoir', [h.label, if (h.details != null) h.details!].join(' · ')),
+    ];
   }
 
   Stay _stay(AdmissionRow a, DateTime now) {
@@ -507,7 +543,13 @@ class PatientsLocalDataSource {
     return 'P-${device.deviceCode}-${(count + 1).toString().padLeft(4, '0')}';
   }
 
-  Future<void> openFile(String admissionId) async {
+  /// Ouvre un dossier et trace sa consultation. [keepCurrent] : sans jamais
+  /// remplacer celui qui est déjà ouvert, sinon une note ou un examen pourrait
+  /// partir dans le dossier d'un autre patient.
+  /// Renvoie le séjour réellement ouvert.
+  Future<String?> openFile(String? shown, {bool keepCurrent = false}) async {
+    final admissionId = keepCurrent ? _context.admissionId ?? shown : shown;
+    if (admissionId == null) return null;
     final patientId = (await _reader.stay(admissionId)).patient.id;
     _context.openPatient(patientId, admissionId: admissionId);
     final account = _current.value.accountId;
@@ -527,12 +569,14 @@ class PatientsLocalDataSource {
               )
               ..limit(1))
             .getSingleOrNull();
-    if (recent != null) return;
-    await _writer.logAccess(
-      patientId: patientId,
-      admissionId: admissionId,
-      context: 'file',
-    );
+    if (recent == null) {
+      await _writer.logAccess(
+        patientId: patientId,
+        admissionId: admissionId,
+        context: 'file',
+      );
+    }
+    return admissionId;
   }
 
   Future<String> admit(NewAdmission input) async {
@@ -614,11 +658,12 @@ class PatientsLocalDataSource {
       });
     });
     _context.bedId = null;
-    _context.notify(ClinicalChange.data);
+    // Le nouveau dossier d'abord : les écrans relisent dès l'annonce.
     _context.openPatient(
       (await _reader.stay(admissionId)).patient.id,
       admissionId: admissionId,
     );
+    _context.notify(ClinicalChange.data);
     return admissionId;
   }
 
@@ -741,8 +786,37 @@ class PatientsLocalDataSource {
       await _writer.update('admissions', input.admissionId, {
         'reason': input.reason.trim(),
       });
+      if (input.history != null) {
+        await _saveHistory(stay.patient.id, input.history!.trim());
+      }
     });
     _context.notify(ClinicalChange.data);
+  }
+
+  /// Texte libre saisi à l'admission : une seule ligne, corrigée sur place.
+  Future<MedicalHistoryRow?> _freeHistory(String patientId) =>
+      (_db.select(_db.medicalHistory)
+            ..where((h) => h.patientId.equals(patientId))
+            ..where((h) => h.category.equals('medical'))
+            ..where((h) => h.deletedAt.isNull())
+            ..orderBy([(h) => OrderingTerm.asc(h.createdAt)])
+            ..limit(1))
+          .getSingleOrNull();
+
+  Future<void> _saveHistory(String patientId, String text) async {
+    final current = await _freeHistory(patientId);
+    if (text == (current?.label ?? '')) return;
+    if (current == null) {
+      await _writer.insert('medical_history', {
+        'patient_id': patientId,
+        'category': 'medical',
+        'label': text,
+      });
+    } else if (text.isEmpty) {
+      await _writer.delete('medical_history', current.id);
+    } else {
+      await _writer.update('medical_history', current.id, {'label': text});
+    }
   }
 
   Future<void> markSeen(String admissionId) async {
@@ -770,10 +844,8 @@ class PatientsLocalDataSource {
       'discharge_summary': kind,
       'status_id': status?.id,
     });
-    if (_context.admissionId == admissionId) {
-      _context.patientId = null;
-      _context.admissionId = null;
-    }
+    // Le dossier reste ouvert, comme archive : l'oublier ferait afficher le
+    // premier patient de la liste à sa place.
     _context.notify(ClinicalChange.data);
   }
 

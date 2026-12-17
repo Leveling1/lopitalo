@@ -6,6 +6,7 @@ import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/session/session.dart';
 import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
 import 'package:lopitalo/features/auth/domain/usecases/activate_account.dart';
+import 'package:lopitalo/features/auth/domain/usecases/check_establishment_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/check_invite_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_access_context.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_current_session.dart';
@@ -21,6 +22,7 @@ AuthBloc _bloc(FakeAuthRepository r) => AuthBloc(
   getStartPoint: GetStartPoint(r),
   getCurrentSession: GetCurrentSession(r),
   signIn: SignIn(r),
+  checkEstablishment: CheckEstablishmentCode(r),
   checkInvite: CheckInviteCode(r),
   activate: ActivateAccount(r),
   unlock: UnlockSession(r),
@@ -115,14 +117,50 @@ void main() {
   });
 
   test('connexion réussie', () async {
-    bloc.add(const AuthSignInRequested('TST-atesteur', 'MotDePasse1'));
+    bloc.add(
+      const AuthSignInRequested(
+        'TESTEUR FICTIF ALICE',
+        'MotDePasse1',
+        establishmentCode: 'TST42',
+      ),
+    );
     await _settle();
     expect(bloc.state.signInStatus, LoadStatus.success);
     expect(bloc.state.session, fakeSession);
+    expect(repo.lastEstablishmentCode, 'TST42');
+  });
+
+  test('code de l’établissement : vérifié une fois complet', () async {
+    bloc.add(const AuthEstablishmentCodeChanged('TST4'));
+    await _settle();
+    expect(bloc.state.loginEstablishment, isNull);
+    expect(bloc.state.establishmentFailure, isNull);
+    bloc.add(const AuthEstablishmentCodeChanged('TST42'));
+    await _settle();
+    expect(bloc.state.loginEstablishment, fakeEstablishment);
+    bloc.add(const AuthEstablishmentCodeChanged('ZZZZZ'));
+    await _settle();
+    expect(bloc.state.loginEstablishment, isNull);
+    expect(bloc.state.establishmentFailure, isNotNull);
+  });
+
+  test('créateur : e-mail exigé ; personnel : code exigé', () async {
+    bloc.add(const AuthSignInRequested('TESTEUR ALICE', 'MotDePasse1'));
+    await _settle();
+    expect(bloc.state.errorText, contains('e-mail'));
+    bloc.add(
+      const AuthSignInRequested(
+        'TESTEUR ALICE',
+        'MotDePasse1',
+        establishmentCode: 'TS',
+      ),
+    );
+    await _settle();
+    expect(bloc.state.errorText, contains("code de l'établissement"));
   });
 
   test('mauvais mot de passe : message et essais restants', () async {
-    bloc.add(const AuthSignInRequested('TST-atesteur', 'faux'));
+    bloc.add(const AuthSignInRequested('alice@exemple.test', 'faux'));
     await _settle();
     expect(bloc.state.signInStatus, LoadStatus.failure);
     expect(bloc.state.errorText, contains('Encore 4 essais'));

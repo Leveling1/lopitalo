@@ -84,7 +84,8 @@ class StaffInviteRemoteDataSourceImpl implements StaffInviteRemoteDataSource {
       fullName: json['full_name'] as String,
       roleLabel: json['role_label'] as String,
       serviceName: json['service_name'] as String,
-      identifier: json['identifier'] as String,
+      // Identifiant de connexion : le nom complet, jamais le téléphone.
+      identifier: (json['full_name'] as String).toUpperCase(),
       inviteCode: code,
       establishment: EstablishmentRef(
         name: json['establishment_name'] as String,

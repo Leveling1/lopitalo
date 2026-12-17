@@ -50,30 +50,33 @@ class UrgentToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimens.space16,
-        vertical: AppDimens.space14,
-      ),
-      decoration: AppShapes.box(
-        color: context.palette.urgentTint,
-        radius: AppDimens.radiusMd,
-      ),
-      child: Row(
-        children: [
-          AppIcon(AppIcons.clock, color: context.palette.ink),
-          const SizedBox(width: AppDimens.space14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Urgent', style: t.item),
-                Text(hint, style: t.subtitle),
-              ],
+    // Lecteur d'écran : « Urgent » et l'interrupteur ne font qu'un.
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimens.space16,
+          vertical: AppDimens.space14,
+        ),
+        decoration: AppShapes.box(
+          color: context.palette.urgentTint,
+          radius: AppDimens.radiusMd,
+        ),
+        child: Row(
+          children: [
+            AppIcon(AppIcons.clock, color: context.palette.ink),
+            const SizedBox(width: AppDimens.space14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Urgent', style: t.item),
+                  Text(hint, style: t.subtitle),
+                ],
+              ),
             ),
-          ),
-          AppSwitch(value: value, onChanged: onChanged),
-        ],
+            AppSwitch(value: value, onChanged: onChanged),
+          ],
+        ),
       ),
     );
   }

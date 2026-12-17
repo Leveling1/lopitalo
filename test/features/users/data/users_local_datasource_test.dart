@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_exceptions.dart';
+import 'package:lopitalo/features/auth/domain/entities/start_point.dart';
 import 'package:lopitalo/features/users/data/data_sources/local_datasource/users_local_datasource.dart';
 import 'package:lopitalo/features/users/domain/entities/staff_data.dart';
 
@@ -17,6 +18,7 @@ void main() {
     return s.users.createAccount(
       NewStaff(
         lastName: 'Nouveau',
+        middleName: 'Fictif',
         firstName: 'Bob',
         phone: '+243000000000',
         roleId: data.roleIds[nurse],
@@ -33,119 +35,187 @@ void main() {
     expect(data.services, isNotEmpty);
   });
 
+  /// Simule la copie installée sur le téléphone enrôlé pour ce compte.
+  Future<void> bind(String accountId) => s.t.manager.db.customStatement(
+    'UPDATE devices SET account_id=? WHERE id=?',
+    [accountId, s.t.context.value.deviceId],
+  );
+
   test("crée un compte à activer, puis la personne l'active", () async {
     final issued = await createNurse();
     expect(issued.code, hasLength(6));
-    expect(issued.username, endsWith('-bnouveau'));
     expect(issued.validity, 'Valable 7 jours');
-    expect(issued.loginIdentifier, '+243000000000');
-    expect(issued.shareMessage, contains('+243000000000'));
-    expect(
-      issued.withPublication(published: true).loginIdentifier,
-      '+243000000000',
-    );
+    expect(issued.name, 'Nouveau Fictif Bob');
+    expect(issued.loginIdentifier, 'NOUVEAU FICTIF BOB');
+    expect(issued.establishmentCode, hasLength(5));
+    expect(issued.shareMessage, contains('NOUVEAU FICTIF BOB'));
+    expect(issued.shareMessage, contains(issued.establishmentCode));
+    expect(issued.shareMessage, isNot(contains('+243000000000')));
 
     final data = await s.users.readStaff(issued.accountId);
     expect(data.selected.isPending, isTrue);
+    expect(data.selected.name, 'Nouveau Fictif Bob');
     expect(data.selected.line, contains('Infirmier'));
     expect(data.pendingTitle, 'Compte à activer');
+    expect(
+      data.pendingFacts,
+      contains(("Code de l'établissement", issued.establishmentCode, true)),
+    );
 
     // Le code n'est jamais enregistré en clair.
     final db = s.t.manager.db;
     final ops = await db.select(db.ops).get();
     expect(ops.any((o) => o.changesJson.contains(issued.code)), isFalse);
 
-    // Simule la copie installée sur le téléphone enrôlé pour Bob.
-    await db.customStatement('UPDATE devices SET account_id=? WHERE id=?', [
-      issued.accountId,
-      s.t.context.value.deviceId,
-    ]);
+    await bind(issued.accountId);
     await s.auth.signOut();
     final invited = await s.auth.checkInvite(issued.code);
-    expect(invited.fullName, 'Nouveau Bob');
-    expect(invited.identifier, '+243000000000');
+    expect(invited.fullName, 'Nouveau Fictif Bob');
+    expect(invited.identifier, 'NOUVEAU FICTIF BOB');
     final session = await s.auth.activate(issued.code, 'Nouveau123');
     expect(session.roleLabel, 'Infirmier');
-    expect((await s.auth.readAccessContext()).lastIdentifier, '+243000000000');
-    await s.auth.signOut();
-    final signedIn = await s.auth.signIn('00 243 (000) 000-000', 'Nouveau123');
-    expect(signedIn.fullName, 'Nouveau Bob');
-    await s.auth.signOut();
-    expect(
-      (await s.auth.signIn(issued.username, 'Nouveau123')).fullName,
-      'Nouveau Bob',
-    );
+    final access = await s.auth.readAccessContext();
+    expect(access.lastIdentifier, 'NOUVEAU FICTIF BOB');
+    expect(access.lastIsOwner, isFalse);
+    expect(access.establishment?.code, issued.establishmentCode);
+
+    // Majuscules, accents, tirets et espaces ne comptent pas ; le postnom
+    // oublié est accepté.
+    for (final typed in [
+      'NOUVEAU FICTIF BOB',
+      '  nouveau   fictif bob ',
+      'Nouveau-Fictif Bob',
+      'nouveau bob',
+    ]) {
+      await s.auth.signOut();
+      final signedIn = await s.auth.signIn(
+        typed,
+        'Nouveau123',
+        establishmentCode: issued.establishmentCode.toLowerCase(),
+      );
+      expect(signedIn.initials, 'NB', reason: typed);
+    }
   });
 
   test(
-    'téléphone : mot de passe obligatoire et compte désactivé refusé',
+    'personnel : ni téléphone, ni e-mail, ni ancien nom d’utilisateur',
     () async {
       final issued = await createNurse();
-      await s.t.manager.db.customStatement(
-        'UPDATE devices SET account_id=? WHERE id=?',
-        [issued.accountId, s.t.context.value.deviceId],
-      );
+      await bind(issued.accountId);
       await s.auth.activate(issued.code, 'Nouveau123');
       await s.auth.signOut();
-      for (final identifier in ['+243000000000', '+243 000 000 000']) {
+      final db = s.t.manager.db;
+      final row = await (db.select(
+        db.accounts,
+      )..where((a) => a.id.equals(issued.accountId))).getSingle();
+      for (final typed in ['+243000000000', row.username, 'fictif bob', '']) {
         await expectLater(
-          s.auth.signIn(identifier, 'Mauvais123'),
+          s.auth.signIn(
+            typed,
+            'Nouveau123',
+            establishmentCode: issued.establishmentCode,
+          ),
           throwsA(isA<WrongCredentialsException>()),
+          reason: typed,
         );
       }
+      // Sans code, seul le créateur de l'établissement est cherché.
       await expectLater(
-        s.auth.signIn('+243000000001', 'Nouveau123'),
+        s.auth.signIn('NOUVEAU FICTIF BOB', 'Nouveau123'),
         throwsA(isA<WrongCredentialsException>()),
-      );
-      await expectLater(
-        s.auth.signIn('abc+243000000000', 'Nouveau123'),
-        throwsA(isA<WrongCredentialsException>()),
-      );
-      await s.t.manager.db.customStatement(
-        "UPDATE accounts SET status='disabled' WHERE id=?",
-        [issued.accountId],
-      );
-      await expectLater(
-        s.auth.signIn('+243000000000', 'Nouveau123'),
-        throwsA(isA<AccountDisabledException>()),
       );
     },
   );
 
-  test(
-    'téléphone partagé : refus sans sélectionner un compte arbitraire',
-    () async {
-      final first = await createNurse();
-      await createNurse();
-      await s.t.manager.db.customStatement(
-        'UPDATE devices SET account_id=? WHERE id=?',
-        [first.accountId, s.t.context.value.deviceId],
-      );
-      await s.auth.activate(first.code, 'Nouveau123');
-      await s.auth.signOut();
-      await expectLater(
-        s.auth.signIn('+243000000000', 'Nouveau123'),
-        throwsA(isA<WrongCredentialsException>()),
-      );
-      expect(
-        (await s.auth.signIn(first.username, 'Nouveau123')).fullName,
-        'Nouveau Bob',
-      );
-    },
-  );
-
-  test('téléphone : respecte le compte lié à l’appareil', () async {
-    await createNurse();
+  test('personnel : code d’un autre établissement, mauvais mot de passe, '
+      'compte suspendu', () async {
+    final issued = await createNurse();
+    await bind(issued.accountId);
+    await s.auth.activate(issued.code, 'Nouveau123');
+    await s.auth.signOut();
+    Future<void> signIn(String password, String code) =>
+        s.auth.signIn('NOUVEAU FICTIF BOB', password, establishmentCode: code);
     await expectLater(
-      s.auth.signIn('+243000000000', 'Nouveau123'),
+      signIn('Nouveau123', 'ZZZZZ'),
+      throwsA(isA<WrongEstablishmentException>()),
+    );
+    await expectLater(
+      signIn('Mauvais123', issued.establishmentCode),
+      throwsA(
+        isA<WrongCredentialsException>().having((e) => e.remaining, 'reste', 4),
+      ),
+    );
+    await s.t.manager.db.customStatement(
+      "UPDATE accounts SET status='disabled' WHERE id=?",
+      [issued.accountId],
+    );
+    await expectLater(
+      signIn('Nouveau123', issued.establishmentCode),
+      throwsA(isA<AccountDisabledException>()),
+    );
+  });
+
+  test('homonymes : le téléphone ouvre le compte qui lui est lié', () async {
+    await createNurse();
+    final second = await createNurse();
+    await bind(second.accountId);
+    await s.auth.activate(second.code, 'Nouveau123');
+    await s.auth.signOut();
+    await s.auth.signIn(
+      'NOUVEAU FICTIF BOB',
+      'Nouveau123',
+      establishmentCode: second.establishmentCode,
+    );
+    expect(s.current.value.accountId, second.accountId);
+  });
+
+  test('personnel : respecte le compte lié à l’appareil', () async {
+    final issued = await createNurse();
+    await expectLater(
+      s.auth.signIn(
+        'NOUVEAU FICTIF BOB',
+        'Nouveau123',
+        establishmentCode: issued.establishmentCode,
+      ),
       throwsA(isA<DeviceOfOtherAccountException>()),
     );
+  });
+
+  test('un nouveau code ne ferme pas la session déjà ouverte', () async {
+    final first = await createNurse();
+    await bind(first.accountId);
+    await s.auth.signOut();
+    await s.auth.activate(first.code, 'Nouveau123');
+    final again = await s.users.issueCode(first.accountId);
+    // Retour dans l'application, puis redémarrage.
+    expect((await s.auth.currentSession()).initials, 'NB');
+    expect(await s.auth.readStartPoint(), StartPoint.home);
+    // Après une déconnexion volontaire, l'ancien mot de passe est refusé.
+    await s.auth.signOut();
+    await expectLater(
+      s.auth.signIn(
+        'NOUVEAU FICTIF BOB',
+        'Nouveau123',
+        establishmentCode: first.establishmentCode,
+      ),
+      throwsA(isA<AccountNotActivatedException>()),
+    );
+    await s.auth.activate(again.code, 'Autre12345');
+    expect(await s.auth.readStartPoint(), StartPoint.home);
   });
 
   test('homonyme : identifiant suivant', () async {
     final first = await createNurse();
     final second = await createNurse();
-    expect(second.username, '${first.username}2');
+    final db = s.t.manager.db;
+    Future<String> username(String id) async => (await (db.select(
+      db.accounts,
+    )..where((a) => a.id.equals(id))).getSingle()).username;
+    expect(await username(first.accountId), endsWith('-bnouveau'));
+    expect(
+      await username(second.accountId),
+      '${await username(first.accountId)}2',
+    );
   });
 
   test("nouveau code : l'ancien ne marche plus", () async {
@@ -160,8 +230,11 @@ void main() {
       s.auth.checkInvite(first.code),
       throwsA(isA<InvalidInviteException>()),
     );
-    expect((await s.auth.checkInvite(second.code)).fullName, 'Nouveau Bob');
-    expect(second.loginIdentifier, '+243000000000');
+    expect(
+      (await s.auth.checkInvite(second.code)).fullName,
+      'Nouveau Fictif Bob',
+    );
+    expect(second.loginIdentifier, 'NOUVEAU FICTIF BOB');
   });
 
   test('suspendre puis réactiver', () async {
@@ -177,6 +250,28 @@ void main() {
     await s.users.setSuspended(issued.accountId, false);
     data = await s.users.readStaff(issued.accountId);
     expect(data.selected.isPending, isTrue);
+  });
+
+  test('réactiver un compte déjà activé lui rend son accès', () async {
+    final issued = await createNurse();
+    // Activation reçue du serveur : sans l'empreinte du mot de passe.
+    await s.t.manager.db.customStatement(
+      "UPDATE accounts SET status='active', activated_at=?, "
+      'password_hash=NULL WHERE id=?',
+      ['2026-12-17T02:00:00.000Z', issued.accountId],
+    );
+    await s.users.setSuspended(issued.accountId, true);
+    await s.users.setSuspended(issued.accountId, false);
+    var member = (await s.users.readStaff(issued.accountId)).selected;
+    expect(member.isPending, isFalse);
+    expect(member.isDisabled, isFalse);
+
+    // Mot de passe réinitialisé, pas encore choisi : il reste à activer.
+    await s.users.issueCode(issued.accountId);
+    await s.users.setSuspended(issued.accountId, true);
+    await s.users.setSuspended(issued.accountId, false);
+    member = (await s.users.readStaff(issued.accountId)).selected;
+    expect(member.isPending, isTrue);
   });
 
   test('le propriétaire ne peut pas être suspendu', () async {

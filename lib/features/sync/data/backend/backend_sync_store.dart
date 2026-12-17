@@ -65,15 +65,23 @@ class BackendSyncStore {
     );
   }
 
-  Future<List<SyncOperation>> pending({int limit = 100}) async {
+  static const maxBatch = 100;
+
+  /// Modifications à envoyer, dans l'ordre, sans celles de [excluding].
+  Future<List<SyncOperation>> pending({
+    int limit = maxBatch,
+    Set<String> excluding = const {},
+  }) async {
     final rows = await db
         .customSelect(
           'SELECT o.* FROM ops o WHERE o.establishment_id=? AND NOT EXISTS '
           '(SELECT 1 FROM backend_sync_receipts r WHERE r.backend_id=? AND r.operation_id=o.id) '
+          '${excluding.isEmpty ? '' : 'AND o.id NOT IN (${List.filled(excluding.length, '?').join(',')}) '}'
           'ORDER BY o.hlc, o.id LIMIT ?',
           variables: [
             Variable(device.establishmentId),
             Variable(backendId),
+            for (final id in excluding) Variable(id),
             Variable(limit),
           ],
           readsFrom: {db.ops, db.backendSyncReceipts},

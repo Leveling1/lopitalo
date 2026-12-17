@@ -50,6 +50,8 @@ import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:lopitalo/core/database/device_context.dart';
 import 'package:lopitalo/core/database/local_writer.dart';
+import 'package:lopitalo/core/database/services/owner_copy_installer.dart';
+import 'package:lopitalo/features/auth/data/data_sources/local_datasource/owner_copy_installer_impl.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/database/services/account_directory.dart';
 import 'package:lopitalo/core/database/services/care_task_store.dart';
@@ -74,6 +76,7 @@ import 'package:lopitalo/features/audit/data/repositories/audit_repository_impl.
 import 'package:lopitalo/features/audit/domain/repositories/audit_repository.dart';
 import 'package:lopitalo/features/audit/domain/usecases/get_audit_data.dart';
 import 'package:lopitalo/features/audit/presentation/bloc/audit_bloc.dart';
+import 'package:lopitalo/core/usecases/usecase.dart';
 import 'package:lopitalo/features/auth/data/data_sources/local_datasource/auth_local_datasource.dart';
 import 'package:lopitalo/features/auth/data/data_sources/remote_datasource/auth_remote_datasource.dart';
 import 'package:lopitalo/features/auth/data/repositories/auth_repository_impl.dart';
@@ -82,6 +85,7 @@ import 'package:lopitalo/features/auth/data/data_sources/remote_datasource/staff
 import 'package:lopitalo/features/auth/domain/repositories/auth_repository.dart';
 import 'package:lopitalo/features/auth/data/repositories/auth_session_gate.dart';
 import 'package:lopitalo/features/auth/domain/usecases/activate_account.dart';
+import 'package:lopitalo/features/auth/domain/usecases/check_establishment_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/check_invite_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_access_context.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_current_session.dart';
@@ -161,6 +165,12 @@ import 'package:lopitalo/features/ward/presentation/bloc/ward_bloc.dart';
 
 final sl = GetIt.instance;
 
+/// Échange avec le serveur demandé par une invitation : le journal doit être
+/// parti avant le code, et un code récent doit être arrivé. Sans réseau,
+/// l'invitation continue avec ce que le téléphone connaît.
+Future<void> _refreshFromServer() =>
+    sl<RunBackendSync>()(NoParams()).timeout(const Duration(seconds: 20));
+
 /// Enregistre toutes les dépendances de l'application.
 ///
 /// À appeler une seule fois, dans `main()`, avant `runApp`.
@@ -238,10 +248,11 @@ Future<void> initDi() async {
       platform: kIsWeb ? 'web' : defaultTargetPlatform.name,
       invites: sl(),
       claims: sl(),
+      refresh: _refreshFromServer,
     ),
   );
   sl.registerLazySingleton<EstablishmentRepository>(
-    () => EstablishmentRepositoryImpl(sl()),
+    () => EstablishmentRepositoryImpl(sl(), sl()),
   );
   sl.registerLazySingleton<HomeRepository>(() => HomeRepositoryImpl(sl()));
   sl.registerLazySingleton<WardRepository>(() => WardRepositoryImpl(sl()));
@@ -256,7 +267,7 @@ Future<void> initDi() async {
   sl.registerLazySingleton<AlertsRepository>(() => AlertsRepositoryImpl(sl()));
   sl.registerLazySingleton(() => InvitationRevocations(sl()));
   sl.registerLazySingleton<UsersRepository>(
-    () => UsersRepositoryImpl(sl(), sl(), sl()),
+    () => UsersRepositoryImpl(sl(), sl(), sl(), _refreshFromServer),
   );
   sl.registerLazySingleton<AuditRepository>(() => AuditRepositoryImpl(sl()));
   sl.registerLazySingleton<SyncRepository>(() => SyncRepositoryImpl(sl()));
@@ -270,6 +281,7 @@ Future<void> initDi() async {
   sl.registerLazySingleton(() => GetStartPoint(sl()));
   sl.registerLazySingleton(() => GetCurrentSession(sl()));
   sl.registerLazySingleton(() => SignIn(sl()));
+  sl.registerLazySingleton(() => CheckEstablishmentCode(sl()));
   sl.registerLazySingleton(() => CheckInviteCode(sl()));
   sl.registerLazySingleton(() => ActivateAccount(sl()));
   sl.registerLazySingleton(() => UnlockSession(sl()));
@@ -379,6 +391,7 @@ Future<void> initDi() async {
       getStartPoint: sl(),
       getCurrentSession: sl(),
       signIn: sl(),
+      checkEstablishment: sl(),
       checkInvite: sl(),
       activate: sl(),
       unlock: sl(),
@@ -574,8 +587,12 @@ Future<void> initDi() async {
   sl.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(),
   );
+  sl.registerLazySingleton<OwnerCopyInstaller>(
+    () => OwnerCopyInstallerImpl(sl(), sl()),
+  );
   sl.registerLazySingleton<EstablishmentLocalDataSource>(
     () => EstablishmentLocalDataSource(
+      copies: sl(),
       manager: sl(),
       keys: sl(),
       writer: sl(),

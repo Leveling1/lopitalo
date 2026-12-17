@@ -1,7 +1,9 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'settings_services_store.dart';
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/access/establishment_code.dart';
 import 'package:lopitalo/core/access/permissions.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/database/app_database.dart';
@@ -103,13 +105,20 @@ class SettingsLocalDataSource {
           'Code, schéma ou biométrie',
         ),
         SettingEntry(SettingTopic.textSize, 'Taille du texte'),
+        SettingEntry(SettingTopic.about, 'À propos', 'Sécurité'),
       ]),
       SettingGroup('Établissement', [
+        // Demandé au personnel pour se connecter : visible par tous.
+        SettingEntry(
+          SettingTopic.info,
+          "Code de l'établissement",
+          EstablishmentCode.of(_establishment),
+        ),
         if (users)
           SettingEntry(
             SettingTopic.roles,
             'Rôles et permissions',
-            '${roles.length} rôles',
+            counted(roles.length, 'rôle'),
           ),
         if (manage) ...[
           SettingEntry(

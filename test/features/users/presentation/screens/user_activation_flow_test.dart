@@ -246,7 +246,6 @@ void main() {
         expect(bloc.state.issued!.code, code);
         expect(bloc.state.action, UsersAction.code);
         expect(remote.publications, 2);
-        expect(find.byType(QrImageView), findsOneWidget);
         tester
             .state<ScrollableState>(
               find

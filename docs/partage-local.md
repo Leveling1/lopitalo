@@ -36,7 +36,7 @@ au compte choisi par l’administrateur.
 ## Échange Wi-Fi
 
 `PeerTransport` abstrait le transport. L’implémentation native annonce
-`_lopitalo._tcp` via Bonsoir et sert deux routes POST via Shelf : `enroll` et
+`_lopitalo._tcp` via Bonsoir et sert trois routes POST via Shelf : `enroll`, `key` et
 `exchange`. Les métadonnées mDNS servent uniquement à découvrir une adresse.
 Le client accepte uniquement les adresses IPv4 privées/locales explicites, sans
 redirection HTTP. La première interface locale est proposée pour l’enrôlement.
@@ -49,7 +49,20 @@ mémorisés pendant 10 minutes pour refuser le rejeu, avec une limite de mémoir
 Les téléphones doivent avoir des heures à moins de 5 minutes pour le protocole.
 Le HLC vérifie séparément la limite d’avance d’un jour prévue par le projet.
 
-L’initiateur envoie son vecteur ; le pair renvoie son vecteur et les opérations
+### Accord sur la clé de partage
+
+Un téléphone activé par internet n’a jamais reçu la clé de partage. Avant le
+premier échange, `KeyAgreement` met les deux téléphones d’accord sans QR ni
+internet : chacun signe avec la clé de son appareil, déjà présente dans `devices`
+chez l’autre ; la clé passe dans un secret éphémère X25519 (HKDF, AES-GCM). Si
+les clés diffèrent, la plus petite est gardée, donc tous les téléphones finissent
+avec la même. Un appareil inconnu, révoqué ou d’un compte suspendu est refusé :
+deux téléphones qui ne se connaissent pas encore doivent d’abord passer chacun
+une fois par internet, ou utiliser l’enrôlement.
+
+### Journal
+
+L’initiateur envoie son vecteur et un résumé par origine ; le pair renvoie son vecteur et les opérations
 manquantes ; l’initiateur fusionne et renvoie les opérations manquant au pair,
 qui accuse réception. Aucun verrou de base ne reste détenu pendant l’attente
 réseau : des échanges simultanés ne se bloquent pas mutuellement.
@@ -67,8 +80,12 @@ opération acceptée dans `ops`, même perdante. Les opérations identiques déj
 présentes sont dédupliquées. Les identifiants et horodatages réutilisés avec un
 autre contenu sont refusés. Les tables en ajout seul et les traces d’accès ne
 se modifient pas. Une création absente ou un périmètre non vérifiable fait
-échouer le lot ; le journal complet doit être rééchangé. Les lots sont atomiques.
-Une opération refusée ne fait pas avancer le vecteur.
+refuser l’opération, **sans bloquer les autres**. Les refus d’un lot sont réessayés
+tant que le lot avance : le dossier d’un patient arrive avant l’admission qui
+prouve le service de son auteur. Une origine qui garde un refus ne fait pas
+avancer son vecteur ; la suite sera redemandée. Les lots du serveur restent atomiques.
+Un long journal part en plusieurs lots de 2 Mio. Une ligne déjà reçue dans la copie
+d’activation accepte l’opération qui l’a créée.
 
 Le moteur reçoit les HLC pour faire avancer l’horloge des écritures suivantes et
 annonce les changements aux blocs cliniques. Une révocation de l’appareil local
@@ -83,8 +100,8 @@ Tout membre du personnel peut afficher, scanner et relayer les QR de données,
 sans permission de gestion des appareils. L’enrôlement d’un nouveau téléphone
 reste réservé à `devices.manage` (ou au propriétaire). Le premier appareil actif
 peut initialiser la clé de partage quel que soit le compte lié. Si d’autres
-appareils sont déjà enregistrés et que la clé manque, le partage demande un
-nouvel enrôlement : créer une autre clé isolerait ce téléphone des autres.
+appareils sont déjà enregistrés et que la clé manque, l’écran demande un premier
+échange par Wi-Fi ou point d’accès avec un collègue, qui donne la clé.
 
 Le journal est enveloppé, signé et chiffré avec le même protocole, puis découpé
 en fragments de 900 caractères, au plus 1 024 fragments. Chaque QR porte

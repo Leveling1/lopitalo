@@ -1,10 +1,13 @@
-import 'package:lopitalo/core/database/services/surveillance_profile_store.dart';
+import 'package:lopitalo/core/database/services/owner_copy_installer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/registration_codec.dart';
 import '../../../domain/entities/registration_draft.dart';
 import '../../../domain/entities/registration_draft_builder.dart';
 import '../../../domain/entities/registration_location.dart';
+import 'establishment_content_writer.dart';
 import 'dart:convert';
+
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
 
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/access/identifiers.dart';
@@ -37,6 +40,7 @@ class EstablishmentLocalDataSource {
     required CurrentAccountHolder current,
     required PasswordHasher hasher,
     required String platform,
+    OwnerCopyInstaller? copies,
     DateTime Function()? now,
   }) : _manager = manager,
        _keys = keys,
@@ -46,6 +50,7 @@ class EstablishmentLocalDataSource {
        _current = current,
        _hasher = hasher,
        _platform = platform,
+       _copies = copies,
        _now = now ?? DateTime.now;
 
   final DatabaseManager _manager;
@@ -56,6 +61,7 @@ class EstablishmentLocalDataSource {
   final CurrentAccountHolder _current;
   final PasswordHasher _hasher;
   final String _platform;
+  final OwnerCopyInstaller? _copies;
   final DateTime Function() _now;
 
   static const _draftKey = 'establishment_registration_v1';
@@ -86,9 +92,13 @@ class EstablishmentLocalDataSource {
   Future<RegistrationTemplate> readTemplate() async =>
       GeneralHospitalTemplate.template;
 
+  /// [serverCopy] : l'établissement tel que le serveur vient de le créer. Il
+  /// est installé avec ses identifiants, puis complété ; les compléments
+  /// partent à la première synchronisation.
   Future<(RegistrationResult, Session)> register(
-    EstablishmentSetup setup,
-  ) async {
+    EstablishmentSetup setup, {
+    Map<String, dynamic>? serverCopy,
+  }) async {
     // Un appareil, un établissement : jamais d'écrasement d'un établissement
     // déjà rattaché. Une base sans session (inscription interrompue) est
     // effacée.
@@ -103,62 +113,50 @@ class EstablishmentLocalDataSource {
     final db = await _manager.open();
     _writer.reset();
 
-    final establishmentId = LocalWriter.newId();
-    final deviceId = LocalWriter.newId();
-    final ownerId = LocalWriter.newId();
+    final ids = serverCopy == null ? null : _copies?.identify(serverCopy);
+    final establishmentId = ids?.establishmentId ?? LocalWriter.newId();
+    final ownerId = ids?.accountId ?? LocalWriter.newId();
     final context = DeviceContext(
       establishmentId: establishmentId,
-      deviceId: deviceId,
+      deviceId: LocalWriter.newId(),
       deviceCode: SecureRandom.readableCode(2),
       accountId: ownerId,
     );
-    await _sessions.attach(context);
     final publicKey = await _keys.create();
-    final code = Identifiers.establishmentCode(
-      setup.name,
-      SecureRandom.readableCode(2),
-    );
-    final username = setup.owner.email.trim().toLowerCase();
     final passwordHash = await _hasher.hash(setup.owner.password);
     final now = _now().toUtc();
 
     await _writer.transaction(() async {
-      await _seedPermissions(db);
-      await _writer.insert('establishments', {
-        'code': code,
-        'name': setup.name.trim(),
-        'type': setup.type,
-        'country': _blank(setup.country),
-        'city': _blank(setup.city),
-        'timezone': setup.timezone,
-        'template_id': GeneralHospitalTemplate.code,
-        'owner_account_id': ownerId,
-      }, id: establishmentId);
+      await _sessions.attach(context);
+      if (ids == null) {
+        await _createLocally(db, setup, establishmentId, ownerId, passwordHash);
+      } else {
+        await _copies!.install(
+          serverCopy!,
+          deviceId: context.deviceId,
+          passwordHash: passwordHash,
+        );
+      }
       await _writer.insert('devices', {
         'account_id': ownerId,
         'platform': _platform,
         'public_key': publicKey,
         'enrolled_at': now,
         'enrolled_by': ownerId,
-      }, id: deviceId);
-      final technicalUnitId = await _writeOrganization(setup);
-      final adminRoleId = await _writeRoles(setup);
-      await _writer.insert('accounts', {
-        'username': username,
-        'last_name': setup.owner.lastName.trim(),
-        'first_name': setup.owner.firstName.trim(),
-        'job_title': _blank(setup.owner.jobTitle),
-        'email': setup.owner.email.trim().toLowerCase(),
-        'is_owner': true,
-        'password_hash': passwordHash,
-        'status': 'active',
-        'activated_at': now,
-      }, id: ownerId);
-      await _writer.insert('account_roles', {
-        'account_id': ownerId,
-        'role_id': adminRoleId,
-      });
-      await _writeClinicalCatalogs(setup, technicalUnitId);
+      }, id: context.deviceId);
+      // Un propriétaire qui a déjà un rôle retrouve un établissement déjà
+      // réglé : la saisie de l'assistant ne l'écrase pas.
+      final roles =
+          await (db.select(db.accountRoles)..where(
+                (a) => a.accountId.equals(ownerId) & a.deletedAt.isNull(),
+              ))
+              .get();
+      if (roles.isEmpty) {
+        await EstablishmentContentWriter(
+          db,
+          _writer,
+        ).write(setup, ownerId: ownerId);
+      }
     });
 
     await _sessions.recordFullLogin(ownerId, now);
@@ -170,10 +168,50 @@ class EstablishmentLocalDataSource {
     );
     _current.value = await _accounts.loadAccount(ownerId);
     final session = await _accounts.buildSession(ownerId);
+    final establishment = await db.select(db.establishments).getSingle();
     return (
-      RegistrationResult(establishmentCode: code, ownerUsername: username),
+      RegistrationResult(
+        establishmentCode: establishment.code,
+        ownerUsername: setup.owner.email.trim().toLowerCase(),
+      ),
       session,
     );
+  }
+
+  /// Sans serveur : l'établissement et son propriétaire naissent ici.
+  Future<void> _createLocally(
+    AppDatabase db,
+    EstablishmentSetup setup,
+    String establishmentId,
+    String ownerId,
+    String passwordHash,
+  ) async {
+    final email = setup.owner.email.trim().toLowerCase();
+    await _seedPermissions(db);
+    await _writer.insert('establishments', {
+      'code': Identifiers.establishmentCode(
+        setup.name,
+        SecureRandom.readableCode(2),
+      ),
+      'name': setup.name.trim(),
+      'type': setup.type,
+      'country': _blank(setup.country),
+      'city': _blank(setup.city),
+      'timezone': setup.timezone,
+      'template_id': GeneralHospitalTemplate.code,
+      'owner_account_id': ownerId,
+    }, id: establishmentId);
+    await _writer.insert('accounts', {
+      'username': email,
+      'last_name': setup.owner.lastName.trim(),
+      'first_name': setup.owner.firstName.trim(),
+      'job_title': _blank(setup.owner.jobTitle),
+      'email': email,
+      'is_owner': true,
+      'password_hash': passwordHash,
+      'status': 'active',
+      'activated_at': _now().toUtc(),
+    }, id: ownerId);
   }
 
   Future<void> _seedPermissions(AppDatabase db) async {
@@ -187,167 +225,6 @@ class EstablishmentLocalDataSource {
           ),
       ]);
     });
-  }
-
-  /// Services, salles et lits. Renvoie le premier plateau technique (labo).
-  Future<String?> _writeOrganization(EstablishmentSetup setup) async {
-    String? technical;
-    for (var i = 0; i < setup.services.length; i++) {
-      final service = setup.services[i];
-      final unitId = await _writer.insert('units', {
-        'kind': service.technical ? 'technical' : 'care',
-        'name': service.name.trim(),
-        'short_name': _blank(service.shortName) ?? service.name.trim(),
-        'sort_order': i,
-      });
-      if (!service.technical) {
-        final unit = await (_manager.db.select(
-          _manager.db.units,
-        )..where((u) => u.id.equals(unitId))).getSingle();
-        await SurveillanceProfileStore(_manager.db, _writer).forUnit(unit);
-      }
-      if (service.technical) technical ??= unitId;
-      for (var r = 0; r < service.rooms.length; r++) {
-        final room = service.rooms[r];
-        final roomId = await _writer.insert('rooms', {
-          'unit_id': unitId,
-          'name': room.name.trim(),
-          'prefix': _blank(room.prefix),
-          'sort_order': r,
-        });
-        for (var b = 0; b < room.beds.length; b++) {
-          await _writer.insert('beds', {
-            'room_id': roomId,
-            'label': room.beds[b],
-            'sort_order': b,
-          });
-        }
-      }
-    }
-    return technical;
-  }
-
-  /// Rôles et leurs permissions. Renvoie le rôle système (administrateur).
-  Future<String> _writeRoles(EstablishmentSetup setup) async {
-    String? admin;
-    for (var i = 0; i < setup.roles.length; i++) {
-      final role = setup.roles[i];
-      final roleId = await _writer.insert('roles', {
-        'name': role.name.trim(),
-        'scope': role.scope,
-        'is_system': role.isSystem,
-        'sort_order': i,
-      });
-      if (role.isSystem) admin ??= roleId;
-      for (final code in role.permissions) {
-        await _writer.insert('role_permissions', {
-          'role_id': roleId,
-          'permission_code': code,
-        });
-      }
-    }
-    return admin!;
-  }
-
-  Future<void> _writeClinicalCatalogs(
-    EstablishmentSetup setup,
-    String? labUnitId,
-  ) async {
-    for (var i = 0; i < setup.priorities.length; i++) {
-      final level = setup.priorities[i];
-      await _writer.insert('priority_levels', {
-        'name': level.name,
-        'tone': level.tone.name,
-        'sort_order': i,
-        'default_unseen_delay_min': level.unseenDelayMin,
-        'is_default': i == 0,
-      });
-    }
-    for (var i = 0; i < ClinicalDefaults.admissionStatuses.length; i++) {
-      final (label, base) = ClinicalDefaults.admissionStatuses[i];
-      await _writer.insert('admission_statuses', {
-        'label': label,
-        'base_state': base,
-        'sort_order': i,
-      });
-    }
-    for (var i = 0; i < ClinicalDefaults.visitTypes.length; i++) {
-      await _writer.insert('visit_types', {
-        'name': ClinicalDefaults.visitTypes[i],
-        'sort_order': i,
-      });
-    }
-    final vitalIds = <String, String>{};
-    for (var i = 0; i < ClinicalDefaults.vitals.length; i++) {
-      final (code, name, short, unit, type, decimals, low, high, chart) =
-          ClinicalDefaults.vitals[i];
-      final id = await _writer.insert('vital_parameters', {
-        'code': code,
-        'name': name,
-        'short_name': short,
-        'unit': unit,
-        'value_type': type,
-        'decimals': decimals,
-        'show_chart': chart,
-        'sort_order': i,
-      });
-      vitalIds[code] = id;
-      if (low != null || high != null) {
-        await _writer.insert('vital_normal_ranges', {
-          'parameter_id': id,
-          'normal_low': low,
-          'normal_high': high,
-        });
-      }
-    }
-    for (var i = 0; i < ClinicalDefaults.exams.length; i++) {
-      final (name, code, kind, parameters) = ClinicalDefaults.exams[i];
-      final examId = await _writer.insert('exam_types', {
-        'name': name,
-        'code': code,
-        'performing_unit_id': labUnitId,
-        'result_kind': kind,
-        'urgent_reminder_min': setup.labReminderMin,
-        'sort_order': i,
-      });
-      for (var k = 0; k < parameters.length; k++) {
-        final (label, unit, low, high) = parameters[k];
-        await _writer.insert('exam_parameters', {
-          'exam_type_id': examId,
-          'name': label,
-          'unit': unit,
-          'value_type': low == null && unit == null ? 'text' : 'number',
-          'normal_low': low,
-          'normal_high': high,
-          'vital_parameter_id': code == 'GLY' ? vitalIds['glucose'] : null,
-          'sort_order': k,
-        });
-      }
-    }
-    for (final (type, delay, repeat, recipient)
-        in ClinicalDefaults.alertRules) {
-      await _writer.insert('alert_rules', {
-        'alert_type': type,
-        'delay_min': delay,
-        'repeat_min': type == 'urgent_exam' ? setup.labReminderMin : repeat,
-        'recipient_kind': recipient,
-      });
-    }
-    for (final entry in {
-      ...ClinicalDefaults.careSettings,
-      ...ClinicalDefaults.securitySettings,
-    }.entries) {
-      await _writer.insert('establishment_settings', {
-        'key': entry.key,
-        'value_json': jsonEncode(entry.value),
-      });
-    }
-    for (final module in ClinicalDefaults.modules) {
-      await _writer.insert('establishment_modules', {
-        'module_code': module,
-        'enabled': true,
-      });
-    }
   }
 
   static String? _blank(String? value) {

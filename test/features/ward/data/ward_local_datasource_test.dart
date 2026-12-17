@@ -154,6 +154,18 @@ void main() {
     expect(bed(plan, 'A1').state, BedState.free);
   });
 
+  test('un patient sorti ne change plus de lit', () async {
+    final source = patientsSource(s);
+    final id = await source.admit(fakeAdmission());
+    await source.discharge(id, 'Sorti');
+    final plan = await ward.readPlan();
+    expect(plan.transferPatient, isEmpty);
+    await expectLater(
+      ward.changeBed(bed(plan, 'A2').bedId, 'Autre'),
+      throwsA(isA<WardActionException>()),
+    );
+  });
+
   test('changer vers un lit occupé : refusé', () async {
     final source = patientsSource(s);
     await source.admit(fakeAdmission());

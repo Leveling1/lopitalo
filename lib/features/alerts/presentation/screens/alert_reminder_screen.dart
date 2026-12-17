@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
 import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/core/access/app_access.dart';
+import 'package:lopitalo/core/widgets/access/access_gate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
@@ -89,16 +91,23 @@ class AlertReminderScreen extends StatelessWidget {
                         style: t.body.copyWith(color: on),
                       ),
                       const Spacer(),
-                      AppButton(
-                        label: 'Marquer reçu',
-                        style: AppButtonStyle.whiteOnUrgent,
-                        size: AppButtonSize.large,
-                        expand: true,
-                        onPressed: r == null
-                            ? () => context.pop()
-                            : () => bloc.add(AlertExamReceived(r)),
+                      AccessGate(
+                        action: AppAction.enterLabResult,
+                        child: Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: AppDimens.space10,
+                          ),
+                          child: AppButton(
+                            label: 'Marquer reçu',
+                            style: AppButtonStyle.whiteOnUrgent,
+                            size: AppButtonSize.large,
+                            expand: true,
+                            onPressed: r == null
+                                ? () => context.pop()
+                                : () => bloc.add(AlertExamReceived(r)),
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: AppDimens.space10),
                       AppButton(
                         label: 'Rappeler dans 10 min',
                         style: AppButtonStyle.ghostOnDark,

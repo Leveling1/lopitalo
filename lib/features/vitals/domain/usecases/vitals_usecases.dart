@@ -6,6 +6,7 @@ import 'package:lopitalo/core/clinical/clinical_format.dart';
 import 'package:lopitalo/core/errors/app_failures.dart';
 import 'package:lopitalo/core/errors/failure.dart';
 import 'package:lopitalo/core/usecases/usecase.dart';
+import 'package:lopitalo/features/vitals/domain/entities/vital_limits.dart';
 import 'package:lopitalo/features/vitals/domain/entities/vitals_data.dart';
 import 'package:lopitalo/features/vitals/domain/repositories/vitals_repository.dart';
 
@@ -77,6 +78,13 @@ class InterpretVitalInput {
         alert: unreadable,
       );
     }
+    if (VitalLimits.isImpossible(field, parsed)) {
+      return field.withValue(
+        text,
+        hint: 'Valeur impossible, vérifiez',
+        alert: true,
+      );
+    }
     // Tension : les normes portent sur la systolique.
     final flag = field.range.evaluate(parsed.$1);
     if (flag == null) return field.withValue(text);
@@ -132,6 +140,13 @@ class RecordVitals extends UseCase<Unit, (VitalsEntry, List<VitalInputField>)> {
       final parsed = parseVital(text, pair: field.pair);
       if (parsed == null) {
         return Left(ValidationFailure('${field.label} : valeur illisible.'));
+      }
+      if (VitalLimits.isImpossible(field, parsed)) {
+        return Left(
+          ValidationFailure(
+            '${field.label} : valeur impossible. Vérifiez la saisie.',
+          ),
+        );
       }
       values[field.code] = parsed;
     }

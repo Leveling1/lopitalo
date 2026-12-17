@@ -72,3 +72,14 @@ Le lecteur partagé applique la correction dont l’horloge HLC est la plus réc
 Résumé, courbes, historique et indications de saisie lisent les valeurs corrigées.
 Les corrections ne sont pas comptées comme de nouveaux relevés et ne changent pas
 le délai « non vu », qui reste attaché à l’heure de la mesure initiale.
+
+## Saisie protégée pendant une synchronisation
+
+Une synchronisation, un échange local ou le retour dans l'application relisent
+les données. Avant correction, cette relecture effaçait en silence les valeurs
+déjà tapées dans « Nouveau relevé » (l'écran les montrait encore, l'enregistrement
+les perdait). `VitalsBloc` garde maintenant la saisie à la relecture et ne l'oublie
+qu'après l'enregistrement ou à la fermeture du formulaire (`VitalsEntryDiscarded`),
+pour ne pas la retrouver plus tard à une autre heure. Les chiffres gris des champs
+vides sont le relevé précédent, à titre de repère : ils ne sont jamais enregistrés.
+Une valeur physiologiquement impossible est refusée (`VitalLimits`).

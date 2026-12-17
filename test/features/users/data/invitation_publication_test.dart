@@ -58,6 +58,7 @@ void main() {
     final result = await repo.createAccount(
       NewStaff(
         lastName: 'Fictif',
+        middleName: 'Postnom',
         firstName: 'Invitation',
         phone: '+243000000001',
         roleId: data.roleIds[1],
@@ -91,7 +92,9 @@ void main() {
       expect((tables['accounts'] as List).single['id'], issued.accountId);
       final account = (tables['accounts'] as List).single as Map;
       expect(account['is_owner'], isFalse);
-      expect(account['contact_phone'], issued.loginIdentifier);
+      expect(account['contact_phone'], '+243000000001');
+      expect(account['middle_name'], 'Postnom');
+      expect(issued.loginIdentifier, 'FICTIF POSTNOM INVITATION');
       expect(account['created_at'], isA<String>());
       final serialized = jsonEncode(remote.snapshot);
       expect(serialized, isNot(contains('password_hash')));

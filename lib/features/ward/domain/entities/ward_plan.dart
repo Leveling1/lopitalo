@@ -197,6 +197,13 @@ class WardPlan extends Equatable {
   final List<(WardBedFilter, String, int)> filters;
   final List<WardRoom> rooms;
 
+  /// Patients du service qui ont un lit, dans l'ordre des lits.
+  List<WardBed> get occupiedBeds => [
+    for (final room in rooms)
+      for (final bed in room.beds)
+        if (bed.state == BedState.occupied) bed,
+  ];
+
   /// Lit occupé affiché à droite ; `null` si le service est vide.
   final BedDetail? selected;
 

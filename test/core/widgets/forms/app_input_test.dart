@@ -57,4 +57,18 @@ void main() {
     await tester.pump();
     expect(field(tester, 1).focusNode.hasFocus, isFalse);
   });
+
+  testWidgets('les marges de la case ouvrent le champ, même d’un champ à '
+      'l’autre', (tester) async {
+    await pumpForm(tester);
+    final second = tester.getRect(find.byType(AppInput).last);
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    await tester.tapAt(second.topCenter + const Offset(0, 4));
+    await tester.pump();
+    expect(field(tester, 1).focusNode.hasFocus, isTrue);
+    await tester.tapAt(second.bottomCenter - const Offset(0, 4));
+    await tester.pump();
+    expect(field(tester, 1).focusNode.hasFocus, isTrue);
+  });
 }

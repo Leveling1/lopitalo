@@ -92,6 +92,74 @@ void main() {
     );
   });
 
+  test('examen libre : adressé au service qui saisit les résultats', () async {
+    final db = s.t.manager.db;
+    Future<String?> performing(String name) async {
+      await lab.requestExams(const [], false, examNames: [name]);
+      final type = (await db.select(db.examTypes).get()).firstWhere(
+        (t) => t.name == name,
+      );
+      return (await db.select(db.examRequests).get())
+          .lastWhere((r) => r.examTypeId == type.id)
+          .performingUnitId;
+    }
+
+    // Personne ne peut encore répondre : la demande reste sans service.
+    expect(await performing('Examen fictif A'), isNull);
+
+    final units = await db.select(db.units).get();
+    final laboratory = units.last.id;
+    final role = await s.t.writer.insert('roles', {
+      'name': 'Technicien fictif',
+      'scope': 'own_units',
+    });
+    await s.t.writer.insert('role_permissions', {
+      'role_id': role,
+      'permission_code': 'lab.result.write',
+    });
+    final account = await s.t.writer.insert('accounts', {
+      'username': 'TESTEUR TECHNICIEN',
+      'last_name': 'Testeur',
+      'first_name': 'Technicien',
+      'status': 'active',
+    });
+    await s.t.writer.insert('account_roles', {
+      'account_id': account,
+      'role_id': role,
+    });
+    await s.t.writer.insert('account_units', {
+      'account_id': account,
+      'unit_id': laboratory,
+    });
+    expect(await performing('Examen fictif B'), laboratory);
+
+    // Deux services peuvent répondre : ne pas choisir à leur place.
+    await s.t.writer.insert('account_units', {
+      'account_id': account,
+      'unit_id': units.first.id,
+    });
+    expect(await performing('Examen fictif C'), isNull);
+  });
+
+  test('« Écho » et « écho » : un seul examen', () async {
+    await lab.requestExams(const [], false, examNames: ['Écho fictive']);
+    await lab.requestExams(const [], false, examNames: ['écho FICTIVE']);
+    final db = s.t.manager.db;
+    final types = await db.select(db.examTypes).get();
+    expect(
+      types.where((t) => t.name.toLowerCase() == 'écho fictive'),
+      hasLength(1),
+    );
+  });
+
+  test('patient sorti : demande refusée', () async {
+    await patientsSource(s).discharge(s.clinical.admissionId!, 'Sorti');
+    await expectLater(
+      lab.requestExams(const [], false, examNames: ['Examen fictif']),
+      throwsA(isA<LabActionException>()),
+    );
+  });
+
   test('sans dossier ouvert : demande refusée', () async {
     final data = await lab.readData();
     s.clinical.clear();

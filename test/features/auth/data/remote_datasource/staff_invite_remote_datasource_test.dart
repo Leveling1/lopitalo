@@ -48,7 +48,7 @@ void main() {
       expect(path, '/rest/v1/rpc/check_staff_invitation');
       expect(parameters, {'p_code': 'FICT12'});
       expect(result.establishment!.name, 'Établissement fictif');
-      expect(result.identifier, 'FICTIF-invite');
+      expect(result.identifier, 'FICTIF INVITATION');
     },
   );
   test(

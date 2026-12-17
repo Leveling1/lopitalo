@@ -6,6 +6,7 @@ import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_diemens.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/buttons/app_button.dart';
+import 'package:lopitalo/core/widgets/data/key_value_list.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
 import 'package:lopitalo/core/widgets/layout/centered_content.dart';
@@ -82,9 +83,8 @@ class UserActivationScreen extends StatelessWidget {
                       child: Text('$first · $second', style: t.activationCode),
                     ),
                     Text(
-                      '${issued.firstName} tape ces 6 caractères dans « Rejoindre '
-                      'un établissement », puis « Code d\'invitation ». '
-                      'Identifiant : ${issued.loginIdentifier}.',
+                      '${issued.firstName} tape ces 6 caractères dans « Je '
+                      'travaille dans un établissement ».',
                       textAlign: TextAlign.center,
                       style: t.subtitle,
                     ),
@@ -110,6 +110,30 @@ class UserActivationScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: AppDimens.space16),
                 const InvitationPublicationStatus(),
+                const SizedBox(height: AppDimens.space16),
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Pour se connecter ensuite', style: t.item),
+                      const SizedBox(height: AppDimens.space8),
+                      KeyValueList(
+                        items: [
+                          KeyValue(
+                            "Code de l'établissement",
+                            issued.establishmentCode,
+                            mono: true,
+                          ),
+                          KeyValue('Identifiant', issued.loginIdentifier),
+                          const KeyValue(
+                            'Mot de passe',
+                            'Choisi à l’activation',
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

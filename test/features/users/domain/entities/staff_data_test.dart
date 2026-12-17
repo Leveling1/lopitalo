@@ -7,9 +7,9 @@ void main() {
     () {
       final issued = IssuedCode(
         accountId: 'compte-fictif',
-        name: 'Testeur Paul',
+        name: 'Testeur Fictif Paul',
         firstName: 'Paul',
-        username: 'paul.testeur',
+        establishmentCode: 'TST42',
         code: 'K7M4QX',
         expiresAt: DateTime(2027, 1, 21),
         validity: 'Valable 7 jours',
@@ -19,8 +19,9 @@ void main() {
       expect(message, startsWith('Bonjour Paul,'));
       expect(message, contains('K7M 4QX'));
       expect(message, contains("jusqu'au 21/01 · usage unique"));
-      expect(message, contains('Identifiant de connexion : paul.testeur.'));
-      expect(message, contains('« Rejoindre un établissement »'));
+      expect(message, contains('identifiant : TESTEUR FICTIF PAUL'));
+      expect(message, contains("code de l'établissement : TST42"));
+      expect(message, contains('« Je travaille dans un établissement »'));
     },
   );
 }

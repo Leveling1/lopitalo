@@ -43,7 +43,7 @@ class LanPeerTransport implements PeerTransport {
         (Request request) async {
           try {
             if (request.method != 'POST' ||
-                !{'exchange', 'enroll'}.contains(request.url.path)) {
+                !{'exchange', 'enroll', 'key'}.contains(request.url.path)) {
               return Response.notFound('');
             }
             final body = await _read(request.read());

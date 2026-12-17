@@ -17,15 +17,30 @@ final class AuthStartRequested extends AuthEvent {
   const AuthStartRequested();
 }
 
-/// Connexion avec un identifiant et un mot de passe.
+/// Code de l'établissement en cours de saisie (connexion du personnel).
+final class AuthEstablishmentCodeChanged extends AuthEvent {
+  const AuthEstablishmentCodeChanged(this.code);
+
+  final String code;
+
+  @override
+  List<Object?> get props => [code];
+}
+
+/// Connexion. [establishmentCode] : personnel ; `null` : créateur.
 final class AuthSignInRequested extends AuthEvent {
-  const AuthSignInRequested(this.identifier, this.password);
+  const AuthSignInRequested(
+    this.identifier,
+    this.password, {
+    this.establishmentCode,
+  });
 
   final String identifier;
   final String password;
+  final String? establishmentCode;
 
   @override
-  List<Object?> get props => [identifier, password];
+  List<Object?> get props => [identifier, password, establishmentCode];
 
   /// Jamais de mot de passe dans un journal ou un message d'erreur.
   @override

@@ -19,6 +19,11 @@ class NoOpenPatientException implements Exception {
   const NoOpenPatientException();
 }
 
+/// Le patient est sorti : son dossier se consulte, sans nouvelle saisie.
+class DischargedPatientException extends NoOpenPatientException {
+  const DischargedPatientException();
+}
+
 /// Base locale de la feature « Signes vitaux ».
 class VitalsLocalDataSource {
   VitalsLocalDataSource({
@@ -417,6 +422,11 @@ class VitalsLocalDataSource {
     final now = _now();
     final patient = await _patient();
     final stay = await _reader.openStayOf(patient.id);
+    final opened = _context.admissionId;
+    if (opened != null &&
+        (await _reader.stay(opened)).admission.dischargedAt != null) {
+      throw const DischargedPatientException();
+    }
     VitalReadingRow? original;
     if (readingId != null) {
       original =

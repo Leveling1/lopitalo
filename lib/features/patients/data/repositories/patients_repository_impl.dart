@@ -19,11 +19,10 @@ class PatientsRepositoryImpl implements PatientsRepository {
   }) => _guard(() => _local.readData(null, scope));
 
   @override
-  Future<Either<Failure, Unit>> openFile(String admissionId) =>
-      _guard(() async {
-        await _local.openFile(admissionId);
-        return unit;
-      });
+  Future<Either<Failure, String?>> openFile(
+    String? admissionId, {
+    bool keepCurrent = false,
+  }) => _guard(() => _local.openFile(admissionId, keepCurrent: keepCurrent));
 
   @override
   Future<Either<Failure, String>> admit(NewAdmission admission) =>

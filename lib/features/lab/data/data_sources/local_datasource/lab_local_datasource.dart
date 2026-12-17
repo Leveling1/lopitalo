@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/access/permissions.dart';
 import 'package:lopitalo/core/clinical/clinical_context.dart';
 import 'package:lopitalo/core/clinical/clinical_format.dart';
 import 'package:lopitalo/core/clinical/exam_status.dart';
@@ -445,21 +446,29 @@ class LabLocalDataSource {
     }
     final admissionId = _context.admissionId;
     final stay = admissionId == null ? null : await _reader.stay(admissionId);
+    if (stay?.admission.dischargedAt != null) {
+      throw const LabActionException("Ce patient n'est plus hospitalisé.");
+    }
     final at = _now().toUtc();
     final by = _current.valueOrNull?.accountId;
+    final laboratory = await _laboratoryId();
     await _writer.transaction(() async {
       final ids = [...examTypeIds];
       for (final name in examNames) {
         // Les saisies libres utilisent le schéma existant, sans paramètres imposés.
-        final existing =
+        final free =
             await (_db.select(_db.examTypes)..where(
                   (t) =>
-                      t.name.equals(name) &
                       t.resultKind.equals('text') &
                       t.deletedAt.isNull() &
                       t.archivedAt.isNull(),
                 ))
                 .get();
+        // Comparaison en Dart : SQLite ne met pas les lettres accentuées en
+        // minuscules, « Écho » et « écho » resteraient deux examens.
+        final existing = free.where(
+          (t) => t.name.toLowerCase() == name.toLowerCase(),
+        );
         final typeId = existing.isEmpty
             ? await _writer.insert('exam_types', {
                 'name': name,
@@ -477,7 +486,7 @@ class LabLocalDataSource {
           'admission_id': admissionId,
           'exam_type_id': typeId,
           'requesting_unit_id': stay?.admission.unitId ?? _context.unitId,
-          'performing_unit_id': type.performingUnitId,
+          'performing_unit_id': type.performingUnitId ?? laboratory,
           'requested_by': by,
           'requested_at': at,
           'is_urgent': urgent,
@@ -487,6 +496,32 @@ class LabLocalDataSource {
       }
     });
     _context.notify(ClinicalChange.data);
+  }
+
+  /// Service qui répond aux examens, d'après les droits : celui des personnes
+  /// autorisées à saisir un résultat. `null` s'il n'y en a pas, ou plusieurs.
+  ///
+  /// Sans service, le résultat d'un examen saisi librement serait refusé : rien
+  /// ne prouverait que le laboratoire avait le droit d'y répondre.
+  Future<String?> _laboratoryId() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT au.unit_id FROM account_units au '
+          'JOIN units u ON u.id=au.unit_id AND u.deleted_at IS NULL '
+          'AND u.archived_at IS NULL '
+          'JOIN accounts a ON a.id=au.account_id AND a.deleted_at IS NULL '
+          "AND a.status<>'disabled' "
+          'JOIN account_roles ar ON ar.account_id=a.id '
+          'AND ar.deleted_at IS NULL '
+          'JOIN roles r ON r.id=ar.role_id AND r.deleted_at IS NULL '
+          "AND r.scope<>'establishment' "
+          'JOIN role_permissions rp ON rp.role_id=r.id '
+          'AND rp.deleted_at IS NULL AND rp.permission_code=? '
+          'WHERE au.deleted_at IS NULL',
+          variables: [Variable(Permissions.labResultWrite)],
+        )
+        .get();
+    return rows.length == 1 ? rows.single.data['unit_id'] as String : null;
   }
 
   Future<void> _addEvent(String requestId, ExamStatus s, DateTime at) =>

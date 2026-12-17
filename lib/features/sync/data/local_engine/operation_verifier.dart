@@ -156,15 +156,35 @@ class OperationVerifier {
         {'received', 'result_entered'}.contains(op.changes['current_status'])) {
       permission = access.Permissions.labResultWrite;
     }
-    await directory.authorize(op, permission);
+    // Examen demandé en toutes lettres : il crée son type, sans paramètres. Le
+    // droit de demander un examen suffit ; le catalogue réglé par
+    // l'établissement (codes, normes) reste réservé à l'administration.
+    final freeExam = isFreeExam(op);
+    if (freeExam) permission = access.Permissions.labRequest;
+    await directory.authorize(op, permission, shared: freeExam);
   }
+
+  static bool isFreeExam(SyncOperation op) =>
+      op.table == 'exam_types' &&
+      op.action == 'insert' &&
+      op.changes['result_kind'] == 'text' &&
+      op.changes['name'] is String &&
+      op.changes.keys.every(
+        {'name', 'result_kind', 'created_at', 'created_by'}.contains,
+      );
 }
 
 /// Lecture des droits sur la transaction de réception, jamais ceux du relayeur.
 class AccountDirectoryAdapter {
   AccountDirectoryAdapter(this.db);
   final AppDatabase db;
-  Future<void> authorize(SyncOperation op, String permission) async {
+
+  /// [shared] : ligne commune à l'établissement, sans service à vérifier.
+  Future<void> authorize(
+    SyncOperation op,
+    String permission, {
+    bool shared = false,
+  }) async {
     final account = await (db.select(
       db.accounts,
     )..where((a) => a.id.equals(op.accountId ?? ''))).getSingleOrNull();
@@ -236,7 +256,8 @@ class AccountDirectoryAdapter {
         throw StateError('Le propriétaire ne peut pas être désactivé.');
       }
     }
-    if (account.isOwner ||
+    if (shared ||
+        account.isOwner ||
         grants.any((g) => g.data['scope'] == 'establishment')) {
       return;
     }
@@ -257,9 +278,23 @@ class AccountDirectoryAdapter {
         )
         .getSingleOrNull();
     final values = <String, Object?>{...?row?.data, ...op.changes};
-    if (await _covered(values, op, permission, allowed)) return;
+    if (_openToAnyLab(op.table, values, permission) ||
+        await _covered(values, op, permission, allowed)) {
+      return;
+    }
     throw StateError('Périmètre de l’auteur non vérifiable.');
   }
+
+  /// Une demande sans service désigné est vue par tous les laboratoires :
+  /// toute personne autorisée à saisir un résultat peut y répondre.
+  static bool _openToAnyLab(
+    String table,
+    Map<String, Object?> row,
+    String permission,
+  ) =>
+      table == 'exam_requests' &&
+      permission == access.Permissions.labResultWrite &&
+      row['performing_unit_id'] == null;
 
   Future<bool> _covered(
     Map<String, Object?> values,
@@ -293,7 +328,14 @@ class AccountDirectoryAdapter {
           )
           .getSingleOrNull();
       if (row != null &&
-          await _covered(row.data, op, permission, allowed, depth: depth + 1)) {
+          (_openToAnyLab(parent.value, row.data, permission) ||
+              await _covered(
+                row.data,
+                op,
+                permission,
+                allowed,
+                depth: depth + 1,
+              ))) {
         return true;
       }
     }

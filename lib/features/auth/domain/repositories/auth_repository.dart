@@ -15,8 +15,16 @@ abstract class AuthRepository {
   /// Session encore ouverte (démarrage sur `StartPoint.home`).
   Future<Either<Failure, Session>> currentSession();
 
-  /// Connexion complète : identifiant et mot de passe.
-  Future<Either<Failure, Session>> signIn(String identifier, String password);
+  /// Établissement désigné par son code court.
+  Future<Either<Failure, EstablishmentRef>> checkEstablishment(String code);
+
+  /// Connexion complète. Le personnel donne le code de l'établissement et son
+  /// nom complet ; le créateur, sans code, son adresse e-mail.
+  Future<Either<Failure, Session>> signIn(
+    String identifier,
+    String password, {
+    String? establishmentCode,
+  });
 
   /// Retrouve le compte d'un code d'activation.
   Future<Either<Failure, InvitedAccount>> checkInvite(String code);

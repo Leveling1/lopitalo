@@ -6,6 +6,7 @@ import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/core/widgets/brand/app_wordmark.dart';
 import 'package:lopitalo/core/widgets/buttons/app_link_button.dart';
 import 'package:lopitalo/core/widgets/illustrations/ill_beds.dart';
+import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/login_form.dart';
 
 /// Connexion sur ordinateur : aplat bleu ciel et illustration à gauche,
@@ -13,14 +14,12 @@ import 'package:lopitalo/features/auth/presentation/widgets/login_form.dart';
 class LoginDesktopView extends StatelessWidget {
   const LoginDesktopView({
     super.key,
-    required this.establishmentName,
-    required this.identifier,
+    required this.data,
     required this.onSubmit,
   });
 
-  final String establishmentName;
-  final String identifier;
-  final void Function(String identifier, String password) onSubmit;
+  final AccessContext data;
+  final LoginSubmit onSubmit;
 
   @override
   Widget build(BuildContext context) {
@@ -85,14 +84,15 @@ class LoginDesktopView extends StatelessWidget {
               child: SizedBox(
                 width: AppDimens.loginFormWidth,
                 child: LoginForm(
-                  key: ValueKey(identifier),
+                  key: ValueKey(data.lastIdentifier),
                   title: Text('Connexion', style: t.headlineMedium),
                   gap: AppDimens.space18,
                   centerNote: false,
-                  establishmentName: establishmentName,
-                  initialIdentifier: identifier,
+                  establishmentCode: data.establishment?.code ?? '',
+                  initialIdentifier: data.lastIdentifier,
+                  ownerDevice: data.lastIsOwner,
                   onSubmit: onSubmit,
-                  onChangeEstablishment: () => context.push(AppRoutes.access),
+                  onInvite: () => context.push(AppRoutes.join),
                   footer: Container(
                     padding: const EdgeInsets.only(top: AppDimens.space18),
                     decoration: BoxDecoration(

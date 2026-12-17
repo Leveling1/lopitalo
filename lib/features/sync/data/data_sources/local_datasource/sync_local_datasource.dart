@@ -1,9 +1,12 @@
+import 'package:lopitalo/core/clinical/clinical_format.dart';
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:lopitalo/core/database/device_context.dart';
 import 'package:lopitalo/core/database/local_writer.dart';
 import 'package:lopitalo/core/enums/enums.dart';
+import 'package:lopitalo/core/extensions/device_platform.dart';
 import '../../../domain/entities/sync_conflict.dart';
 import '../../../domain/entities/sync_data.dart';
 import 'sync_conflict_store.dart';
@@ -23,6 +26,9 @@ class SyncLocalDataSource {
   final DeviceContextHolder context;
   final LocalWriter? writer;
   final String backendId;
+
+  static String _moment(DateTime? d) =>
+      d == null ? 'Jamais' : ClinicalFormat.moment(d, DateTime.now());
 
   Stream<void> watch() {
     final db = manager.db;
@@ -50,9 +56,23 @@ class SyncLocalDataSource {
     final db = manager.db;
     final own = context.value;
     final id = own.establishmentId;
-    final devices = await (db.select(
-      db.devices,
-    )..where((d) => d.establishmentId.equals(id) & d.deletedAt.isNull())).get();
+    final deviceRows =
+        await (db.select(db.devices).join([
+              leftOuterJoin(
+                db.accounts,
+                db.accounts.id.equalsExp(db.devices.accountId),
+              ),
+            ])..where(
+              db.devices.establishmentId.equals(id) &
+                  db.devices.deletedAt.isNull(),
+            ))
+            .get();
+    final devices = [for (final r in deviceRows) r.readTable(db.devices)];
+    final owners = <String?, String>{
+      for (final r in deviceRows)
+        if (r.readTableOrNull(db.accounts) case final a?)
+          a.id: '${a.firstName} ${a.lastName}'.trim(),
+    };
     final known = {for (final d in devices) d.id: d};
     final peers =
         (await db.select(db.syncPeers).get())
@@ -141,7 +161,7 @@ class SyncLocalDataSource {
         checkpoint?.lastError ??
         (checkpoint?.lastSuccessAt == null
             ? 'Envoi automatique au serveur dès qu’une connexion est disponible.'
-            : 'Dernier échange serveur : ${checkpoint!.lastSuccessAt!.toLocal()}.');
+            : 'Dernier échange serveur : ${ClinicalFormat.moment(checkpoint!.lastSuccessAt!, DateTime.now())}.');
     return SyncData(
       stateTitle: 'Synchronisation automatique',
       stateTitleDesktop: 'Synchronisation automatique',
@@ -149,7 +169,7 @@ class SyncLocalDataSource {
           '${kIsWeb ? "Le partage local nécessite un téléphone." : "Connectez les téléphones au même Wi-Fi, même sans internet."} $serverDetail',
       pendingCount: total,
       pending: counts,
-      pendingSummary: '$total modifications en attente du serveur',
+      pendingSummary: '${counted(total, 'modification')} en attente du serveur',
       // Un appareil connu n'est pas une preuve de présence sur le réseau.
       nearby: const [],
       establishment: establishment.name,
@@ -158,14 +178,16 @@ class SyncLocalDataSource {
           ? 'Appareils du réseau local'
           : last.transport == 'server'
           ? 'Serveur'
-          : known[last.peerDeviceId]?.label ?? last.peerDeviceId,
+          : known[last.peerDeviceId]?.label ??
+                owners[known[last.peerDeviceId]?.accountId] ??
+                devicePlatformName(known[last.peerDeviceId]?.platform),
       sent: last?.sentCount ?? 0,
       toSend: last?.sentCount ?? 0,
       received: last?.receivedCount ?? 0,
       toReceive: last?.receivedCount ?? 0,
       receivedDetail: last == null
           ? 'Aucun échange terminé'
-          : 'Dernier échange : ${last.lastExchangeAt.toLocal()}',
+          : 'Dernier échange : ${ClinicalFormat.moment(last.lastExchangeAt, DateTime.now())}',
       conflictSubject: conflicts.isEmpty
           ? 'Aucune version à revoir'
           : conflicts.first.subject,
@@ -179,16 +201,18 @@ class SyncLocalDataSource {
       devices: [
         for (final d in devices)
           SyncDevice(
-            name: d.label ?? d.platform,
-            service: d.platform,
-            lastExchange:
-                peers
-                    .where((p) => p.peerDeviceId == d.id)
-                    .firstOrNull
-                    ?.lastExchangeAt
-                    .toLocal()
-                    .toString() ??
-                'Jamais',
+            // Deux téléphones Android se distinguent par leur propriétaire.
+            name:
+                d.label ??
+                owners[d.accountId] ??
+                devicePlatformName(d.platform),
+            service: devicePlatformName(d.platform),
+            lastExchange: _moment(
+              peers
+                  .where((p) => p.peerDeviceId == d.id)
+                  .firstOrNull
+                  ?.lastExchangeAt,
+            ),
             pending: d.id == own.deviceId
                 ? '$total vers le serveur'
                 : 'Inconnu',

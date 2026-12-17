@@ -1,6 +1,7 @@
 import 'package:lopitalo/features/sync/data/local_engine/journal_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/access/establishment_code.dart';
 import 'package:lopitalo/core/access/permissions.dart';
 import 'package:lopitalo/core/database/services/account_directory.dart';
 import 'package:lopitalo/core/database/services/local_session_store.dart';
@@ -151,7 +152,7 @@ void main() {
   });
   tearDown(() => t.dispose());
 
-  test('la vraie copie d’invitation permet la connexion par téléphone '
+  test('la vraie copie d’invitation permet la connexion par nom complet '
       'après activation sur un appareil vierge', () async {
     final admin = await StaffTestStack.create();
     addTearDown(admin.dispose);
@@ -159,6 +160,7 @@ void main() {
     final issued = await admin.users.createAccount(
       NewStaff(
         lastName: 'Fictif',
+        middleName: 'Postnom',
         firstName: 'Invitation',
         phone: '+243810000001',
         roleId: data.roleIds[1],
@@ -182,18 +184,15 @@ void main() {
         ((remote.json['tables'] as Map)['accounts'] as List).single as Map;
     account['status'] = 'active';
     account['activated_at'] = DateTime.now().toUtc().toIso8601String();
+    const name = 'FICTIF POSTNOM INVITATION';
+    expect(issued.loginIdentifier, name);
     final activated = await repo.activate(renewed.code, 'Fictif12345');
     expect(activated.isRight(), isTrue, reason: activated.toString());
     // La première page rejoue la création et la réémission du code.
     // La confirmation d'activation peut arriver sur une autre page.
     final staffDb = t.manager.db;
     await staffDb.into(staffDb.devices).insert(device);
-    // Simuler aussi une ancienne invitation qui omettait le téléphone.
-    expect((await local.readAccessContext()).lastIdentifier, issued.phone);
-    await staffDb.customStatement(
-      'UPDATE accounts SET contact_phone=NULL WHERE id=?',
-      [issued.accountId],
-    );
+    expect((await local.readAccessContext()).lastIdentifier, name);
     await JournalStore(
       staffDb,
       device.establishmentId,
@@ -204,20 +203,60 @@ void main() {
     t.context.clear();
     current.clear();
     remote.offline = true;
-    expect((await local.readAccessContext()).lastIdentifier, issued.phone);
-    final signedIn = await repo.signIn('+243 810 000 001', 'Fictif12345');
+    expect((await local.readAccessContext()).lastIdentifier, name);
+    final signedIn = await repo.signIn(
+      'fictif postnom invitation',
+      'Fictif12345',
+      establishmentCode: issued.establishmentCode,
+    );
     expect(signedIn.isRight(), isTrue, reason: signedIn.toString());
     await local.signOut();
     expect(
-      (await repo.signIn('081 000 00 01', 'Fictif12345')).isRight(),
+      (await repo.signIn(
+        '+243 810 000 001',
+        'Fictif12345',
+        establishmentCode: issued.establishmentCode,
+      )).isLeft(),
       isTrue,
     );
-    await local.signOut();
-    expect(
-      (await repo.signIn('+33 810 000 001', 'Fictif12345')).isLeft(),
-      isTrue,
+    expect((await local.readAccessContext()).lastIdentifier, name);
+  });
+
+  test('nouveau code pas encore reçu : synchronise avant de refuser', () async {
+    final admin = await StaffTestStack.create();
+    addTearDown(admin.dispose);
+    final data = await admin.users.readStaff(null);
+    Future<IssuedCode> create() => admin.users.createAccount(
+      NewStaff(
+        lastName: 'Fictif',
+        firstName: 'Invitation',
+        phone: null,
+        roleId: data.roleIds[1],
+        unitIds: const {},
+      ),
     );
-    expect((await local.readAccessContext()).lastIdentifier, issued.phone);
+    final first = await create();
+    await admin.t.manager.db.customStatement(
+      'UPDATE devices SET account_id=?',
+      [first.accountId],
+    );
+    await admin.auth.signOut();
+    late IssuedCode fresh;
+    var syncs = 0;
+    final attached = AuthRepositoryImpl(
+      admin.auth,
+      _Owner(),
+      platform: 'android',
+      refresh: () async {
+        syncs++;
+        fresh = await admin.users.issueCode(first.accountId);
+      },
+    );
+    // Le code saisi est inconnu : une seule synchronisation, puis refus.
+    expect((await attached.checkInvite('ZZZZZZ')).isLeft(), isTrue);
+    expect(syncs, 1);
+    expect((await attached.checkInvite(fresh.code)).isRight(), isTrue);
+    expect(syncs, 1);
   });
 
   test(
@@ -251,9 +290,19 @@ void main() {
       t.context.clear();
       current.clear();
       remote.offline = true;
-      final offline = await repo.signIn('+243 000 000 001', 'Fictif12345');
+      final account = await t.manager.open().then(
+        (db) => db.select(db.accounts).getSingle(),
+      );
+      final offline = await repo.signIn(
+        '${account.lastName} ${account.firstName}',
+        'Fictif12345',
+        establishmentCode: EstablishmentCode.of(fakeEstablishmentId),
+      );
       expect(offline.isRight(), isTrue);
-      expect((await local.readAccessContext()).lastIdentifier, '+243000000001');
+      expect(
+        (await local.readAccessContext()).lastIdentifier,
+        '${account.lastName} ${account.firstName}'.toUpperCase(),
+      );
       expect(remote.claims, 1);
       expect(remote.checks, 0);
     },

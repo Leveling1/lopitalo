@@ -11,7 +11,16 @@ import 'package:lopitalo/features/users/domain/repositories/users_repository.dar
 
 /// Lit et écrit dans la base locale ; la synchronisation se fait à part.
 class UsersRepositoryImpl implements UsersRepository {
-  UsersRepositoryImpl(this._local, [this._remote, this.revocations]);
+  UsersRepositoryImpl(
+    this._local, [
+    this._remote,
+    this.revocations,
+    this.synchronize,
+  ]);
+
+  /// Envoie le journal : le serveur doit connaître le compte avant que la
+  /// personne invitée n'utilise son code, sinon son téléphone est refusé.
+  final Future<void> Function()? synchronize;
   final InvitationRevocations? revocations;
   Future<void>? _flushing;
   final UsersRemoteDataSource? _remote;
@@ -46,6 +55,7 @@ class UsersRepositoryImpl implements UsersRepository {
     if (_remote == null) return issued;
     try {
       await _flushRevocations();
+      await synchronize?.call().catchError((Object _) {});
       final snapshot = await _local.invitationSnapshot(issued.accountId);
       await _remote.publishInvitation(issued.code, issued.expiresAt, snapshot);
       return issued.withPublication(published: true);

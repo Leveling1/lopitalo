@@ -62,11 +62,14 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
             final selectedBed = selection.selectedTransferBed;
             final bed = selectedBed?.bed ?? '';
             final reason = selection.transferReason;
+            final nobody = !forAdmission && data.transferPatient.isEmpty;
             return AppPage(
               topBar: AppTopBar(
                 title: 'Changer de lit',
                 subtitle: forAdmission
                     ? data.service
+                    : nobody
+                    ? 'Aucun patient choisi'
                     : '${data.transferPatient} · actuellement ${data.transferFrom}',
                 leading: TopBarLeading.back,
               ),
@@ -79,7 +82,7 @@ class _ChangeBedScreenState extends State<ChangeBedScreen> {
                         : forAdmission
                         ? 'Choisir le lit $bed'
                         : 'Transférer en $bed',
-                    onPressed: bed.isEmpty
+                    onPressed: bed.isEmpty || nobody
                         ? null
                         : () => context.read<WardBloc>().add(
                             WardBedChanged(

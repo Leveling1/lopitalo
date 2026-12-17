@@ -12,6 +12,7 @@ import 'package:lopitalo/core/sync/sync_operation.dart';
 import '../../domain/repositories/peer_transport.dart';
 import 'enrollment_service.dart';
 import 'journal_store.dart';
+import 'key_agreement.dart';
 import 'operation_verifier.dart';
 import 'peer_channel.dart';
 import 'qr_chunks.dart';
@@ -38,6 +39,15 @@ class LocalSyncEngine {
   final PeerTransport transport;
   final EnrollmentService enrollment;
   final assembler = QrAssembler();
+  late final KeyAgreement agreement = KeyAgreement(
+    manager: manager,
+    context: context,
+    keys: keys,
+    keyStore: keyStore,
+  );
+
+  /// Pairs avec qui la clé de partage est déjà commune.
+  final Set<Uri> _agreed = {};
   PeerChannel? _channel;
   Future<void> _tail = Future.value();
   StreamSubscription<Uri>? _peers;
@@ -84,7 +94,11 @@ class LocalSyncEngine {
       port = await transport.start(
         context.value.deviceId,
         (path, body) => _serial(
-          () => path == 'enroll' ? enrollment.accept(body) : _respond(body),
+          () => switch (path) {
+            'enroll' => enrollment.accept(body),
+            'key' => agreement.respond(body, onChanged: _forgetKey),
+            _ => _respond(body),
+          },
         ),
       );
       _timer = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -96,6 +110,11 @@ class LocalSyncEngine {
       await stop();
       rethrow;
     }
+  }
+
+  void _forgetKey() {
+    _channel = null;
+    _agreed.clear();
   }
 
   void _tryExchange(Uri peer) {
@@ -114,7 +133,7 @@ class LocalSyncEngine {
     _peers = null;
     await transport.stop();
     _known.clear();
-    _channel = null;
+    _forgetKey();
     port = 0;
   }
 
@@ -186,10 +205,13 @@ class LocalSyncEngine {
     final payload = Map<String, Object?>.from(body['payload'] as Map);
     if (purpose == 'request') {
       final vector = Map<String, String>.from(payload['vector'] as Map);
-      final outgoing = await journal.missing(vector);
+      final batch = await journal.batch(vector, peerDigests: _digests(payload));
       return channel.pack('response', {
-        'vector': await journal.vector(),
-        'operations': outgoing.map((o) => o.toJson()).toList(),
+        'vector': batch.vector,
+        'known': await journal.vector(),
+        'digests': await journal.digests(),
+        'more': batch.more,
+        'operations': batch.operations.map((o) => o.toJson()).toList(),
       }, replyTo: body['nonce'] as String);
     }
     final received = await _receive(
@@ -202,14 +224,64 @@ class LocalSyncEngine {
     }, replyTo: body['nonce'] as String);
   }
 
-  // Ne pas garder le verrou SQL pendant une requête : deux téléphones peuvent
-  // commencer l’échange en même temps et doivent pouvoir répondre chacun.
+  Map<String, String> _digests(Map payload) =>
+      Map<String, String>.from(payload['digests'] as Map? ?? const {});
+
+  /// Échange complet avec un pair : d'abord la clé commune, puis le journal,
+  /// en plusieurs lots s'il est long.
   Future<int> exchange(Uri peer) async {
     if (!supported) return 0;
+    final disagreement = await _agree(peer);
+    try {
+      var received = 0;
+      for (var i = 0; i < _maxBatches; i++) {
+        final (count, more) = await _exchangeOnce(peer);
+        received += count;
+        if (!more) break;
+      }
+      return received;
+    } catch (_) {
+      // Révoqué pendant l'échange : tout est effacé, rien à revérifier.
+      if (!context.hasValue) rethrow;
+      // La clé du pair a pu changer : la revérifier au prochain essai.
+      _agreed.remove(peer);
+      if (disagreement != null) throw disagreement;
+      rethrow;
+    }
+  }
+
+  static const _maxBatches = 50;
+
+  /// Rend l'échec de l'accord si ce téléphone a déjà une clé : l'échange est
+  /// tenté quand même. C'est le cas d'un téléphone révoqué, qui doit encore
+  /// recevoir sa révocation, ou d'un pair resté sur une ancienne version.
+  Future<Object?> _agree(Uri peer) async {
+    if (_agreed.contains(peer)) return null;
+    try {
+      final changed = await agreement.agree(
+        (packet) => transport.send(peer, 'key', packet),
+      );
+      if (changed) _forgetKey();
+      _agreed.add(peer);
+      return null;
+    } catch (error) {
+      try {
+        await keyStore.load(context.value.establishmentId);
+      } on StateError {
+        throw error;
+      }
+      return error;
+    }
+  }
+
+  // Ne pas garder le verrou SQL pendant une requête : deux téléphones peuvent
+  // commencer l’échange en même temps et doivent pouvoir répondre chacun.
+  Future<(int, bool)> _exchangeOnce(Uri peer) async {
     final prepared = await _serial(() async {
       final channel = await _getChannel();
       final request = await channel.pack('request', {
         'vector': await journal.vector(),
+        'digests': await journal.digests(),
       });
       return (channel, request, await _nonce(channel, request));
     });
@@ -241,9 +313,13 @@ class LocalSyncEngine {
         payload['operations'] as List,
         certified: vector,
       );
-      final outgoing = await journal.missing(vector);
+      final batch = await journal.batch(
+        Map<String, String>.from(payload['known'] as Map? ?? vector),
+        peerDigests: _digests(payload),
+      );
+      final outgoing = batch.operations;
       final packet = await channel.pack('push', {
-        'vector': await journal.vector(),
+        'vector': batch.vector,
         'operations': outgoing.map((o) => o.toJson()).toList(),
       });
       return (
@@ -252,14 +328,19 @@ class LocalSyncEngine {
         received,
         outgoing.length,
         body['device'] as String,
+        payload['more'] == true && received > 0,
+        batch.more,
       );
     });
     final ack = await transport.send(peer, 'exchange', push.$1);
-    await _serial(() async {
-      await prepared.$1.unpack(ack, 'ack', replyTo: push.$2);
+    // Continuer seulement si le dernier lot a fait avancer les choses : une
+    // modification que le pair refuse ne doit pas être renvoyée en boucle.
+    final accepted = await _serial(() async {
+      final body = await prepared.$1.unpack(ack, 'ack', replyTo: push.$2);
       await _record(push.$5, 'lan', push.$4, push.$3);
+      return (body['payload'] as Map)['received'] as int;
     });
-    return push.$3;
+    return (push.$3, push.$6 || (push.$7 && accepted > 0));
   }
 
   Future<String> _nonce(PeerChannel channel, String packet) async =>
@@ -276,10 +357,13 @@ class LocalSyncEngine {
         .map((v) => SyncOperation.fromJson(Map<String, Object?>.from(v as Map)))
         .toList();
     final count = await manager.db.transaction(() async {
-      final count = await journal.receive(ops);
+      final (count, refused) = await journal.receiveEach(ops);
       if (certified != null) {
         final local = await journal.vector();
         for (final entry in certified.entries) {
+          // Une modification refusée laisse un trou : redemander la suite au
+          // prochain échange plutôt que de croire ce journal complet.
+          if (refused.contains(entry.key)) continue;
           final hlc = Hlc.parse(entry.value);
           if (hlc.node != entry.key || hlc.toString() != entry.value) {
             throw StateError('Vecteur invalide.');
@@ -293,7 +377,7 @@ class LocalSyncEngine {
                         o.hlc.equals(entry.value),
                   ))
                   .getSingleOrNull();
-          if (last == null) throw StateError('Préfixe du journal incomplet.');
+          if (last == null) continue;
           if (!local.containsKey(entry.key) ||
               hlc.compareTo(Hlc.parse(local[entry.key]!)) > 0) {
             await manager.db

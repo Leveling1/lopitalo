@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/users_bloc.dart';
@@ -32,8 +33,8 @@ class UsersScreen extends StatelessWidget {
         topBar: MainTopBar(
           title: 'Personnel',
           subtitle: layout.isPhone
-              ? '${data.establishment} · ${data.accountCount} comptes'
-              : '${data.accountCount} comptes',
+              ? '${data.establishment} · ${counted(data.accountCount, 'compte')}'
+              : counted(data.accountCount, 'compte'),
           searchHint: 'Rechercher une personne',
           onSearch: () => UserSearchScreen.open(context),
           serviceSelector: false,

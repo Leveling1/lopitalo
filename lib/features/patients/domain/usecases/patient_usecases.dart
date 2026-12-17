@@ -31,18 +31,37 @@ class GetPatientsData extends UseCase<PatientsData, NoParams> {
 }
 
 /// Ouvre la fiche d'un séjour et trace qui l'a ouverte.
-class OpenPatientFile extends UseCase<Unit, String> {
+class OpenPatientFile extends UseCase<String?, OpenFileParams> {
   OpenPatientFile(this._repository, this._current);
 
   final PatientsRepository _repository;
   final CurrentAccountHolder _current;
 
   @override
-  Future<Either<Failure, Unit>> call(String admissionId) async {
+  Future<Either<Failure, String?>> call(OpenFileParams params) async {
     final denied = _current.deniedUnless({Permissions.patientRead});
     if (denied != null) return Left(denied);
-    return _repository.openFile(admissionId);
+    return _repository.openFile(
+      params.admissionId,
+      keepCurrent: params.keepCurrent,
+    );
   }
+}
+
+class OpenFileParams extends Equatable {
+  /// Un dossier vient d'être choisi.
+  const OpenFileParams(this.admissionId) : keepCurrent = false;
+
+  /// L'écran de la fiche s'affiche : le dossier déjà ouvert reste ouvert, même
+  /// si la liste affichée est en retard. [admissionId] ne sert que s'il n'y en
+  /// a aucun.
+  const OpenFileParams.shown(this.admissionId) : keepCurrent = true;
+
+  final String? admissionId;
+  final bool keepCurrent;
+
+  @override
+  List<Object?> get props => [admissionId, keepCurrent];
 }
 
 /// Admet un patient dans le lit proposé.

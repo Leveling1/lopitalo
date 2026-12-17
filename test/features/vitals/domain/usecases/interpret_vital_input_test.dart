@@ -80,4 +80,13 @@ void main() {
     expect(parseVital(' 120 / 80 ', pair: true), (120.0, 80.0));
     expect(parseVital('abc', pair: false), isNull);
   });
+
+  test('faute de frappe signalée, y compris la tension inversée', () {
+    expect(interpret(_temp, '395').hint, contains('impossible'));
+    expect(interpret(_bp, '80 / 120').hint, contains('impossible'));
+    expect(interpret(_bp, '250 / 140').hint, startsWith('Élevée'));
+    // Autre unité choisie par l'établissement : aucune limite supposée.
+    const fahrenheit = VitalInputField('Température', '', '°F', code: 'temp');
+    expect(interpret(fahrenheit, '101').alert, isFalse);
+  });
 }

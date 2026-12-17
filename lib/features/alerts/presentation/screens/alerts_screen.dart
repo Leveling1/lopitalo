@@ -32,7 +32,10 @@ class AlertsScreen extends StatelessWidget {
           title: 'Alertes',
           leading: TopBarLeading.back,
           alerts: false,
-          subtitle: '${data.service} · ${data.alerts.length} à traiter',
+          subtitle: [
+            if (data.service.isNotEmpty) data.service,
+            '${data.alerts.length} à traiter',
+          ].join(' · '),
           search: false,
           serviceSelector: false,
           account: false,

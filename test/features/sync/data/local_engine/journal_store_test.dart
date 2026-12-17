@@ -104,6 +104,70 @@ void main() {
     );
     await expectLater(journal.receive([op]), throwsStateError);
   });
+  test('un examen saisi librement suit le droit de demander', () async {
+    final db = s.t.manager.db;
+    await db.customStatement('UPDATE accounts SET is_owner=0');
+    await db.customStatement(
+      "UPDATE role_permissions SET deleted_at='2026-01-01T00:00:00.000Z' "
+      "WHERE permission_code='settings.manage'",
+    );
+    final verifier = OperationVerifier(db, s.t.context.value.establishmentId);
+    Future<SyncOperation> type(Map<String, Object?> changes) => signed(
+      s,
+      table: 'exam_types',
+      row: 'examen-fictif',
+      action: 'insert',
+      changes: changes,
+    );
+    await verifier.verify(
+      await type({'name': 'Examen fictif', 'result_kind': 'text'}),
+    );
+    // Le catalogue réglé par l'établissement reste protégé.
+    await expectLater(
+      verifier.verify(
+        await type({'name': 'Panel', 'result_kind': 'panel', 'code': 'PF'}),
+      ),
+      throwsStateError,
+    );
+    await db.customStatement(
+      "UPDATE role_permissions SET deleted_at='2026-01-01T00:00:00.000Z' "
+      "WHERE permission_code='lab.request'",
+    );
+    await expectLater(
+      verifier.verify(
+        await type({'name': 'Examen fictif', 'result_kind': 'text'}),
+      ),
+      throwsStateError,
+    );
+  });
+  test('résultat accepté si la demande ne désigne aucun service', () async {
+    final db = s.t.manager.db;
+    final units = await db.select(db.units).get();
+    Future<String> request(String? unit) => s.t.writer.insert('exam_requests', {
+      'patient_id': 'patient-fictif',
+      'exam_type_id': 'examen-fictif',
+      'requested_at': DateTime.utc(2026, 12, 17),
+      'performing_unit_id': unit,
+    });
+    final open = await request(null);
+    final elsewhere = await request(units.first.id);
+    await db.customStatement('UPDATE accounts SET is_owner=0');
+    await db.customStatement("UPDATE roles SET scope='own_units'");
+    await db.customStatement('DELETE FROM account_units');
+    final verifier = OperationVerifier(db, s.t.context.value.establishmentId);
+    Future<SyncOperation> result(String request) => signed(
+      s,
+      table: 'exam_results',
+      row: 'resultat-fictif',
+      action: 'insert',
+      changes: {'request_id': request, 'conclusion': 'Résultat fictif'},
+    );
+    await verifier.verify(await result(open));
+    await expectLater(
+      verifier.verify(await result(elsewhere)),
+      throwsStateError,
+    );
+  });
   test(
     'fusion champ par champ : anciennes versions et doublons inoffensifs',
     () async {

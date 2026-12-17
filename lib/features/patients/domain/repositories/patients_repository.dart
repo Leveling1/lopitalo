@@ -11,7 +11,12 @@ abstract class PatientsRepository {
   Future<Either<Failure, PatientsData>> getPatientsData({PatientScope? scope});
 
   /// Ouvre la fiche d'un séjour : la trace d'ouverture est enregistrée.
-  Future<Either<Failure, Unit>> openFile(String admissionId);
+  /// [keepCurrent] : trace le dossier déjà ouvert, sans en changer.
+  /// Renvoie le séjour réellement ouvert.
+  Future<Either<Failure, String?>> openFile(
+    String? admissionId, {
+    bool keepCurrent = false,
+  });
 
   /// Admet un patient. Renvoie l'identifiant du séjour.
   Future<Either<Failure, String>> admit(NewAdmission admission);

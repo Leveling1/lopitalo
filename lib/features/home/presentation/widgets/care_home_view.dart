@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:lopitalo/core/animations/press/pressable.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lopitalo/features/home/presentation/bloc/home_bloc.dart';
@@ -60,7 +61,7 @@ class UrgentColumn extends StatelessWidget {
       if (data.alarm case final alarm?) HomeAlarmBanner(alarm: alarm),
       SectionHeader(
         title: 'À voir maintenant',
-        meta: '${data.todos.length} patients',
+        meta: counted(data.todos.length, 'patient'),
       ),
       TodoList(todos: data.todos),
     ],

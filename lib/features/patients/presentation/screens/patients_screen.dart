@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:lopitalo/core/access/app_access.dart';
 import 'package:lopitalo/core/widgets/access/access_gate.dart';
 import 'package:lopitalo/core/widgets/navigation/app_tabs.dart';
@@ -61,8 +62,8 @@ class _PatientsScreenState extends State<PatientsScreen> {
           topBar: MainTopBar(
             title: data.listTitle,
             subtitle: _tab == 1
-                ? '${data.service} · ${data.transmissions.length} transmissions'
-                : '${data.service} · ${data.showArchives ? data.archiveCount : data.patients.length} affichés',
+                ? '${data.service} · ${counted(data.transmissions.length, 'transmission')}'
+                : '${data.service} · ${counted(data.showArchives ? data.archiveCount : data.patients.length, 'affiché')}',
             desktopTitle: data.listTitle,
             search: !data.showArchives,
             serviceSelector: false,

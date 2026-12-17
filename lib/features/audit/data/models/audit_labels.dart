@@ -13,6 +13,7 @@ abstract final class AuditLabels {
     'diagnoses': 'Diagnostic',
     'medical_history': 'Antécédent',
     'allergies': 'Allergie',
+    'exam_types': 'Type d’examen',
     'exam_requests': 'Demande d’examen',
     'exam_request_events': 'Étape d’examen',
     'exam_results': 'Résultat d’examen',
@@ -27,6 +28,22 @@ abstract final class AuditLabels {
     'units': 'Service',
     'rooms': 'Salle',
     'beds': 'Lit',
+  };
+
+  /// Noms féminins de [tables], pour accorder « ajoutée », « modifiée ».
+  static const _feminine = {
+    'patients',
+    'visits',
+    'bed_assignments',
+    'vital_values',
+    'clinical_notes',
+    'care_tasks',
+    'allergies',
+    'exam_requests',
+    'exam_request_events',
+    'exam_result_values',
+    'role_permissions',
+    'rooms',
   };
   // Liste fermée : aucun secret (mot de passe, code, jeton, clé) à afficher.
   static const fields = {
@@ -99,6 +116,12 @@ abstract final class AuditLabels {
     if (table == 'bed_assignments') return 'Changement de lit';
     if (table == 'exam_requests' && action == 'insert') return 'Examen demandé';
     if (table == 'exam_results' && action == 'insert') return 'Résultat saisi';
-    return '${tables[table] ?? 'Élément'} ${action == 'insert' ? 'ajouté' : 'modifié'}';
+    final verb = action == 'insert' ? 'ajouté' : 'modifié';
+    final ending = table == 'vital_readings'
+        ? 'es'
+        : _feminine.contains(table)
+        ? 'e'
+        : '';
+    return '${tables[table] ?? 'Élément'} $verb$ending';
   }
 }

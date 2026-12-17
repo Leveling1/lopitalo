@@ -9,6 +9,7 @@ import 'package:lopitalo/core/widgets/buttons/link_prompt.dart';
 import 'package:lopitalo/core/widgets/icons/app_icon.dart';
 import 'package:lopitalo/core/widgets/layout/app_layout.dart';
 import 'package:lopitalo/core/widgets/layout/app_shell.dart';
+import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
 import 'package:lopitalo/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/access_builder.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/login_desktop_view.dart';
@@ -16,7 +17,8 @@ import 'package:lopitalo/features/auth/presentation/widgets/login_brand_bar.dart
 import 'package:lopitalo/features/auth/presentation/widgets/login_form.dart';
 import 'package:lopitalo/features/auth/presentation/widgets/sign_in_listener.dart';
 
-/// Connexion : l'établissement est affiché et peut être changé.
+/// Connexion du personnel (code de l'établissement, nom, mot de passe) ou du
+/// créateur de l'établissement (e-mail, mot de passe).
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
 
@@ -40,31 +42,29 @@ class _AuthScreenState extends State<AuthScreen> {
         child: AccessBuilder(
           builder: (context, data) => desktop
               ? LoginDesktopView(
-                  establishmentName: data.establishment?.name ?? '',
-                  identifier: data.lastIdentifier,
-                  onSubmit: (id, pw) => _signIn(context, id, pw),
+                  data: data,
+                  onSubmit: (id, pw, code) => _signIn(context, id, pw, code),
                 )
-              : _PhoneLogin(
-                  establishmentName: data.establishment?.name ?? '',
-                  identifier: data.lastIdentifier,
-                ),
+              : _PhoneLogin(data: data),
         ),
       ),
     );
   }
 }
 
-void _signIn(BuildContext context, String identifier, String password) =>
-    context.read<AuthBloc>().add(AuthSignInRequested(identifier, password));
+void _signIn(
+  BuildContext context,
+  String identifier,
+  String password,
+  String? code,
+) => context.read<AuthBloc>().add(
+  AuthSignInRequested(identifier, password, establishmentCode: code),
+);
 
 class _PhoneLogin extends StatelessWidget {
-  const _PhoneLogin({
-    required this.establishmentName,
-    required this.identifier,
-  });
+  const _PhoneLogin({required this.data});
 
-  final String establishmentName;
-  final String identifier;
+  final AccessContext data;
 
   @override
   Widget build(BuildContext context) {
@@ -83,12 +83,13 @@ class _PhoneLogin extends StatelessWidget {
                 AppDimens.space16,
               ),
               child: LoginForm(
-                key: ValueKey(identifier),
+                key: ValueKey(data.lastIdentifier),
                 title: Text('Connexion', style: t.headlineSmall),
-                establishmentName: establishmentName,
-                initialIdentifier: identifier,
-                onSubmit: (id, pw) => _signIn(context, id, pw),
-                onChangeEstablishment: () => context.push(AppRoutes.access),
+                establishmentCode: data.establishment?.code ?? '',
+                initialIdentifier: data.lastIdentifier,
+                ownerDevice: data.lastIsOwner,
+                onSubmit: (id, pw, code) => _signIn(context, id, pw, code),
+                onInvite: () => context.push(AppRoutes.join),
                 footer: LinkPrompt(
                   question: 'Nouvel établissement ?',
                   label: 'Inscrire mon établissement',
@@ -111,7 +112,7 @@ class _PhoneLogin extends StatelessWidget {
                   AppDimens.space12,
                 ),
                 child: AppTag(
-                  label: 'Hors ligne · connexion possible',
+                  label: 'Fonctionne aussi hors ligne',
                   icon: AppIcons.wifiOff,
                   style: AppTagStyle.tinted,
                 ),

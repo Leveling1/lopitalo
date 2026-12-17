@@ -98,17 +98,52 @@ void main() {
         );
       };
       expect((await repository().synchronize()).isLeft(), true);
-      expect(backend.requests.map((r) => r.cursor), [null, null, '1']);
+      // Dès le premier refus, une lecture seule vérifie l'accès.
+      expect(backend.requests[1].operations, isEmpty);
       expect((await store().pending()).map((op) => op.id), before);
       expect(
         (await store().checkpoint())?.lastError,
-        contains('Lecture autorisée'),
+        contains('Le serveur a refusé certaines modifications'),
       );
       expect((await store().checkpoint())?.cursor, '2');
       final db = c.t.manager.db;
       expect((await db.select(db.patients).getSingle()).fileNumber, '42');
     },
   );
+
+  test('une seule modification refusée ne bloque pas les autres', () async {
+    while ((await repository().synchronize()).fold(
+      (_) => false,
+      (r) => r.hasMore,
+    )) {}
+    final ids = [for (var i = 0; i < 9; i++) await patient()];
+    final all = await store().pending();
+    final bad = all.firstWhere((o) => o.rowId == ids[4]).id;
+    backend.respond = (r) async {
+      if (r.operations.any((o) => o.id == bad)) {
+        throw const BackendSyncException(
+          'Envoi refusé',
+          retryable: false,
+          canPull: true,
+        );
+      }
+      return backend.page(r);
+    };
+    final repo = repository();
+    final result = await repo.synchronize();
+    expect(result.fold((f) => f, (_) => null), isA<PartialSyncFailure>());
+    expect((await store().pending()).map((o) => o.id), [bad]);
+
+    // Les saisies suivantes partent sans renvoyer aussitôt la refusée.
+    await patient();
+    backend.requests.clear();
+    await repo.synchronize();
+    expect((await store().pending()).map((o) => o.id), [bad]);
+    expect(
+      backend.requests.expand((r) => r.operations).map((o) => o.id),
+      isNot(contains(bad)),
+    );
+  });
 
   test('un refus de lecture ne valide aucune écriture', () async {
     await patient();

@@ -25,6 +25,7 @@ import 'package:lopitalo/features/patients/presentation/screens/archives_screen.
 import 'package:lopitalo/features/patients/presentation/screens/patient_file_screen.dart';
 import 'package:lopitalo/features/patients/presentation/screens/patient_search_screen.dart';
 import 'package:lopitalo/features/patients/presentation/screens/patients_screen.dart';
+import 'package:lopitalo/features/settings/presentation/screens/settings_about_screen.dart';
 import 'package:lopitalo/features/settings/presentation/screens/settings_priorities_screen.dart';
 import 'package:lopitalo/features/settings/presentation/screens/settings_role_screen.dart';
 import 'package:lopitalo/features/settings/presentation/screens/settings_screen.dart';
@@ -87,6 +88,7 @@ final List<RouteBase> mainRoutes = [
   _push(AppRoutes.settingsPriorities, const SettingsPrioritiesScreen()),
   _push(AppRoutes.settingsRole, const SettingsRoleScreen()),
   _push(AppRoutes.settingsTextSize, const SettingsTextSizeScreen()),
+  _push(AppRoutes.settingsAbout, const SettingsAboutScreen()),
   _push(AppRoutes.settingsShifts, const SettingsShiftsScreen()),
   _push(AppRoutes.settingsServices, const SettingsServicesScreen()),
   _push(

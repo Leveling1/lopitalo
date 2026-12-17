@@ -1,6 +1,6 @@
 # Première activation du personnel
 
-Un code de six caractères identifie un compte créé par l’établissement. Sur un téléphone neuf, aucune base locale ne permet de retrouver ce compte : la première activation par invitation nécessite donc Internet. Après activation, le compte, les rôles, le périmètre et l’organisation sont installés dans la base chiffrée. Les connexions suivantes utilisent le téléphone enregistré à la création ou le nom d’utilisateur, avec le mot de passe local, sans réseau. Le téléphone est proposé comme identifiant dans l’invitation. La session reste ouverte sans expiration automatique, même après redémarrage ; une déconnexion volontaire exige une nouvelle connexion.
+Un code de six caractères identifie un compte créé par l’établissement. Sur un téléphone neuf, aucune base locale ne permet de retrouver ce compte : la première activation par invitation nécessite donc Internet. Après activation, le compte, les rôles, le périmètre et l’organisation sont installés dans la base chiffrée. Les connexions suivantes utilisent le code de l’établissement, le nom complet (`NOM POSTNOM PRENOM`) et le mot de passe local, sans réseau. Ces informations sont jointes à l’invitation. La session reste ouverte sans expiration automatique, même après redémarrage ; une déconnexion volontaire exige une nouvelle connexion.
 
 ## Parcours
 
@@ -11,8 +11,10 @@ Un code de six caractères identifie un compte créé par l’établissement. Su
    et permet de réessayer après un échec. Une réponse réseau ne redéclenche
    pas l’ouverture de la page et ne remplace pas un code plus récent. Pendant
    la préparation locale, l’action est désactivée et indique son avancement.
-   Le statut de publication vient après le QR et sa validité : ses messages
-   peuvent changer de hauteur sans déplacer les informations du code.
+   Le statut de publication vient après le QR et sa validité, puis la carte
+   « Pour se connecter ensuite » (code de l’établissement, identifiant).
+   La publication synchronise d’abord le compte créé. Un code inconnu sur un
+   téléphone déjà rattaché déclenche une synchronisation, puis un nouvel essai.
    Le rafraîchissement des droits après synchronisation conserve la session
    ouverte et l’état des écrans : il n’annonce pas une nouvelle connexion.
    L’annonce de connexion reste réservée à l’ouverture effective d’une session.
@@ -39,7 +41,10 @@ Cette copie d’amorçage ne remplace pas la synchronisation clinique serveur. L
 
 Les anciennes images de QR de maquette et les codes qui n’ont jamais été publiés ne peuvent pas être retrouvés sur Internet. Installer la nouvelle version sur les deux téléphones et générer/publier une nouvelle invitation.
 
-## Connexion par téléphone : correction du transfert
+## Numéro de téléphone dans l’invitation
+
+> Depuis le 16 décembre 2026, le numéro ne sert plus d’identifiant de connexion.
+> Il reste transmis avec le compte, pour envoyer l’invitation.
 
 La migration `20261215120000_preserve_staff_invitation_phone.sql` conserve
 `contact_phone` pour le seul compte invité. L’export local transmet ce champ,
@@ -95,9 +100,7 @@ plus récente continue de s’appliquer. Si le serveur refuse un lot, le client
 redemande les pages sans écritures avec la même identité signée. Les envois
 non acquittés restent dans la file locale.
 
-Pour un numéro enregistré au format international, le personnel peut saisir
-le format national du même pays. La connexion exige toujours le mot de passe
-et le téléphone lié au compte. Les numéros ambigus sont refusés.
+La connexion exige toujours le mot de passe et le téléphone lié au compte.
 
 Le test `supabase/tests/resume_staff_invitation_checks.sql` crée des données
 fictives, vérifie la réception côté personnel et administrateur, puis annule

@@ -19,10 +19,16 @@ const fakeSession = Session(
   serviceOptions: ['Service A'],
 );
 
+const fakeEstablishment = EstablishmentRef(
+  name: 'Hôpital de Test',
+  place: 'Ville',
+  code: 'TST42',
+);
+
 const fakeContext = AccessContext(
-  establishment: EstablishmentRef(name: 'Hôpital de Test', place: 'Ville'),
+  establishment: fakeEstablishment,
   lastUser: fakeSession,
-  lastIdentifier: 'TST-atesteur',
+  lastIdentifier: 'TESTEUR FICTIF ALICE',
   passwordRules: [],
 );
 
@@ -31,7 +37,7 @@ const fakeInvite = InvitedAccount(
   fullName: 'Nouveau Bob',
   roleLabel: 'Infirmier',
   serviceName: 'Service A',
-  identifier: 'TST-bnouveau',
+  identifier: 'NOUVEAU BOB',
   inviteCode: 'ABC234',
 );
 
@@ -51,15 +57,31 @@ class FakeAuthRepository implements AuthRepository {
       const Right(fakeSession);
 
   @override
-  Future<Either<Failure, Session>> signIn(String id, String pw) async =>
-      pw == password
-      ? const Right(fakeSession)
-      : const Left(
-          CredentialsFailure(
-            'Identifiant ou mot de passe incorrect.',
-            remainingAttempts: 4,
-          ),
-        );
+  Future<Either<Failure, EstablishmentRef>> checkEstablishment(
+    String code,
+  ) async => code == fakeEstablishment.code
+      ? const Right(fakeEstablishment)
+      : const Left(ValidationFailure('Établissement inconnu.'));
+
+  /// Code reçu par la dernière connexion (`null` : créateur).
+  String? lastEstablishmentCode;
+
+  @override
+  Future<Either<Failure, Session>> signIn(
+    String id,
+    String pw, {
+    String? establishmentCode,
+  }) async {
+    lastEstablishmentCode = establishmentCode;
+    return pw == password
+        ? const Right(fakeSession)
+        : const Left(
+            CredentialsFailure(
+              'Identifiant ou mot de passe incorrect.',
+              remainingAttempts: 4,
+            ),
+          );
+  }
 
   @override
   Future<Either<Failure, InvitedAccount>> checkInvite(String code) async =>

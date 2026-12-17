@@ -3,13 +3,20 @@ import 'package:lopitalo/core/session/session.dart';
 
 /// Établissement auquel cet appareil est rattaché.
 class EstablishmentRef extends Equatable {
-  const EstablishmentRef({required this.name, required this.place});
+  const EstablishmentRef({
+    required this.name,
+    required this.place,
+    this.code = '',
+  });
 
   final String name;
   final String place;
 
+  /// Code court à saisir avant de se connecter (vide s'il n'est pas connu).
+  final String code;
+
   @override
-  List<Object?> get props => [name, place];
+  List<Object?> get props => [name, place, code];
 }
 
 /// Compte retrouvé avec un identifiant et un code d'activation.
@@ -61,6 +68,7 @@ class AccessContext extends Equatable {
     required this.lastUser,
     required this.lastIdentifier,
     required this.passwordRules,
+    this.lastIsOwner = false,
     this.invitedAccount,
   });
 
@@ -72,6 +80,9 @@ class AccessContext extends Equatable {
 
   /// Identifiant pré-rempli à la connexion (vide s'il n'y en a pas).
   final String lastIdentifier;
+
+  /// Ce téléphone est celui du créateur de l'établissement.
+  final bool lastIsOwner;
   final List<PasswordRule> passwordRules;
 
   /// Compte en cours d'activation, une fois le code vérifié.
@@ -81,6 +92,7 @@ class AccessContext extends Equatable {
     establishment: establishment,
     lastUser: lastUser,
     lastIdentifier: lastIdentifier,
+    lastIsOwner: lastIsOwner,
     passwordRules: passwordRules,
     invitedAccount: account,
   );
@@ -89,6 +101,7 @@ class AccessContext extends Equatable {
     establishment: establishment,
     lastUser: lastUser,
     lastIdentifier: lastIdentifier,
+    lastIsOwner: lastIsOwner,
     passwordRules: rules,
     invitedAccount: invitedAccount,
   );
@@ -98,6 +111,7 @@ class AccessContext extends Equatable {
     establishment,
     lastUser,
     lastIdentifier,
+    lastIsOwner,
     passwordRules,
     invitedAccount,
   ];

@@ -79,4 +79,24 @@ void main() {
     expect(result.fold((f) => f, (_) => null), isA<PermissionFailure>());
     expect(repository.values, isNull);
   });
+  test('une valeur impossible est arrêtée, une valeur grave passe', () async {
+    for (final value in ['395', '95', '3,9']) {
+      final result = await record((
+        VitalsEntry(values: {'temp': value}),
+        fields,
+      ));
+      expect(
+        result.fold((f) => f.message, (_) => ''),
+        contains('valeur impossible'),
+      );
+    }
+    expect(repository.values, isNull);
+    expect(
+      (await record((
+        const VitalsEntry(values: {'temp': '41,8'}),
+        fields,
+      ))).isRight(),
+      isTrue,
+    );
+  });
 }

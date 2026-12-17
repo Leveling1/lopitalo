@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../themes/app_diemens.dart';
@@ -66,7 +67,7 @@ class RoomCard extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(name, style: t.item)),
-              Text(trailing ?? '${beds.length} lits', style: t.subtitle),
+              Text(trailing ?? counted(beds.length, 'lit'), style: t.subtitle),
             ],
           ),
           const SizedBox(height: AppDimens.space10),

@@ -4,9 +4,14 @@
 
 **Rôle** : identifier la personne qui utilise le téléphone, même sans internet.
 
-**Inscription du propriétaire** : la préparation du formulaire reste locale. La création du compte exige internet et passe par le serveur ; si la confirmation d’e-mail est activée, le code reçu doit être validé avant de terminer. L’établissement et la session sont ensuite installés sur le téléphone pour permettre l’utilisation hors ligne. Une erreur réseau conserve le brouillon sans annoncer une inscription réussie. Le serveur doit être configuré au lancement avec `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY` via les paramètres `--dart-define` (valeurs jamais committées).
+**Inscription du propriétaire** : la préparation du formulaire reste locale. La création du compte exige internet et passe par le serveur ; si la confirmation d’e-mail est activée, le code reçu doit être validé avant de terminer. L’établissement créé par le serveur est ensuite installé sur le téléphone **avec les mêmes identifiants** (voir [inscription-etablissement.md](../inscription-etablissement.md)), ce qui permet l’utilisation hors ligne puis la synchronisation. Une erreur réseau conserve le brouillon sans annoncer une inscription réussie. Le serveur doit être configuré au lancement avec `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY` via les paramètres `--dart-define` (valeurs jamais committées).
 
-**Identifiant de connexion** : l’administrateur propriétaire utilise l’adresse e-mail saisie à l’inscription, sans distinction de majuscules. Cette connexion reste disponible hors ligne, y compris pour les comptes propriétaires créés auparavant avec un identifiant généré. Le personnel utilise le numéro de téléphone enregistré lors de la création du compte ou son nom d’utilisateur, avec son mot de passe. Le téléphone est proposé dans les invitations, les fiches et le préremplissage ; les anciens comptes sans téléphone restent accessibles par leur nom d’utilisateur. Les espaces, parenthèses, points et tirets sont ignorés pour le téléphone ; `+` et `00` sont équivalents, sans deviner d’indicatif de pays. Si un numéro correspond à plusieurs comptes locaux, la connexion par ce numéro est refusée : utiliser le nom d’utilisateur unique. Les UUID internes restent réservés aux relations entre données.
+**Connexion du personnel, en deux étapes** (décision du 16 décembre 2026) : la personne saisit d'abord le **code de l'établissement**, puis son identifiant **`NOM POSTNOM PRENOM`** et son mot de passe. Le créateur de l'établissement, lui, utilise son **adresse e-mail** et son mot de passe, sans code. Tout se vérifie sur le téléphone, sans réseau.
+
+- **Code de l'établissement** (`EstablishmentCode`, cinq caractères) : calculé à partir de l'identifiant interne, donc identique sur tous les téléphones et jamais synchronisé. Ce n'est pas un secret : il dit seulement de quel établissement il s'agit. Il est visible dans les paramètres et joint à l'invitation. Cinq caractères, pour ne pas le confondre avec un code d'invitation (six).
+- **Nom complet** (`LoginName`) : majuscules, accents et espaces en trop sont ignorés. Le postnom est facultatif. En cas d'homonymes, le compte lié au téléphone départage.
+- **Téléphone vierge** : le code de l'établissement ne suffit pas, l'écran renvoie vers le code d'invitation. Sur un téléphone déjà rattaché, le code et le nom sont préremplis.
+- Le numéro de téléphone et l'ancien nom d'utilisateur ne servent plus à se connecter. Les UUID internes restent réservés aux relations entre données.
 
 **Première connexion administrateur sur un appareil non rattaché** : la connexion essaie d’abord la base locale. Si l’appareil n’est pas rattaché et que l’identifiant est une adresse e-mail, le serveur authentifie le propriétaire et renvoie son organisation via `get_owner_bootstrap`. L’adresse e-mail seule n’accorde aucun droit. Un propriétaire désactivé, un établissement suspendu ou un e-mail non confirmé sont refusés. Internet est nécessaire uniquement à cette récupération initiale ; les connexions suivantes utilisent l’empreinte Argon2id locale, même sans réseau. Un mot de passe local erroné ou une révocation ne déclenche jamais de repli en ligne. Un appareil déjà rattaché ne change pas d’établissement par cette opération.
 
@@ -21,13 +26,15 @@
 
 **Un téléphone, un compte** : seul le compte lié au téléphone peut s'y connecter ou s'y activer ([securite.md](../securite.md) §6). Un autre compte reçoit un message dédié (« Ce téléphone est lié à un autre compte… »), et non « identifiant ou mot de passe incorrect », dès la connexion ou la saisie du code d'invitation. Ce refus ne compte pas comme une erreur de mot de passe.
 
-Après une déconnexion, l’écran de connexion relit l’établissement et préremplit l’identifiant du compte lié à l’appareil : téléphone conservé localement, sinon nom d’utilisateur ; adresse e-mail pour le propriétaire. La session reste fermée jusqu’à la vérification du mot de passe. Cela permet aussi aux anciens comptes dont l’invitation avait perdu le téléphone de retrouver leur nom d’utilisateur local.
+Après une déconnexion, l’écran de connexion relit l’établissement et préremplit l’identifiant du compte lié à l’appareil : nom complet pour le personnel, adresse e-mail pour le propriétaire. La session reste fermée jusqu’à la vérification du mot de passe.
+
+**Rester connecté** : quitter l’application, la fermer ou redémarrer le téléphone ne déconnecte pas. Un nouveau code d’activation (compte `pending`) ne ferme pas non plus une session déjà ouverte. Une lecture ratée du stockage sécurisé n’efface jamais les clés (`resetOnError: false`).
 
 **Écrans** : activation, connexion, déverrouillage (fenêtre du système du téléphone).
 
 **Données** : `Session` (utilisateur connecté, rôle, services, téléphone), identifiants stockés en local de façon sécurisée (jamais le mot de passe en clair).
 
-**Use cases présents** : `GetAccessContext`, `GetStartPoint`, `GetCurrentSession`, `CheckInviteCode`, `ActivateAccount`, `SignIn`, `UnlockSession`.
+**Use cases présents** : `GetAccessContext`, `GetStartPoint`, `GetCurrentSession`, `CheckEstablishmentCode`, `CheckInviteCode`, `ActivateAccount`, `SignIn`, `UnlockSession`.
 
 **Dépend de** : `users` (les comptes), `sync` (récupérer le compte sur un nouveau téléphone).
 
@@ -38,3 +45,10 @@ Après une déconnexion, l’écran de connexion relit l’établissement et pr�
 Le service `RegisterEstablishment` permet aussi de créer directement un établissement et son propriétaire en local, sans vérification d'e-mail. Ce saut concerne cette primitive hors ligne : le parcours de l'assistant injecté appelle actuellement `SubmitRegistration` avant elle et ne saute pas la confirmation distante éventuelle. Le document de suivi antérieur confondait ces deux chemins.
 
 Le pavé PIN des maquettes a été remplacé par `local_auth` ; `pin_pad.dart` est conservé sans être utilisé. La fermeture de session efface les sélections de `ClinicalContext`.
+
+## Rejoindre un établissement
+
+« Rejoindre mon établissement » propose le QR de l'administrateur ou un code
+d'invitation. Le choix « Chercher à proximité » a été retiré : sur un téléphone
+neuf, il renvoyait à la connexion, car un téléphone sans compte ni clé ne peut
+s'enrôler sans internet que par le QR.

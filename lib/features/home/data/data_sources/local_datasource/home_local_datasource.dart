@@ -81,7 +81,11 @@ class HomeLocalDataSource {
             0,
             (beds[unit.id] ?? 0) - stays.where((s) => s.bed != null).length,
           );
-    final alertCount = unseen.length + urgentWaiting.length;
+    // Comme la page Alertes : seulement les patients encore hospitalisés.
+    final present = {for (final s in all) s.patient.id};
+    final alertCount =
+        unseen.length +
+        urgentWaiting.where((r) => present.contains(r.patientId)).length;
     final today = DateTime(now.year, now.month, now.day);
     final flow = await _flow(today);
     final unitPatients = {for (final s in stays) s.patient.id};

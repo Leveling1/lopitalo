@@ -226,6 +226,8 @@ class AppDimens {
   static const double illBellSize = 68;
   static const double illBellIcon = 30;
   static const double illRippleScale = 1.9;
+  static const double illSecurityTop = 104;
+  static const double illSecurityRow = 58;
   static const double illAlertInset = 10;
   static const double illAlertTop1 = 100;
   static const double illAlertTop2 = 176;
@@ -342,6 +344,12 @@ class AppDimens {
   static const double settingsListWidth = 320;
   static const double delayBoxHeight = 44;
   static const double settingIconBox = 40;
+  static const double securityGridMaxWidth = 960;
+  static const double securityDemoHeight = 84;
+  static const double securityDemoIconBox = 40;
+  static const double securityDemoScreenWidth = 44;
+  static const double securityDemoScreenHeight = 60;
+  static const double securityDemoTravel = 120;
 
   // --- Synchronisation ---
   static const double sharePaneWidth = 340;

@@ -75,8 +75,9 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
                   children: [
                     Text(
                       'Ce code sert une seule fois, pour activer votre compte. '
-                      'Après déconnexion, utilisez votre téléphone ou votre nom '
-                      'd’utilisateur et le mot de passe choisi à l’activation.',
+                      'Ensuite, vous vous connecterez avec le code de votre '
+                      'établissement, vos nom, postnom et prénom, et votre mot '
+                      'de passe.',
                       style: t.subtitle,
                     ),
                     LinkPrompt(
@@ -154,8 +155,11 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
                                   children: [
                                     Text(account.fullName, style: t.titleLarge),
                                     Text(
-                                      '${account.roleLabel} · '
-                                      '${account.serviceName}',
+                                      [
+                                        account.roleLabel,
+                                        if (account.serviceName.isNotEmpty)
+                                          account.serviceName,
+                                      ].join(' · '),
                                       style: t.subtitle,
                                     ),
                                   ],

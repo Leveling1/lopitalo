@@ -98,8 +98,8 @@ void main() {
         b.engine,
       ).execute(LocalSyncAction.exportQr);
       result.fold((failure) {
-        expect(failure.message, contains('clé de partage local manque'));
-        expect(failure.message, contains('enrôlement'));
+        expect(failure.message, contains('même Wi-Fi'));
+        expect(failure.message, contains('première'));
         expect(failure.message, isNot(contains('droits')));
       }, (_) => fail('Le partage ne doit pas créer une clé différente.'));
       await expectLater(b.store.load(id), throwsStateError);

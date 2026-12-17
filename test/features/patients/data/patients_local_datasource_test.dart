@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lopitalo/features/patients/domain/entities/patient_scope.dart';
+import 'package:lopitalo/features/patients/domain/entities/patients_data.dart';
 import 'package:lopitalo/core/enums/enums.dart';
 import 'package:lopitalo/features/patients/data/data_sources/local_datasource/patients_local_datasource.dart';
 
@@ -169,4 +170,51 @@ void main() {
     expect(data.admission.bed, 'A1');
     expect(data.archives.single.outcome, 'Sorti');
   });
+
+  test('antécédents et allergies saisis à l’admission sont affichés', () async {
+    final id = await source.admit(fakeAdmission(history: ' Allergie fictive '));
+    final patient = (await source.readData(id)).selected!;
+    expect(patient.medicalHistory, [('À savoir', 'Allergie fictive')]);
+    await s.t.writer.insert('allergies', {
+      'patient_id': patient.patientId,
+      'substance': 'Produit fictif',
+      'reaction': 'éruption',
+    });
+    expect((await source.readData(id)).selected!.medicalHistory.first, (
+      'Allergie',
+      'Produit fictif · éruption',
+    ));
+  });
+
+  test(
+    'antécédents ajoutés, corrigés puis retirés après l’admission',
+    () async {
+      final id = await source.admit(fakeAdmission());
+      Future<PatientFile> file() async => (await source.readData(id)).selected!;
+      Future<void> save(String text) async {
+        final input = (await file()).editInput!;
+        await source.updatePatient(
+          PatientEditInput(
+            admissionId: id,
+            lastName: input.lastName,
+            firstName: input.firstName,
+            sex: input.sex,
+            age: input.age,
+            contactPhone: input.contactPhone,
+            reason: input.reason,
+            history: text,
+          ),
+        );
+      }
+
+      await save('Allergie fictive');
+      await save('Allergie fictive corrigée');
+      expect((await file()).medicalHistory, [
+        ('À savoir', 'Allergie fictive corrigée'),
+      ]);
+      expect((await file()).editInput!.history, 'Allergie fictive corrigée');
+      await save('');
+      expect((await file()).medicalHistory, isEmpty);
+    },
+  );
 }

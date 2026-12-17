@@ -34,3 +34,11 @@
 **Dépend de** : `patients` (occupation des lits), `lab` (badge examen en attente).
 
 Le plan lit `rooms`, `beds` et les séjours ouverts en SQLite. Les actions permettent sélection du lit, changement de lit, indisponibilité, ajout et gestion des salles, par `LocalWriter`. Les salles sont affichées en puces sur téléphone ; l’action de service anciennement représentée par une icône de modification est libellée « Retirer ». Les écrans sans salle affichent un état vide. Ces écarts aux maquettes restent consignés dans le suivi ; la présente mise à jour ne vaut pas validation visuelle.
+
+## Transférer un patient vers un lit libre
+
+« Y transférer un patient », depuis un lit libre, demande d'abord quel patient du
+service y va (`TransferPatientSheet`), puis ouvre « Changer de lit » pour lui.
+Auparavant, l'écran déplaçait le dernier dossier ouvert, parfois un patient déjà
+sorti. Sans patient choisi, le bouton reste inactif. `changeBed` refuse aussi un
+séjour terminé.

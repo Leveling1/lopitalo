@@ -15,7 +15,10 @@ abstract class SecretStore {
 class DeviceSecretStore implements SecretStore {
   DeviceSecretStore()
     : _storage = const FlutterSecureStorage(
-        aOptions: AndroidOptions(),
+        // Par défaut, le plugin efface tout à la première erreur de lecture :
+        // un incident passager du Keystore déconnecterait la personne et
+        // rendrait la base illisible. Ici, l'erreur remonte et on réessaie.
+        aOptions: AndroidOptions(resetOnError: false),
         // Lisible dès que le téléphone a été déverrouillé une fois après son
         // démarrage (synchronisation et rappels en arrière-plan), et jamais
         // sur un autre appareil.

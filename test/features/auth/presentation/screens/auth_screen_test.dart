@@ -8,6 +8,7 @@ import 'package:lopitalo/core/routes/app_routes.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
 import 'package:lopitalo/features/auth/domain/entities/access_context.dart';
 import 'package:lopitalo/features/auth/domain/usecases/activate_account.dart';
+import 'package:lopitalo/features/auth/domain/usecases/check_establishment_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/check_invite_code.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_access_context.dart';
 import 'package:lopitalo/features/auth/domain/usecases/get_current_session.dart';
@@ -52,6 +53,7 @@ void main() {
         getStartPoint: GetStartPoint(repository),
         getCurrentSession: GetCurrentSession(repository),
         signIn: SignIn(repository),
+        checkEstablishment: CheckEstablishmentCode(repository),
         checkInvite: CheckInviteCode(repository),
         activate: ActivateAccount(repository),
         unlock: UnlockSession(repository),
@@ -70,14 +72,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text(fakeContext.establishment!.name), findsOneWidget);
-      final identifier = tester.widget<TextField>(find.byType(TextField).first);
+      final identifier = tester.widget<TextField>(find.byType(TextField).at(1));
       expect(identifier.controller!.text, fakeContext.lastIdentifier);
       expect(tester.takeException(), isNull);
     });
 
     for (final action in {
       'Inscrire mon établissement': AppRoutes.register,
-      'Changer': AppRoutes.access,
+      "Utiliser mon code d'invitation": AppRoutes.join,
     }.entries) {
       testWidgets('${action.key} ouvre ${action.value} sur $size', (
         tester,
@@ -92,6 +94,7 @@ void main() {
           getStartPoint: GetStartPoint(repository),
           getCurrentSession: GetCurrentSession(repository),
           signIn: SignIn(repository),
+          checkEstablishment: CheckEstablishmentCode(repository),
           checkInvite: CheckInviteCode(repository),
           activate: ActivateAccount(repository),
           unlock: UnlockSession(repository),

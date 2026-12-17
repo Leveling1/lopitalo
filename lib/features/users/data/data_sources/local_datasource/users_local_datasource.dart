@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'invitation_snapshot.dart';
+import 'package:lopitalo/core/access/establishment_code.dart';
 import 'package:lopitalo/core/access/identifiers.dart';
+import 'package:lopitalo/core/access/login_name.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:lopitalo/core/database/local_writer.dart';
@@ -138,10 +140,9 @@ class UsersLocalDataSource {
       selectedFacts: [
         ('Rôle', selected.role.isEmpty ? '—' : selected.role),
         ('Services', selected.service),
-        (
-          'Identifiant de connexion',
-          selectedRow.contactPhone ?? selected.username,
-        ),
+        ('Identifiant de connexion', _loginIdentifier(selectedRow)),
+        if (!selectedRow.isOwner)
+          ("Code de l'établissement", EstablishmentCode.of(establishment.id)),
         ('Compte créé', await _createdLine(selectedRow)),
       ],
       activityTitle: "Activité aujourd'hui",
@@ -151,11 +152,13 @@ class UsersLocalDataSource {
       pendingFacts: [
         ('Rôle', selected.role.isEmpty ? '—' : selected.role, false),
         ('Services', selected.service, false),
-        (
-          'Identifiant de connexion',
-          selectedRow.contactPhone ?? selected.username,
-          true,
-        ),
+        ('Identifiant de connexion', _loginIdentifier(selectedRow), false),
+        if (!selectedRow.isOwner)
+          (
+            "Code de l'établissement",
+            EstablishmentCode.of(establishment.id),
+            true,
+          ),
         if (selectedRow.contactPhone != null)
           ('Téléphone', selectedRow.contactPhone!, true),
         ('Créé par', await _createdLine(selectedRow), false),
@@ -202,6 +205,8 @@ class UsersLocalDataSource {
       accountId = await _writer.insert('accounts', {
         'username': username,
         'last_name': staff.lastName.trim(),
+        if (staff.middleName.trim().isNotEmpty)
+          'middle_name': staff.middleName.trim(),
         'first_name': staff.firstName.trim(),
         'contact_phone': staff.phone,
         'status': 'pending',
@@ -222,10 +227,13 @@ class UsersLocalDataSource {
     });
     return IssuedCode(
       accountId: accountId,
-      name: '${staff.lastName.trim()} ${staff.firstName.trim()}',
+      name: LoginName.full(
+        lastName: staff.lastName,
+        middleName: staff.middleName,
+        firstName: staff.firstName,
+      ),
       firstName: staff.firstName.trim(),
-      username: username,
-      phone: staff.phone,
+      establishmentCode: EstablishmentCode.of(establishment.id),
       code: code,
       expiresAt: expiresAt,
       validity: _validity(expiresAt),
@@ -248,6 +256,7 @@ class UsersLocalDataSource {
     // Le compte repasse « à activer » : l'ancien mot de passe ne marche plus.
     await _writer.update('accounts', accountId, {
       'status': 'pending',
+      'activated_at': null,
       'password_hash': null,
       'activation_code_hash': await ActivationCodes.hash(code),
       'activation_expires_at': expiresAt,
@@ -255,10 +264,9 @@ class UsersLocalDataSource {
     });
     return IssuedCode(
       accountId: accountId,
-      name: '${account.lastName} ${account.firstName}',
+      name: _fullName(account),
       firstName: account.firstName,
-      username: account.username,
-      phone: account.contactPhone,
+      establishmentCode: EstablishmentCode.of(account.establishmentId),
       code: code,
       expiresAt: expiresAt,
       validity: _validity(expiresAt),
@@ -273,10 +281,12 @@ class UsersLocalDataSource {
         'Le compte du propriétaire ne peut pas être suspendu.',
       );
     }
+    // L'empreinte du mot de passe reste sur le téléphone de la personne : seule
+    // la date d'activation dit ici si le compte a déjà servi.
     await _writer.update('accounts', accountId, {
       'status': suspended
           ? 'disabled'
-          : (account.passwordHash == null ? 'pending' : 'active'),
+          : (account.activatedAt == null ? 'pending' : 'active'),
       'disabled_at': suspended ? _now().toUtc() : null,
     });
   }
@@ -392,7 +402,7 @@ class UsersLocalDataSource {
   }) {
     final (status, tone) =
         _statusLabels[a.status] ?? ('Inconnu', StatusTone.inactive);
-    final name = '${a.lastName} ${a.firstName}'.trim();
+    final name = _fullName(a);
     final label = role.isEmpty ? (a.jobTitle ?? '') : role;
     return StaffMember(
       id: a.id,
@@ -414,6 +424,15 @@ class UsersLocalDataSource {
       line: service == 'Tous' ? label : '$label · $service',
     );
   }
+
+  static String _fullName(AccountRow a) => LoginName.full(
+    lastName: a.lastName,
+    middleName: a.middleName,
+    firstName: a.firstName,
+  );
+
+  static String _loginIdentifier(AccountRow a) =>
+      a.isOwner ? a.email ?? a.username : _fullName(a).toUpperCase();
 
   String _stateTitle(AccountRow a) => switch (a.status) {
     'pending' => 'Compte à activer',

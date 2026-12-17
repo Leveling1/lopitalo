@@ -1,3 +1,4 @@
+import 'package:lopitalo/core/clinical/counted.dart';
 import 'package:lopitalo/core/widgets/access/access_gate.dart';
 import 'package:lopitalo/core/access/app_access.dart';
 import 'package:flutter/material.dart';
@@ -51,8 +52,8 @@ class _WardScreenState extends State<WardScreen> {
             serviceSelector: false,
             leading: TopBarLeading.back,
             subtitle:
-                '${data.service} · ${data.patientCount} patients · '
-                '${data.freeCount} libres',
+                '${data.service} · ${counted(data.patientCount, 'patient')} · '
+                '${counted(data.freeCount, 'libre')}',
             account: false,
             actions: [
               if (layout.isPhone &&

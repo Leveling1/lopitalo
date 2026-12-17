@@ -1,9 +1,10 @@
 import 'package:drift/drift.dart';
-import 'package:phone_input/phone_input_package.dart' show PhoneNumber;
 import 'package:lopitalo/core/security/secure_random.dart';
 import '../../models/owner_bootstrap.dart';
 import 'owner_bootstrap_installer.dart';
 import 'package:lopitalo/core/access/current_account.dart';
+import 'package:lopitalo/core/access/establishment_code.dart';
+import 'package:lopitalo/core/access/login_name.dart';
 import 'package:lopitalo/core/access/password_policy.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
@@ -83,34 +84,43 @@ class AuthLocalDataSource {
         passwordRules: rules,
       );
     }
-    final establishment = await (_db.select(
-      _db.establishments,
-    )..where((e) => e.id.equals(_context.value.establishmentId))).getSingle();
-    final place = [
-      establishment.city,
-      establishment.country,
-    ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+    final establishment = await _establishment();
     // La déconnexion ferme la session, mais conserve le compte lié au téléphone.
-    final device = await (_db.select(
-      _db.devices,
-    )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
+    final device = await _device();
     final lastId = await _sessions.lastAccountId() ?? device?.accountId;
     final last = lastId == null ? null : await _accounts.findById(lastId);
-    final usable =
-        last != null &&
-        last.status == 'active' &&
-        last.deletedAt == null &&
-        device?.revokedAt == null;
+    final usable = !_isClosed(last) && device?.revokedAt == null;
     return AccessContext(
-      establishment: EstablishmentRef(name: establishment.name, place: place),
-      lastUser: usable ? await _accounts.buildSession(last.id) : null,
-      lastIdentifier: usable
-          ? (last.isOwner
-                ? last.email ?? last.username
-                : _loginIdentifier(last))
-          : '',
+      establishment: establishment,
+      lastUser: usable ? await _accounts.buildSession(last!.id) : null,
+      lastIdentifier: usable ? _loginIdentifier(last!) : '',
+      lastIsOwner: usable && last!.isOwner,
       passwordRules: rules,
     );
+  }
+
+  Future<EstablishmentRef> _establishment() async {
+    final row = await (_db.select(
+      _db.establishments,
+    )..where((e) => e.id.equals(_context.value.establishmentId))).getSingle();
+    return EstablishmentRef(
+      name: row.name,
+      place: [
+        row.city,
+        row.country,
+      ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+      code: EstablishmentCode.of(row.id),
+    );
+  }
+
+  /// Établissement désigné par ce code : celui auquel ce téléphone est
+  /// rattaché, sinon refus.
+  Future<EstablishmentRef> checkEstablishment(String code) async {
+    if (!await _ready()) throw const StaffNotEnrolledException();
+    if (!EstablishmentCode.matches(code, _context.value.establishmentId)) {
+      throw const WrongEstablishmentException();
+    }
+    return _establishment();
   }
 
   /// Point d'entrée au démarrage : où envoyer la personne.
@@ -120,11 +130,7 @@ class AuthLocalDataSource {
     final accountId = row?.accountId;
     if (accountId == null) return StartPoint.signIn;
     final account = await _accounts.findById(accountId);
-    if (account == null ||
-        account.status != 'active' ||
-        account.deletedAt != null) {
-      return StartPoint.signIn;
-    }
+    if (_isClosed(account)) return StartPoint.signIn;
     await _checkDeviceRevoked();
     final until = row?.unlockedUntil;
     // Une valeur présente marque une session ouverte, sans expiration.
@@ -140,9 +146,7 @@ class AuthLocalDataSource {
     final accountId = _current.value.accountId;
     await _checkDeviceRevoked();
     final account = await _accounts.findById(accountId);
-    if (account == null ||
-        account.status != 'active' ||
-        account.deletedAt != null) {
+    if (_isClosed(account)) {
       _current.clear();
       throw const AccountDisabledException();
     }
@@ -150,20 +154,24 @@ class AuthLocalDataSource {
     return _accounts.buildSession(accountId);
   }
 
-  Future<Session> signIn(String identifier, String password) async {
-    if (!await _ready()) throw const NotEnrolledException();
+  /// [establishmentCode] : présent pour le personnel (nom, postnom, prénom) ;
+  /// absent pour le créateur de l'établissement (adresse e-mail).
+  Future<Session> signIn(
+    String identifier,
+    String password, {
+    String? establishmentCode,
+  }) async {
+    final staff = establishmentCode != null;
+    if (!await _ready()) {
+      throw staff
+          ? const StaffNotEnrolledException()
+          : const NotEnrolledException();
+    }
     await _checkDeviceRevoked();
-    final normalized = identifier.trim().toLowerCase();
-    // Les propriétaires déjà inscrits avaient un identifiant généré.
-    final owner =
-        await (_db.select(_db.accounts)..where(
-              (a) =>
-                  a.isOwner.equals(true) &
-                  a.email.lower().equals(normalized) &
-                  a.deletedAt.isNull(),
-            ))
-            .getSingleOrNull();
-    final account = owner ?? await _findLoginAccount(identifier);
+    if (staff) await checkEstablishment(establishmentCode);
+    final account = staff
+        ? await _findStaff(identifier)
+        : await _findOwner(identifier);
     // Identifiant inconnu : même message qu'un mauvais mot de passe.
     if (account == null) throw const WrongCredentialsException();
     await _checkBoundAccount(account.id);
@@ -233,15 +241,24 @@ class AuthLocalDataSource {
     return _open(data.accountId);
   }
 
-  Future<InvitedAccount> checkInvite(String code) async {
+  /// [countError] : `false` quand un code inconnu sera encore cherché après
+  /// une synchronisation ; cet essai ne compte alors pas.
+  Future<InvitedAccount> checkInvite(
+    String code, {
+    bool countError = true,
+  }) async {
     if (!await _ready()) throw const NotEnrolledException();
-    final account = await _accountForCode(code);
+    final account = await _accountForCode(code, countError: countError);
     // Prévenir avant que la personne choisisse un mot de passe.
     await _checkBoundAccount(account.id);
     final session = await _accounts.buildSession(account.id);
     return InvitedAccount(
       initials: session.initials,
-      fullName: session.fullName,
+      fullName: LoginName.full(
+        lastName: account.lastName,
+        middleName: account.middleName,
+        firstName: account.firstName,
+      ),
       roleLabel: session.roleLabel,
       serviceName: session.serviceName,
       identifier: _loginIdentifier(account),
@@ -275,9 +292,7 @@ class AuthLocalDataSource {
       throw const PasswordRequiredException();
     }
     final account = await _accounts.findById(accountId);
-    if (account == null || account.status != 'active') {
-      throw const AccountDisabledException();
-    }
+    if (_isClosed(account)) throw const AccountDisabledException();
     final result = await _deviceLock.unlock(
       'Déverrouillez Lopitalo avec le verrou de votre téléphone',
     );
@@ -330,9 +345,7 @@ class AuthLocalDataSource {
   /// Un téléphone, un compte : seul le compte lié à cet appareil peut s'y
   /// connecter ou s'y activer (docs/securite.md §6).
   Future<void> _checkBoundAccount(String accountId) async {
-    final device = await (_db.select(
-      _db.devices,
-    )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
+    final device = await _device();
     if (device == null) throw const WrongCredentialsException();
     if (device.accountId != accountId) {
       throw const DeviceOfOtherAccountException();
@@ -346,67 +359,64 @@ class AuthLocalDataSource {
     return _accounts.buildSession(accountId);
   }
 
-  static String _loginIdentifier(AccountRow account) =>
-      account.contactPhone?.trim().isNotEmpty == true
-      ? account.contactPhone!.trim()
-      : account.username;
+  /// Propriétaire : adresse e-mail. Personnel : nom, postnom et prénom.
+  static String _loginIdentifier(AccountRow account) => account.isOwner
+      ? account.email ?? account.username
+      : LoginName.of(
+          lastName: account.lastName,
+          middleName: account.middleName,
+          firstName: account.firstName,
+        );
 
-  /// Les séparateurs visuels et les préfixes internationaux + / 00 sont
-  /// équivalents. Aucun indicatif de pays n'est deviné.
-  static String? _normalizedPhone(String value) {
-    final compact = value.replaceAll(RegExp(r'[\s().-]'), '');
-    if (!RegExp(r'^\+?[0-9]+$').hasMatch(compact)) return null;
-    if (compact.startsWith('+')) return compact.substring(1);
-    if (compact.startsWith('00')) return compact.substring(2);
-    return compact;
+  /// Seuls un compte suspendu ou supprimé ferment une session ouverte. Un
+  /// compte repassé « à activer » (nouveau code demandé) reste utilisable sur
+  /// le téléphone déjà connecté ; l'ancien mot de passe, lui, ne marche plus.
+  static bool _isClosed(AccountRow? account) =>
+      account == null ||
+      account.deletedAt != null ||
+      account.status == 'disabled';
+
+  Future<AccountRow?> _findOwner(String identifier) {
+    final normalized = identifier.trim().toLowerCase();
+    return (_db.select(_db.accounts)..where(
+          (a) =>
+              a.isOwner.equals(true) &
+              (a.email.lower().equals(normalized) |
+                  // Propriétaires inscrits avant l'identifiant par e-mail.
+                  a.username.lower().equals(normalized)) &
+              a.deletedAt.isNull(),
+        ))
+        .getSingleOrNull();
   }
 
-  // Le pays provient du numéro international enregistré par l'administrateur.
-  // Ne jamais accepter un simple suffixe ou réinterpréter un indicatif explicite.
-  static bool _matchesPhone(String stored, String input, String digits) {
-    if (_normalizedPhone(stored) == digits) return true;
-    final compact = input.replaceAll(RegExp(r'[\s().-]'), '');
-    if (!stored.trim().startsWith('+') ||
-        compact.startsWith('+') ||
-        compact.startsWith('00')) {
-      return false;
-    }
-    try {
-      final number = PhoneNumber.parse(stored);
-      final local = PhoneNumber.parse(
-        digits,
-        destinationCountry: number.isoCode,
-      );
-      return number.international == local.international &&
-          number.international == '+${_normalizedPhone(stored)}';
-    } on Object {
-      return false;
-    }
-  }
-
-  Future<AccountRow?> _findLoginAccount(String identifier) async {
-    final username = await _accounts.findByUsername(identifier);
-    final phone = _normalizedPhone(identifier);
-    if (phone == null || phone.isEmpty) return username;
-    final candidates = await (_db.select(
+  /// Compte du personnel portant ce nom. Entre homonymes, celui qui est lié à
+  /// ce téléphone : lui seul peut s'y connecter.
+  Future<AccountRow?> _findStaff(String identifier) async {
+    final staff = await (_db.select(
       _db.accounts,
-    )..where((a) => a.contactPhone.isNotNull() & a.deletedAt.isNull())).get();
-    final matches = <String, AccountRow>{};
-    if (username != null) matches[username.id] = username;
-    for (final account in candidates) {
-      if (_matchesPhone(account.contactPhone!, identifier, phone)) {
-        matches[account.id] = account;
-      }
-    }
-    // Un numéro partagé ne doit jamais sélectionner arbitrairement un compte.
-    return matches.length == 1 ? matches.values.single : null;
+    )..where((a) => a.isOwner.equals(false) & a.deletedAt.isNull())).get();
+    final matches = [
+      for (final account in staff)
+        if (LoginName.matches(
+          identifier,
+          lastName: account.lastName,
+          middleName: account.middleName,
+          firstName: account.firstName,
+        ))
+          account,
+    ];
+    if (matches.isEmpty) return null;
+    final bound = (await _device())?.accountId;
+    return matches.where((a) => a.id == bound).firstOrNull ?? matches.first;
   }
+
+  Future<DeviceRow?> _device() => (_db.select(
+    _db.devices,
+  )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
 
   /// Appareil retiré par l'établissement : on efface tout.
   Future<void> _checkDeviceRevoked() async {
-    final device = await (_db.select(
-      _db.devices,
-    )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
+    final device = await _device();
     if (device?.revokedAt != null) {
       await wipe();
       throw const DeviceRevokedException();
@@ -415,7 +425,10 @@ class AuthLocalDataSource {
 
   /// Compte en attente dont le code correspond. Les essais ratés sont
   /// freinés sur l'appareil : 5 essais, puis une attente qui double.
-  Future<AccountRow> _accountForCode(String code) async {
+  Future<AccountRow> _accountForCode(
+    String code, {
+    bool countError = true,
+  }) async {
     final blocked = _blockedUntil;
     if (blocked != null && blocked.isAfter(_now())) {
       throw TooManyAttemptsException(blocked.difference(_now()));
@@ -439,6 +452,7 @@ class AuthLocalDataSource {
       _failedCodes = 0;
       return account;
     }
+    if (!countError) throw const InvalidInviteException();
     _failedCodes++;
     if (_failedCodes >= maxActivationAttempts) {
       final wait = Duration(

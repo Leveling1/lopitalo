@@ -62,38 +62,42 @@ class _OtpFieldState extends State<OtpField> {
     return Stack(
       alignment: Alignment.center,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < widget.length; i++) ...[
-              if (i > 0) const SizedBox(width: AppDimens.space8),
-              Flexible(
-                child: AnimatedContainer(
-                  duration: AppMotion.standard,
-                  width: AppDimens.otpCellWidth,
-                  height: AppDimens.otpCellHeight,
-                  alignment: Alignment.center,
-                  decoration: AppShapes.box(
-                    color: p.surface,
-                    radius: AppDimens.radiusSm,
-                    borderColor: i == value.length ? p.link : p.line,
-                    borderWidth: i == value.length
-                        ? AppDimens.borderFocus
-                        : AppDimens.border,
-                  ),
-                  child: Text(
-                    i < value.length ? value[i] : '',
-                    style: context.text.otp,
+        ExcludeSemantics(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < widget.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppDimens.space8),
+                Flexible(
+                  child: AnimatedContainer(
+                    duration: AppMotion.standard,
+                    width: AppDimens.otpCellWidth,
+                    height: AppDimens.otpCellHeight,
+                    alignment: Alignment.center,
+                    decoration: AppShapes.box(
+                      color: p.surface,
+                      radius: AppDimens.radiusSm,
+                      borderColor: i == value.length ? p.link : p.line,
+                      borderWidth: i == value.length
+                          ? AppDimens.borderFocus
+                          : AppDimens.border,
+                    ),
+                    child: Text(
+                      i < value.length ? value[i] : '',
+                      style: context.text.otp,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
         // Champ invisible qui reçoit le clavier.
         Positioned.fill(
           child: Opacity(
             opacity: 0,
+            // Invisible, mais toujours lu par les lecteurs d'écran.
+            alwaysIncludeSemantics: true,
             child: TextField(
               controller: _controller,
               focusNode: _focus,

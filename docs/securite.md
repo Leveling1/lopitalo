@@ -56,8 +56,8 @@ Un même serveur héberge plusieurs établissements. Leurs données ne doivent *
 
 ### 4.2 Le personnel
 - Les comptes sont **créés par l'établissement** : le propriétaire, ou un rôle qui a la permission `users.manage` (MD, MCS). Personne ne crée lui-même son compte dans un établissement.
-- **Connexion** : numéro de téléphone enregistré à la création ou nom d’utilisateur, toujours avec le mot de passe. Le numéro de contact reste facultatif pour les comptes utilisant leur nom d’utilisateur. Un numéro partagé par plusieurs comptes locaux ne permet pas de choisir un compte : utiliser le nom d’utilisateur unique.
-- **Nom d’utilisateur** unique sur toute la plateforme, préfixé par le code de l'établissement (ex. `HGR-kmbala`), conservé pour les comptes existants. Le téléphone est l’identifiant proposé en priorité ; les UUID restent internes.
+- **Connexion** : **code de l’établissement**, puis **`NOM POSTNOM PRENOM`** et mot de passe. Le code de l’établissement n’est pas un secret ; seul le mot de passe protège l’accès. Le numéro de téléphone ne sert plus à se connecter.
+- **Nom d’utilisateur** interne, unique sur toute la plateforme, conservé pour la base mais jamais demandé à la personne. Les homonymes sont départagés par le compte lié au téléphone.
 - **Activation** : à la création, l'application donne un **code d'activation** (valable 7 jours, à usage unique). L'écran retrouve le compte avec **le code seul**, sans identifiant à cette étape, puis la personne **choisit son propre mot de passe**. `ActivationCodes` génère six caractères, normalise en majuscules sans espaces et conserve une empreinte **SHA-256 salée** : sel aléatoire de 12 octets, format `sha256$sel$empreinte`, calcul sur `sel:code`, comparaison en temps constant. Après activation, l'empreinte et l'expiration sont effacées ; un nouveau code remplace le précédent. Après cinq codes incorrects, l'attente locale commence à 30 secondes puis double (compteurs en mémoire). Sur un appareil vierge, l'invitation distante nécessite Internet ; sur un appareil déjà rattaché, la vérification reste locale. Voir [activation-personnel.md](activation-personnel.md) pour le protocole distant, distinct du hachage local salé.
 - **Mot de passe oublié** : pas d'e-mail. Le MD ou le MCS génère un **nouveau code d'activation**.
 - **Règles du mot de passe** : au moins 8 caractères, au moins un chiffre, différent de l'identifiant.
@@ -76,7 +76,7 @@ Un même serveur héberge plusieurs établissements. Leurs données ne doivent *
 
 ### 4.5 Session
 - **Session persistante** (décision du 14 décembre 2026) : aucune expiration automatique après inactivité, passage en arrière-plan, redémarrage ou absence prolongée de synchronisation. Le verrouillage manuel reste disponible avec le verrou du téléphone.
-- Une erreur temporaire de lecture ou de réseau au rafraîchissement ne déconnecte pas l’utilisateur. Un compte désactivé, un appareil révoqué ou un effacement de sécurité ferme toujours l’accès.
+- Une erreur temporaire de lecture ou de réseau au rafraîchissement ne déconnecte pas l’utilisateur, et une lecture ratée du stockage sécurisé n’efface pas les clés. Un nouveau code d’activation ne ferme pas une session ouverte. Un compte désactivé, un appareil révoqué ou un effacement de sécurité ferme toujours l’accès.
 - **Déconnexion** : la session locale est fermée. Les données restent chiffrées sur l'appareil pour la prochaine connexion.
 
 ## 5. Rôles et permissions
@@ -164,7 +164,7 @@ Un navigateur n'a ni puce de sécurité, ni verrou de téléphone, ni blocage de
 
 ### 9.1 Entre téléphones
 - Implémentation locale : enveloppes signées Ed25519 et chiffrées AES-256-GCM, avec contextes, nonces et contrôle de rejeu. Protocole et limites : [partage-local.md](partage-local.md).
-- Deux appareils qui se rencontrent **prouvent chacun** qu'ils appartiennent au même établissement (clé de l'établissement) et qui ils sont (clé de l'appareil). Ensuite seulement, ils échangent, sur un canal **chiffré**.
+- Deux appareils qui se rencontrent **prouvent chacun** qu'ils appartiennent au même établissement (clé de l'établissement) et qui ils sont (clé de l'appareil). Ensuite seulement, ils échangent, sur un canal **chiffré**. Deux téléphones déjà connus de l’établissement, mais sans clé commune (activés par internet), s’accordent d’abord sur cette clé en prouvant leur identité ; un appareil inconnu, révoqué ou d’un compte suspendu est refusé.
 - Chaque modification du journal est **signée par l'appareil** qui l'a faite. Un téléphone qui ne fait que **relayer** des modifications ne peut pas les falsifier.
 - À la réception, chaque appareil vérifie la signature, que l'appareil n'est pas révoqué, et que l'auteur avait le droit (§5).
 
