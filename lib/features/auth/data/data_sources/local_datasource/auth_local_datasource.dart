@@ -94,7 +94,7 @@ class AuthLocalDataSource {
     final device = await (_db.select(
       _db.devices,
     )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
-    final lastId = await _sessions.lastAccountId() ?? device?.accountId;
+    final lastId = device?.accountId;
     final last = lastId == null ? null : await _accounts.findById(lastId);
     final usable =
         last != null &&
@@ -104,11 +104,7 @@ class AuthLocalDataSource {
     return AccessContext(
       establishment: EstablishmentRef(name: establishment.name, place: place),
       lastUser: usable ? await _accounts.buildSession(last.id) : null,
-      lastIdentifier: usable
-          ? (last.isOwner
-                ? last.email ?? last.username
-                : _loginIdentifier(last))
-          : '',
+      lastIdentifier: usable ? await _prefillIdentifier(last) : '',
       passwordRules: rules,
     );
   }
@@ -116,23 +112,26 @@ class AuthLocalDataSource {
   /// Point d'entrée au démarrage : où envoyer la personne.
   Future<StartPoint> readStartPoint() async {
     if (!await _ready()) return StartPoint.welcome;
+    final device = await _checkDeviceRevoked();
     final row = await _sessions.read();
     final accountId = row?.accountId;
-    if (accountId == null) return StartPoint.signIn;
+    if (row == null || accountId == null || accountId != device?.accountId) {
+      return StartPoint.signIn;
+    }
     final account = await _accounts.findById(accountId);
     if (account == null ||
         account.status != 'active' ||
         account.deletedAt != null) {
       return StartPoint.signIn;
     }
-    await _checkDeviceRevoked();
-    final until = row?.unlockedUntil;
     // Une valeur présente marque une session ouverte, sans expiration.
-    if (until != null) {
-      await _open(accountId);
-      return StartPoint.home;
-    }
-    return StartPoint.unlock;
+    if (row.unlockedUntil == null) return StartPoint.unlock;
+
+    // La session est déjà ouverte sur disque. Restaurer uniquement la mémoire.
+    final current = await _accounts.loadAccount(accountId);
+    _context.value = _context.value.withAccount(accountId);
+    _current.value = current;
+    return StartPoint.home;
   }
 
   /// Session ouverte (après [readStartPoint] → `home`).
@@ -351,6 +350,17 @@ class AuthLocalDataSource {
       ? account.contactPhone!.trim()
       : account.username;
 
+  Future<String> _prefillIdentifier(AccountRow account) async {
+    if (account.isOwner) return account.email ?? account.username;
+    final phone = account.contactPhone?.trim();
+    if (phone != null &&
+        phone.isNotEmpty &&
+        (await _findLoginAccount(phone))?.id == account.id) {
+      return phone;
+    }
+    return account.username;
+  }
+
   /// Les séparateurs visuels et les préfixes internationaux + / 00 sont
   /// équivalents. Aucun indicatif de pays n'est deviné.
   static String? _normalizedPhone(String value) {
@@ -403,7 +413,7 @@ class AuthLocalDataSource {
   }
 
   /// Appareil retiré par l'établissement : on efface tout.
-  Future<void> _checkDeviceRevoked() async {
+  Future<DeviceRow?> _checkDeviceRevoked() async {
     final device = await (_db.select(
       _db.devices,
     )..where((d) => d.id.equals(_context.value.deviceId))).getSingleOrNull();
@@ -411,6 +421,7 @@ class AuthLocalDataSource {
       await wipe();
       throw const DeviceRevokedException();
     }
+    return device;
   }
 
   /// Compte en attente dont le code correspond. Les essais ratés sont

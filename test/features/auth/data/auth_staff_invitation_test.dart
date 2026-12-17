@@ -221,6 +221,35 @@ void main() {
   });
 
   test(
+    'numéro partagé : le nom d’utilisateur prérempli permet la reprise',
+    () async {
+      final activation = await repo.activate('FICT12', 'Fictif12345');
+      expect(activation.isRight(), isTrue);
+      final account = await t.manager.db
+          .select(t.manager.db.accounts)
+          .getSingle();
+      await t.writer.insert('accounts', {
+        'username': 'TEST-autre',
+        'last_name': 'Fictif',
+        'first_name': 'Bob',
+        'contact_phone': account.contactPhone,
+      });
+      await local.signOut();
+      await t.manager.close();
+      t.context.clear();
+      current.clear();
+      remote.offline = true;
+
+      final access = await local.readAccessContext();
+      expect(access.lastIdentifier, account.username);
+      expect(
+        (await repo.signIn(access.lastIdentifier, 'Fictif12345')).isRight(),
+        isTrue,
+      );
+    },
+  );
+
+  test(
     'premier code : prévisualisation distante sans rattachement prématuré',
     () async {
       final checked = await repo.checkInvite('FICT12');

@@ -21,7 +21,7 @@
 
 **Un téléphone, un compte** : seul le compte lié au téléphone peut s'y connecter ou s'y activer ([securite.md](../securite.md) §6). Un autre compte reçoit un message dédié (« Ce téléphone est lié à un autre compte… »), et non « identifiant ou mot de passe incorrect », dès la connexion ou la saisie du code d'invitation. Ce refus ne compte pas comme une erreur de mot de passe.
 
-Après une déconnexion, l’écran de connexion relit l’établissement et préremplit l’identifiant du compte lié à l’appareil : téléphone conservé localement, sinon nom d’utilisateur ; adresse e-mail pour le propriétaire. La session reste fermée jusqu’à la vérification du mot de passe. Cela permet aussi aux anciens comptes dont l’invitation avait perdu le téléphone de retrouver leur nom d’utilisateur local.
+Quand le démarrage retrouve une session ouverte, il rétablit le compte en mémoire sans réécrire l’état de connexion sur le disque. Si la session est fermée ou correspond à un compte différent de celui lié au téléphone, l’écran de connexion relit l’établissement et préremplit l’identifiant du compte lié. Il affiche l’adresse e-mail du propriétaire ou le téléphone du personnel si celui-ci identifie un seul compte. Le nom d’utilisateur sert de repli. Seul le mot de passe reste à saisir et il est vérifié hors ligne.
 
 **Écrans** : activation, connexion, déverrouillage (fenêtre du système du téléphone).
 
