@@ -72,6 +72,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
             children: [
               AppTabs(
                 labels: const ['Suivi', 'Transmissions'],
+                expand: true,
                 selected: _tab,
                 onChanged: (tab) => setState(() => _tab = tab),
               ),
