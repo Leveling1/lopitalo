@@ -55,7 +55,12 @@ void main() {
       final gateway = SystemUnseenNotificationGateway();
       expect(await gateway.prepare(), isTrue);
       final first = DateTime.utc(2026, 12, 13, 11, 15);
-      await gateway.schedule(30000000, first, const Duration(minutes: 15));
+      await gateway.schedule(
+        30000000,
+        first,
+        const Duration(minutes: 15),
+        payload: 'cible',
+      );
       final args = calls.last.arguments as Map;
       expect(calls.last.method, 'periodicallyShowWithDuration');
       expect(args['calledAt'], first.millisecondsSinceEpoch);
@@ -63,7 +68,7 @@ void main() {
       final details = args['platformSpecifics'] as Map;
       expect(details['scheduleMode'], 'exactAllowWhileIdle');
       expect(details['channelId'], 'unseen_patients_v1');
-      expect(args['payload'], isEmpty);
+      expect(args['payload'], 'cible');
     },
   );
 
@@ -75,6 +80,7 @@ void main() {
       30000001,
       DateTime.utc(2099),
       const Duration(minutes: 1),
+      payload: 'cible',
     );
     expect(
       calls.last.arguments['platformSpecifics']['scheduleMode'],
@@ -86,6 +92,7 @@ void main() {
       30000001,
       DateTime.utc(2099),
       const Duration(minutes: 1),
+      payload: 'cible',
     );
     expect(
       calls.last.arguments['platformSpecifics']['scheduleMode'],
@@ -197,6 +204,7 @@ void main() {
         id,
         now.add(const Duration(minutes: 1)),
         const Duration(minutes: 1),
+        payload: 'cible',
       );
       final args = calls.last.arguments as Map;
       expect(calls.last.method, 'periodicallyShowWithDuration');
@@ -216,11 +224,11 @@ void main() {
       expect(await gateway.prepare(), isTrue);
       expect(calls.any((c) => c.method == 'requestPermissions'), isFalse);
       expect(gateway.hasSchedule(id), isFalse);
-      await gateway.schedule(id, now.add(interval), interval);
+      await gateway.schedule(id, now.add(interval), interval, payload: 'cible');
       expect(gateway.hasSchedule(id), isTrue);
       expect(calls.last.method, 'periodicallyShowWithDuration');
       expect(calls.last.arguments['repeatIntervalMilliseconds'], 600000);
-      expect(calls.last.arguments['payload'], isEmpty);
+      expect(calls.last.arguments['payload'], 'cible');
       expect(calls.where((c) => c.method == 'zonedSchedule'), isEmpty);
     });
     test(
@@ -231,8 +239,10 @@ void main() {
           id,
           now.add(const Duration(minutes: 6)),
           interval,
+          payload: 'cible',
         );
         expect(calls.last.method, 'zonedSchedule');
+        expect(calls.last.arguments['payload'], 'cible');
         expect(
           calls.last.arguments['scheduledDateTime'],
           startsWith('2099-12-15T10:06'),
@@ -247,7 +257,12 @@ void main() {
     );
     test('seuil dépassé, un seul rappel immédiat puis répétition', () async {
       await gateway.prepare();
-      await gateway.schedule(id, now.add(const Duration(seconds: 1)), interval);
+      await gateway.schedule(
+        id,
+        now.add(const Duration(seconds: 1)),
+        interval,
+        payload: 'cible',
+      );
       expect(calls.where((c) => c.method == 'show'), hasLength(1));
       expect(
         calls.where((c) => c.method == 'periodicallyShowWithDuration'),
@@ -309,7 +324,7 @@ void main() {
       pending = List.generate(64, (i) => i);
       await gateway.prepare();
       await expectLater(
-        gateway.schedule(id, now.add(interval), interval),
+        gateway.schedule(id, now.add(interval), interval, payload: 'cible'),
         throwsStateError,
       );
       expect(calls.last.method, 'pendingNotificationRequests');

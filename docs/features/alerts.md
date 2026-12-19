@@ -166,3 +166,33 @@ vérifie les alarmes en attente avant chaque programmation. Le budget de 64
 demandes iOS inclut les sorties. Si la place manque, les nouveaux rappels
 restent à programmer lors d’une prochaine vérification. Une alarme répétitive
 absente est restaurée dès que possible.
+
+## Appui sur une notification (Android et iPhone)
+
+| Notification | Écran ouvert |
+| --- | --- |
+| Suivi patient à effectuer | Fiche du patient |
+| Résultat d’examen disponible | Fiche du patient |
+| Sorties prévues aujourd’hui | Liste des patients |
+
+Chaque notification porte une destination (`NotificationTarget`) faite
+d’identifiants techniques : compte, patient, séjour. Le téléphone garde ce
+contenu hors de la base chiffrée : jamais de nom, de motif ni de résultat.
+
+`NotificationTapsCubit` retient l’appui jusqu’à ce qu’une session soit ouverte,
+y compris quand la notification a lancé l’application ou que la personne doit
+d’abord se connecter. `NotificationTapListener` affiche alors l’accueil, puis
+l’écran. Passer par l’accueil ferme la saisie en cours : elle ne doit pas rester
+ouverte sous le dossier d’un autre patient. Une saisie non enregistrée est donc
+perdue.
+
+`OpenNotificationTarget` vérifie le compte destinataire, le droit de lecture et
+le service du séjour. Si l’un manque, l’application reste sur l’accueil.
+
+Tous les adaptateurs initialisent le plugin par `LocalNotifications`
+(`lib/core/notifications/local_notifications.dart`). Un `initialize` direct
+effacerait l’écoute de l’appui.
+
+Les rappels programmés par une ancienne version sont recréés à la première
+ouverture de session. Une notification déjà affichée avant la mise à jour ouvre
+seulement l’application.

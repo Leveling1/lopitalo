@@ -8,6 +8,7 @@ import 'package:lopitalo/core/di/service_locator.dart';
 import 'package:lopitalo/core/session/session_cubit.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/alerts_bloc.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/discharge_notifications_cubit.dart';
+import 'package:lopitalo/features/alerts/presentation/bloc/notification_taps_cubit.dart';
 import 'package:lopitalo/features/audit/presentation/bloc/audit_bloc.dart';
 import 'package:lopitalo/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:lopitalo/features/establishment/presentation/bloc/establishment_bloc.dart';
@@ -39,6 +40,11 @@ class BlocScope extends StatelessWidget {
       providers: [
         BlocProvider<ApplicationRefreshCubit>(
           create: (_) => sl<ApplicationRefreshCubit>(),
+        ),
+        BlocProvider<NotificationTapsCubit>(
+          // Dès le lancement : une notification a pu ouvrir l'application.
+          lazy: false,
+          create: (_) => sl<NotificationTapsCubit>(),
         ),
         BlocProvider<LabResultNotificationsCubit>(
           lazy: false,

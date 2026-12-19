@@ -2,13 +2,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:lopitalo/core/notifications/local_notifications.dart';
 // Adaptateur lié à la version 23.0.4, verrouillée dans pubspec.yaml.
 // ignore: implementation_imports
 import 'package:flutter_local_notifications/src/platform_specifics/android/method_channel_mappers.dart';
 
 abstract class UnseenNotificationGateway {
   Future<bool> prepare();
-  Future<void> schedule(int id, DateTime first, Duration interval);
+  Future<void> schedule(
+    int id,
+    DateTime first,
+    Duration interval, {
+    required String payload,
+  });
   Future<void> cancel(int id);
   Future<void> cancelPending();
 }
@@ -37,8 +43,9 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
   bool hasSchedule(int id) => _pending?.contains(id) == true;
 
   // La réconciliation remplace aussi les anciennes alarmes inexactes et
-  // celles annulées par Android après un changement d'autorisation.
-  String get scheduleRevision => _ios ? 'ios_v1' : _androidMode.name;
+  // celles annulées par Android après un changement d'autorisation. « v2 » :
+  // les rappels portent le patient à ouvrir, ceux d'avant sont recréés.
+  String get scheduleRevision => _ios ? 'ios_v2' : '${_androidMode.name}_v2';
   AndroidScheduleMode _androidMode = AndroidScheduleMode.inexactAllowWhileIdle;
 
   final bool requestPermission;
@@ -58,16 +65,7 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
   Future<bool> prepare() async {
     if (!_supported) return false;
     if (!_ready) {
-      await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_stat_lopitalo'),
-          iOS: DarwinInitializationSettings(
-            requestAlertPermission: false,
-            requestBadgePermission: false,
-            requestSoundPermission: false,
-          ),
-        ),
-      );
+      await LocalNotifications.initialize(_plugin);
       _ready = true;
     }
     if (_ios) {
@@ -112,13 +110,18 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
   }
 
   @override
-  Future<void> schedule(int id, DateTime first, Duration interval) async {
+  Future<void> schedule(
+    int id,
+    DateTime first,
+    Duration interval, {
+    required String payload,
+  }) async {
     if (!_supported) return;
     if (interval < const Duration(minutes: 1)) {
       throw ArgumentError.value(interval, 'interval');
     }
     if (_ios) {
-      await _scheduleIos(id, first, interval);
+      await _scheduleIos(id, first, interval, payload);
       return;
     }
     // L'API publique fixe calledAt à maintenant. Le protocole Android permet
@@ -130,7 +133,7 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
       'body': _body,
       'calledAt': first.millisecondsSinceEpoch,
       'repeatIntervalMilliseconds': interval.inMilliseconds,
-      'payload': '',
+      'payload': payload,
       'platformSpecifics': {
         ...const AndroidNotificationDetails(
           'unseen_patients_v1',
@@ -146,7 +149,12 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
     _pending?.add(id);
   }
 
-  Future<void> _scheduleIos(int id, DateTime first, Duration interval) async {
+  Future<void> _scheduleIos(
+    int id,
+    DateTime first,
+    Duration interval,
+    String payload,
+  ) async {
     // iOS compte aussi les notifications de sortie dans la limite de 64.
     final pending = _pending!;
     final remaining = first.difference(_now());
@@ -165,6 +173,7 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
       id: id,
       title: _title,
       body: _body,
+      payload: payload,
       repeatDurationInterval: interval,
       notificationDetails: _details,
     );
@@ -175,6 +184,7 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
           id: initial,
           title: _title,
           body: _body,
+          payload: payload,
           notificationDetails: _details,
         );
       } else if (early) {
@@ -182,6 +192,7 @@ class SystemUnseenNotificationGateway implements UnseenNotificationGateway {
           id: initial,
           title: _title,
           body: _body,
+          payload: payload,
           scheduledDate: tz.TZDateTime.from(first, tz.UTC),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           notificationDetails: _details,

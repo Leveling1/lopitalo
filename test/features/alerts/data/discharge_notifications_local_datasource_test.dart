@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lopitalo/features/alerts/domain/entities/notification_target.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/discharge_notification_gateway.dart';
@@ -10,6 +11,7 @@ import '../../patients/patients_test_stack.dart';
 
 class _Gateway implements DischargeNotificationGateway {
   final shown = <(int, int)>[];
+  final payloads = <String>[];
   final scheduled = <(int, int, tz.TZDateTime)>[];
   final cancelled = <int>[];
   bool allowed = true;
@@ -17,10 +19,22 @@ class _Gateway implements DischargeNotificationGateway {
   @override
   Future<bool> prepare() async => allowed;
   @override
-  Future<void> show(int id, int count) async => shown.add((id, count));
+  Future<void> show(int id, int count, {required String payload}) async {
+    shown.add((id, count));
+    payloads.add(payload);
+  }
+
   @override
-  Future<void> schedule(int id, int count, tz.TZDateTime at) async =>
-      scheduled.add((id, count, at));
+  Future<void> schedule(
+    int id,
+    int count,
+    tz.TZDateTime at, {
+    required String payload,
+  }) async {
+    scheduled.add((id, count, at));
+    payloads.add(payload);
+  }
+
   @override
   Future<void> cancel(int id) async => cancelled.add(id);
   @override
@@ -90,6 +104,10 @@ void main() {
     expect(gateway.shown, isEmpty);
     expect(gateway.scheduled.single.$3.hour, 8);
     expect(gateway.scheduled.single.$3.location.name, 'Africa/Kinshasa');
+    expect(
+      NotificationTarget.decode(gateway.payloads.single),
+      NotificationTarget.patients(accountId: s.current.value.accountId),
+    );
     now = DateTime.utc(2026, 12, 13, 10);
     await source.reconcile();
     expect(gateway.shown, isEmpty);

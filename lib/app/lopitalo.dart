@@ -2,6 +2,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:lopitalo/features/settings/presentation/widgets/settings_text_scale.dart';
 import 'package:lopitalo/app/auto_lock.dart';
+import 'package:lopitalo/features/alerts/presentation/widgets/notification_tap_listener.dart';
 import 'package:lopitalo/core/bloc/bloc_scope.dart';
 import 'package:lopitalo/core/routes/app_router.dart';
 import 'package:lopitalo/core/themes/app_theme.dart';
@@ -29,8 +30,14 @@ class MyApp extends StatelessWidget {
         // noir de la fenêtre d'Android pendant un changement de page.
         builder: (context, child) => AutoLock(
           router: _appRouter,
-          child: SettingsTextScale(
-            child: ColoredBox(color: context.palette.background, child: child),
+          child: NotificationTapListener(
+            router: _appRouter,
+            child: SettingsTextScale(
+              child: ColoredBox(
+                color: context.palette.background,
+                child: child,
+              ),
+            ),
           ),
         ),
       ),

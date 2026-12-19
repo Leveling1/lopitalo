@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:lopitalo/core/notifications/local_notifications.dart';
 
 abstract class LabResultNotificationGateway {
-  Future<bool> show(int id);
+  Future<bool> show(int id, {required String payload});
 }
 
 /// Notification générique : aucun nom ni résultat clinique sur l'écran verrouillé.
@@ -15,23 +16,14 @@ class SystemLabResultNotificationGateway
   bool _asked = false;
 
   @override
-  Future<bool> show(int id) async {
+  Future<bool> show(int id, {required String payload}) async {
     if (kIsWeb ||
         (defaultTargetPlatform != TargetPlatform.android &&
             defaultTargetPlatform != TargetPlatform.iOS)) {
       return false;
     }
     if (!_ready) {
-      await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_stat_lopitalo'),
-          iOS: DarwinInitializationSettings(
-            requestAlertPermission: false,
-            requestBadgePermission: false,
-            requestSoundPermission: false,
-          ),
-        ),
-      );
+      await LocalNotifications.initialize(_plugin);
       _ready = true;
     }
     final android = _plugin
@@ -55,6 +47,7 @@ class SystemLabResultNotificationGateway
     if (!allowed) return false;
     await _plugin.show(
       id: id,
+      payload: payload,
       title: 'Résultat d’examen disponible',
       body:
           'Une réponse à votre demande est disponible. Ouvrez Lopitalo pour la consulter.',

@@ -37,10 +37,10 @@ void main() {
     'Android : refus, activation externe puis affichage sans redemande',
     () async {
       final gateway = SystemLabResultNotificationGateway();
-      expect(await gateway.show(42), isFalse);
+      expect(await gateway.show(42, payload: 'x'), isFalse);
       expect(calls, isNot(contains('show')));
       allowed = true;
-      expect(await gateway.show(42), isTrue);
+      expect(await gateway.show(42, payload: 'x'), isTrue);
       expect(calls.where((c) => c == 'show'), hasLength(1));
       expect(
         calls.where((c) => c == 'requestNotificationsPermission'),
@@ -52,7 +52,10 @@ void main() {
 
   test('plateforme sans notifications : aucun faux succès', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    expect(await SystemLabResultNotificationGateway().show(42), isFalse);
+    expect(
+      await SystemLabResultNotificationGateway().show(42, payload: 'x'),
+      isFalse,
+    );
     expect(calls, isEmpty);
   });
 }

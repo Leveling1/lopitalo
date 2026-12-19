@@ -1,12 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:lopitalo/core/notifications/local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 /// Adaptateur système remplaçable dans les tests, sans contenu clinique.
 abstract class DischargeNotificationGateway {
   Future<bool> prepare();
-  Future<void> show(int id, int count);
-  Future<void> schedule(int id, int count, tz.TZDateTime at);
+  Future<void> show(int id, int count, {required String payload});
+  Future<void> schedule(
+    int id,
+    int count,
+    tz.TZDateTime at, {
+    required String payload,
+  });
   Future<void> cancel(int id);
   Future<void> cancelPending();
 }
@@ -40,16 +46,7 @@ class SystemDischargeNotificationGateway
   Future<bool> prepare() async {
     if (!_supported) return false;
     if (!_initialized) {
-      await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_stat_lopitalo'),
-          iOS: DarwinInitializationSettings(
-            requestAlertPermission: false,
-            requestBadgePermission: false,
-            requestSoundPermission: false,
-          ),
-        ),
-      );
+      await LocalNotifications.initialize(_plugin);
       _initialized = true;
     }
     final android = _plugin
@@ -84,22 +81,26 @@ class SystemDischargeNotificationGateway
       : '$count patients ont une sortie prévue aujourd’hui. Ouvrez Lopitalo pour vérifier.';
 
   @override
-  Future<void> show(int id, int count) => _plugin.show(
-    id: id,
-    title: 'Sorties prévues aujourd’hui',
-    body: _body(count),
-    notificationDetails: _details,
-  );
+  Future<void> show(int id, int count, {required String payload}) =>
+      _plugin.show(
+        id: id,
+        title: 'Sorties prévues aujourd’hui',
+        body: _body(count),
+        payload: payload,
+        notificationDetails: _details,
+      );
 
   @override
   Future<void> schedule(
     int id,
     int count,
-    tz.TZDateTime at,
-  ) => _plugin.zonedSchedule(
+    tz.TZDateTime at, {
+    required String payload,
+  }) => _plugin.zonedSchedule(
     id: id,
     title: 'Sorties prévues aujourd’hui',
     body: _body(count),
+    payload: payload,
     scheduledDate: at,
     notificationDetails: _details,
     // Une sortie est un rappel de journée : aucune permission d'alarme exacte.

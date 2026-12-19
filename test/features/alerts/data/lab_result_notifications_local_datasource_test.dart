@@ -5,6 +5,7 @@ import 'package:lopitalo/core/usecases/usecase.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/lab_result_notification_gateway.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/lab_result_notifications_local_datasource.dart';
 import 'package:lopitalo/features/alerts/data/repositories/lab_result_notifications_repository_impl.dart';
+import 'package:lopitalo/features/alerts/domain/entities/notification_target.dart';
 import 'package:lopitalo/features/alerts/domain/usecases/reconcile_lab_result_notifications.dart';
 import 'package:lopitalo/features/alerts/presentation/bloc/lab_result_notifications_cubit.dart';
 import 'package:lopitalo/core/usecases/watch_clinical_changes.dart';
@@ -15,13 +16,15 @@ import '../../lab/lab_test_stack.dart';
 
 class FakeGateway implements LabResultNotificationGateway {
   final shown = <int>[];
+  final payloads = <String>[];
   bool fail = false;
   bool allowed = true;
   @override
-  Future<bool> show(int id) async {
+  Future<bool> show(int id, {required String payload}) async {
     if (fail) throw StateError('Échec fictif');
     if (!allowed) return false;
     shown.add(id);
+    payloads.add(payload);
     return true;
   }
 }
@@ -112,6 +115,15 @@ void main() {
       expect(saved.single.refTable, 'exam_results');
       expect(saved.single.body, isNot(contains('Réponse fictive')));
       expect(saved.single.patientId, s.clinical.patientId);
+      expect(
+        NotificationTarget.decode(gateway.payloads.single),
+        NotificationTarget.patient(
+          accountId: requester.accountId,
+          patientId: s.clinical.patientId!,
+          admissionId: s.clinical.admissionId,
+        ),
+      );
+      expect(gateway.payloads.single, isNot(contains('Réponse fictive')));
     },
   );
 

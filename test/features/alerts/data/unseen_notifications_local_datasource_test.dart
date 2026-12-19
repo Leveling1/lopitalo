@@ -4,20 +4,30 @@ import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/unseen_notification_gateway.dart';
 import 'package:lopitalo/features/alerts/data/data_sources/local_datasource/unseen_notifications_local_datasource.dart';
+import 'package:lopitalo/features/alerts/domain/entities/notification_target.dart';
 import 'package:lopitalo/features/patients/domain/entities/clinical_followup.dart';
 import '../../../support/clinic_stack.dart';
 import '../../patients/patients_test_stack.dart';
 
 class _Gateway implements UnseenNotificationGateway {
   final scheduled = <(int, DateTime, Duration)>[];
+  final payloads = <String>[];
   final cancelled = <int>[];
   bool allowed = true;
   int clears = 0;
   @override
   Future<bool> prepare() async => allowed;
   @override
-  Future<void> schedule(int id, DateTime first, Duration interval) async =>
-      scheduled.add((id, first, interval));
+  Future<void> schedule(
+    int id,
+    DateTime first,
+    Duration interval, {
+    required String payload,
+  }) async {
+    scheduled.add((id, first, interval));
+    payloads.add(payload);
+  }
+
   @override
   Future<void> cancel(int id) async => cancelled.add(id);
   @override
@@ -52,6 +62,20 @@ void main() {
     );
   });
   tearDown(() => s.dispose());
+
+  test('le rappel vise le séjour, sans donnée clinique', () async {
+    await source.reconcile();
+    final patient = (await s.reader.stay(admission)).patient;
+    expect(
+      NotificationTarget.decode(gateway.payloads.single),
+      NotificationTarget.patient(
+        accountId: s.current.value.accountId,
+        patientId: patient.id,
+        admissionId: admission,
+      ),
+    );
+    expect(gateway.payloads.single, isNot(contains(patient.lastName)));
+  });
 
   test('cadence persistée, reprise sans repousser ni dupliquer', () async {
     await source.reconcile();

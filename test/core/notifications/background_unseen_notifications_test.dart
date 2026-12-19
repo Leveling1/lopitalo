@@ -10,7 +10,12 @@ class _Gateway implements UnseenNotificationGateway {
   @override
   Future<bool> prepare() async => true;
   @override
-  Future<void> schedule(int id, DateTime first, Duration interval) async {
+  Future<void> schedule(
+    int id,
+    DateTime first,
+    Duration interval, {
+    required String payload,
+  }) async {
     intervals.add(interval);
   }
 

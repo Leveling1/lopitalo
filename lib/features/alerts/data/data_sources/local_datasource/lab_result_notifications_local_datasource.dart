@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
+import '../../../domain/entities/notification_target.dart';
 import 'lab_result_notification_gateway.dart';
 
 /// Les résultats synchronisés déclenchent aussi la notification sur cet appareil.
@@ -45,7 +46,8 @@ class LabResultNotificationsLocalDataSource {
             .get();
     for (final row in rows) {
       final result = row.readTable(db.examResults);
-      if (!account.covers(row.readTable(db.examRequests).requestingUnitId)) {
+      final request = row.readTable(db.examRequests);
+      if (!account.covers(request.requestingUnitId)) {
         continue;
       }
       final id = '$kind:${account.accountId}:${result.id}';
@@ -87,7 +89,12 @@ class LabResultNotificationsLocalDataSource {
             current.valueOrNull?.accountId != account.accountId) {
           return;
         }
-        if (!await gateway.show(osId)) return;
+        final payload = NotificationTarget.patient(
+          accountId: account.accountId,
+          patientId: result.patientId,
+          admissionId: request.admissionId,
+        ).encode();
+        if (!await gateway.show(osId, payload: payload)) return;
         await db
             .into(db.notifications)
             .insertOnConflictUpdate(

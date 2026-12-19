@@ -4,6 +4,7 @@ import 'package:lopitalo/core/access/current_account.dart';
 import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:lopitalo/core/database/services/clinical_reader.dart';
+import '../../../domain/entities/notification_target.dart';
 import 'unseen_notification_gateway.dart';
 
 class UnseenNotificationsLocalDataSource {
@@ -52,6 +53,7 @@ class UnseenNotificationsLocalDataSource {
             .get();
     final desired = <String, DateTime>{};
     final intervals = <String, Duration>{};
+    final payloads = <String, String>{};
     final instant = now().toUtc();
     if (account.can('patient.read') && !rules.any((r) => !r.enabled)) {
       for (final unit in await reader.careUnits()) {
@@ -76,6 +78,11 @@ class UnseenNotificationsLocalDataSource {
           ]);
           desired[token] = since.add(interval);
           intervals[token] = interval;
+          payloads[token] = NotificationTarget.patient(
+            accountId: account.accountId,
+            patientId: stay.patient.id,
+            admissionId: stay.admission.id,
+          ).encode();
         }
       }
     }
@@ -96,12 +103,15 @@ class UnseenNotificationsLocalDataSource {
       final revision = system.scheduleRevision;
       final dates = {...desired};
       final durations = {...intervals};
+      final targets = {...payloads};
       desired.clear();
       intervals.clear();
+      payloads.clear();
       for (final entry in dates.entries) {
         final key = jsonEncode([entry.key, revision]);
         desired[key] = entry.value;
         intervals[key] = durations[entry.key]!;
+        payloads[key] = targets[entry.key]!;
       }
     }
     for (final row in saved) {
@@ -138,7 +148,12 @@ class UnseenNotificationsLocalDataSource {
       final first = entry.value.isAfter(instant)
           ? entry.value
           : instant.add(const Duration(seconds: 1));
-      await gateway.schedule(id, first, intervals[entry.key]!);
+      await gateway.schedule(
+        id,
+        first,
+        intervals[entry.key]!,
+        payload: payloads[entry.key]!,
+      );
       await db
           .into(db.scheduledNotifications)
           .insertOnConflictUpdate(

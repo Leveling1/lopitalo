@@ -4,6 +4,7 @@ import 'package:lopitalo/core/database/app_database.dart';
 import 'package:lopitalo/core/database/database_manager.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../../../domain/entities/discharge_calendar.dart';
+import '../../../domain/entities/notification_target.dart';
 import 'discharge_calendar_zone.dart';
 import 'discharge_notification_gateway.dart';
 
@@ -87,9 +88,13 @@ class DischargeNotificationsLocalDataSource {
       }
       return;
     }
+    final payload = NotificationTarget.patients(
+      accountId: account.accountId,
+    ).encode();
     for (final entry in counts.entries) {
       final key = entry.key;
-      final token = '${account.accountId}:$key:${entry.value}';
+      // « v2 » : recrée les rappels programmés sans destination.
+      final token = '${account.accountId}:$key:${entry.value}:v2';
       final receiptId = '$kind:${account.accountId}:$key';
       final at = tz.TZDateTime(
         location,
@@ -110,7 +115,7 @@ class DischargeNotificationsLocalDataSource {
         if (sent != null) continue;
         // Une programmation échue appartient au système, même appli fermée.
         if (old == null || old.fireAt.isAfter(localNow)) {
-          await gateway.show(key, entry.value);
+          await gateway.show(key, entry.value, payload: payload);
         }
         await db
             .into(db.notifications)
@@ -125,7 +130,7 @@ class DischargeNotificationsLocalDataSource {
               ),
             );
       } else if (old?.refId != token) {
-        await gateway.schedule(key, entry.value, at);
+        await gateway.schedule(key, entry.value, at, payload: payload);
       }
       await db
           .into(db.scheduledNotifications)
